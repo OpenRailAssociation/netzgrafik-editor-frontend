@@ -253,9 +253,9 @@ export class TrainrunSectionViewObject {
       "_" +
       editorView.getActiveSectionRenderingStyle() +
       "_" +
-      d.getSourceNode().getNodeHeight() +
+      firstSection.getSourceNode().getNodeHeight() +
       "_" +
-      d.getSourceNode().getNodeWidth();
+      firstSection.getSourceNode().getNodeWidth();
 
     cumulativeTravelTimeData.forEach((data) => {
       key += "_" + data.node.getId();
