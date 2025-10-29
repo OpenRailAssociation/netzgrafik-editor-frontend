@@ -50,25 +50,26 @@ export class TrainrunsectionHelper {
     };
   }
 
-  static getTravelTime(
+  static getLastSectionTravelTime(
     totalTravelTime: number,
     summedTravelTime: number,
-    travelTimeFactor: number,
-    trsTravelTime: number,
-    isRightNodeNonStopTransit: boolean,
     precision = TrainrunSectionService.TIME_PRECISION,
   ): number {
-    if (isRightNodeNonStopTransit) {
-      return TrainrunsectionHelper.enforceMinimumTravelTime(
-        MathUtils.round(trsTravelTime * travelTimeFactor, precision),
-        precision,
-      );
-    } else {
-      return TrainrunsectionHelper.enforceMinimumTravelTime(
-        MathUtils.round(totalTravelTime - summedTravelTime, precision),
-        precision,
-      );
-    }
+    return TrainrunsectionHelper.enforceMinimumTravelTime(
+      MathUtils.round(totalTravelTime - summedTravelTime, precision),
+      precision,
+    );
+  }
+
+  static getSectionDistributedTravelTime(
+    trsTravelTime: number,
+    travelTimeFactor: number,
+    precision = TrainrunSectionService.TIME_PRECISION,
+  ): number {
+    return TrainrunsectionHelper.enforceMinimumTravelTime(
+      MathUtils.round(trsTravelTime * travelTimeFactor, precision),
+      precision,
+    );
   }
 
   getLeftBetriebspunkt(trainrunSection: TrainrunSection): string[] {
