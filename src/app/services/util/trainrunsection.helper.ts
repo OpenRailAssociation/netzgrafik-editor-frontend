@@ -39,6 +39,8 @@ export class TrainrunsectionHelper {
       rightArrivalTime: 0,
       travelTime: 0,
       bottomTravelTime: 0,
+      stopTime: 0,
+      bottomStopTime: 0,
     };
   }
 
@@ -234,6 +236,9 @@ export class TrainrunsectionHelper {
       );
     }
 
+    const totalForwardDuration = rightSection.getHeadArrival() - leftSection.getTailDeparture();
+    const totalBackwardDuration = leftSection.getTailArrival() - rightSection.getHeadDeparture();
+
     return {
       leftDepartureTime: leftSection.getTailDeparture(),
       leftArrivalTime: leftSection.getTailArrival(),
@@ -241,6 +246,8 @@ export class TrainrunsectionHelper {
       rightArrivalTime: rightSection.getHeadArrival(),
       travelTime: cumulativeTravelTime,
       bottomTravelTime: cumulativeBottomTravelTime,
+      stopTime: MathUtils.mod60(totalForwardDuration - cumulativeTravelTime),
+      bottomStopTime: MathUtils.mod60(totalBackwardDuration - cumulativeBottomTravelTime),
     };
   }
 
