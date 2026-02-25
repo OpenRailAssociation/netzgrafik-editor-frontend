@@ -114,7 +114,7 @@ export class OrthogonalTrainrunSectionRouter {
 
   /**
    * Text positions are computed like in oblique, but on the main segment.
-   * placeTextOnTrainrunSection takes the direction s -> s1 as the direction of the
+   * computeTextPositions takes the direction s -> s1 as the direction of the
    * line, so we give it fake legs going along the main segment.
    */
   static getTextPositions(viewObject: TrainrunSectionViewObject): TrainrunSectionTextPositions {
@@ -123,7 +123,7 @@ export class OrthogonalTrainrunSectionRouter {
     const lineWayPoints = [Vec2D.sub(a, direction), a, b, Vec2D.add(b, direction)];
     // Since the port alignment of the leg does not tell the verticality of the
     // main segment, the value is overriden.
-    return SimpleTrainrunSectionRouter.placeTextOnTrainrunSection(
+    return SimpleTrainrunSectionRouter.computeTextPositions(
       lineWayPoints,
       viewObject.trainrunSections[0]
         .getSourceNode()
