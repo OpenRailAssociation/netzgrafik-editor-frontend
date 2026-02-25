@@ -63,7 +63,7 @@ export class OrthogonalTrainrunSectionRouter {
     const [s, s1, t1] = viewObject.getPath();
     const {isLegHorizontal, portAxis, otherAxis} =
       OrthogonalTrainrunSectionRouter.getAxes(viewObject);
-    const node = viewObject.trainrunSections[0].getSourceNode();
+    const node = viewObject.firstSection.getSourceNode();
     const nodeCenter = isLegHorizontal
       ? node.getPositionY() + node.getNodeHeight() / 2
       : node.getPositionX() + node.getNodeWidth() / 2;
@@ -125,9 +125,9 @@ export class OrthogonalTrainrunSectionRouter {
     // main segment, the value is overriden.
     return SimpleTrainrunSectionRouter.computeTextPositions(
       lineWayPoints,
-      viewObject.trainrunSections[0]
+      viewObject.firstSection
         .getSourceNode()
-        .getPortOfTrainrunSection(viewObject.trainrunSections[0].getId()),
+        .getPortOfTrainrunSection(viewObject.firstSection.getId()),
       a.getX() === b.getX(),
     );
   }
