@@ -470,6 +470,11 @@ export class TrainrunSectionTimesService {
   }
 
   private onDirectTravelTimeChanged(keys: LeftAndRightStructureKeys) {
+    this.timeStructure[keys.travelTime] = Math.max(
+      this.timeStructure[keys.travelTime],
+      TrainrunsectionHelper.getMinimumTravelTime(this.filterService.getTimeDisplayPrecision()),
+    );
+
     this.showWarningTwoLocks = false;
     this.roundAllTimes();
     this.removeOffsetAndBackTransformTimeStructure();
