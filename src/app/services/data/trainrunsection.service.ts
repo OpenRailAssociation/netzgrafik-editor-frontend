@@ -755,6 +755,7 @@ export class TrainrunSectionService implements OnDestroy {
     this.trainrunService.propagateConsecutiveTimesForTrainrun(trainrunSection.getId());
 
     if (enforceUpdate) {
+      this.nodeService.initPortOrdering();
       this.nodeService.nodesUpdated();
       this.nodeService.connectionsUpdated();
       this.nodeService.transitionsUpdated();
