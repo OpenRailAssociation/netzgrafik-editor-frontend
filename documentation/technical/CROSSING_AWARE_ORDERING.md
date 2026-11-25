@@ -46,6 +46,22 @@ of their transition nodes. This is what minimizes the number of crossings within
 Criteria 3 and 4 propagate constraints along the BFS to minimize crossings between nodes. Criterion 5 is a global
 tie-breaker injected by the iterative optimizer (see below).
 
+**Ordering and placement.** Sorting only decides the order of the ports on a side. The placement step
+(`port-ordering.placement.ts`) then turns that order into position indexes: `mergeWithLockedPorts` inserts the sorted
+free ports among the locked ports (none for now, see #634), and `placeSide` gives locked ports their slot and free ports
+the next free slots.
+
+**Gaps.** When the gaps weights (`GapsWeights`) are not zero, as in **Crossing aware (straight lines)**, `insertGaps`
+(`port-ordering.gaps.ts`) then adds empty slots between the ports of each pair of facing sides (left / right, top /
+bottom), without changing their order nor moving locked ports. It aligns transitions crossing the node straight, when
+it lowers this clutter:
+
+- `straightOffsets`: per slot of offset between both ends of a straight transition
+- `leadingGaps`: per empty slot before the first port of a side
+- `middleGaps`: per empty slot between two ports of a side
+
+Crossings and separations only depend on the order of the ports, not on gaps, so gaps can be optimized node by node.
+
 ### 3. Iterative optimization
 
 The port reordering step (phase 2) is deterministic for a given trainrun ordering. The optimizer explores different
@@ -54,7 +70,7 @@ iterations (up to `maxRuns`, default 500):
 
 1. Start with initial trainrun ordering (from node transitions)
 2. Reorder all ports using the current trainrun ordering as tie-breaker
-3. Count the resulting clutter (weighted crossings + separations)
+3. Count the resulting clutter (weighted crossings + separations + gaps)
 4. If it improved, generate new candidate orderings via `getCandidates`
 5. Pick the next candidate from the stack and repeat
 6. Return the configuration with the least clutter
@@ -84,7 +100,7 @@ require changing edge paths or node positions, which is outside the scope of por
 ## Separation detection
 
 A **separation** is two sections with the same origin and target nodes and alignments that sit adjacent on one side of
-a node but not on the other. `port-ordering.separations.ts` exposes both the offending trainrun-ID pairs
+a node but not on the other. Two ports with only gaps between them are adjacent. `port-ordering.separations.ts` exposes both the offending trainrun-ID pairs
 (`getSeparationPairsWithinNode` / `getSeparationPairsBetweenNodes`) and the counts (`countAllSeparations`), each split
 into within-node and between-node parts. Reducing separations keeps parallel lines bundled together.
 
@@ -108,6 +124,9 @@ into within-node and between-node parts. Reducing separations keeps parallel lin
   (`getClutterBundles`, `getBundleReferenceOrder`)
 - [port-ordering.candidates.ts](../../src/app/services/util/port-ordering.candidates.ts) - Candidate ordering generation
   (`getCandidates`)
+- [port-ordering.placement.ts](../../src/app/services/util/port-ordering.placement.ts) - Placement of ordered ports
+  (`placeSide`, `placePorts`, `placePortsKeepingGaps`)
+- [port-ordering.gaps.ts](../../src/app/services/util/port-ordering.gaps.ts) - Gaps insertion (`insertGaps`)
 - [port-ordering.components.ts](../../src/app/services/util/port-ordering.components.ts) - Side-level component
   splitting
 - [port-ordering.helpers.ts](../../src/app/services/util/port-ordering.helpers.ts) - Geometry helpers (elbow detection,

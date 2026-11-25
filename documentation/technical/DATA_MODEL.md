@@ -159,7 +159,7 @@ details [VisAVisPortPlacement.placePortsOnSourceAndTargetNode(srcNode, targetNod
 
 ##### Ports sorting
 
-Ports on each side of a node are sorted to control how edges are visually ordered. Three modes are available,
+Ports on each side of a node are sorted to control how edges are visually ordered. Four modes are available,
 selectable via radio buttons in the editor tools panel:
 
 - **Alphabetical** (default): Ports are sorted by train category name. See
@@ -169,6 +169,9 @@ selectable via radio buttons in the editor tools panel:
   [CROSSING_AWARE_ORDERING.md](CROSSING_AWARE_ORDERING.md) for a full description of the algorithm.
 - **Crossing aware (push crossings into nodes)**: Same algorithm, weighted to resolve crossings inside the
   nodes rather than between them, keeping parallel trainruns bundled along the sections.
+- **Crossing aware (straight lines)**: Same algorithm as **Crossing aware**, but it can leave empty slots ("gaps")
+  between ports, so that trainruns crossing a node from one side to the opposite one stay straight. In this mode,
+  `positionIndex` values on a side are not always contiguous.
 
 ##### Pre-computed paths
 
