@@ -357,6 +357,8 @@
         "crossingAwareOrderingTooltip": "Minimizes crossings of trainruns within the nodes.",
         "crossingAwarePushOrdering": "Crossing aware (push crossings into nodes)",
         "crossingAwarePushOrderingTooltip": "Minimizes crossings of trainruns, moving them into the nodes to keep parallel trainruns bundled.",
+        "crossingAwareStraightOrdering": "Crossing aware (straight lines)",
+        "crossingAwareStraightOrderingTooltip": "Minimizes crossings of trainruns, and can leave empty ports to keep trainruns straight through the nodes.",
         "delete": "Delete",
         "on-clear-delete-all-non-visible-elements": "Should all non-visible elements be permanently deleted from the netzgrafik?",
         "on-clear-delete-all-visible-elements": "Should all visible elements be permanently deleted from the netzgrafik?",

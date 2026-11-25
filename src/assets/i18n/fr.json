@@ -357,6 +357,8 @@
         "crossingAwareOrderingTooltip": "Minimise les croisements des trajets à l'intérieur des nœuds.",
         "crossingAwarePushOrdering": "Réduction des croisements (concentrés dans les nœuds)",
         "crossingAwarePushOrderingTooltip": "Minimise les croisements des trajets en les concentrant dans les nœuds pour garder les trajets parallèles groupés.",
+        "crossingAwareStraightOrdering": "Réduction des croisements (lignes droites)",
+        "crossingAwareStraightOrderingTooltip": "Minimise les croisements des trajets, et peut laisser des ports vides pour garder les trajets droits dans les nœuds.",
         "delete": "Supprimer",
         "on-clear-delete-all-non-visible-elements": "Tous les éléments non visibles doivent-ils être définitivement supprimés du réticulaire ?",
         "on-clear-delete-all-visible-elements": "Tous les éléments visibles doivent-ils être définitivement supprimés du réticulaire ?",

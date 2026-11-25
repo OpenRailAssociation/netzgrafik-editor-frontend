@@ -6,6 +6,8 @@ import {countAllCrossings, countCrossingsInNode} from "./port-ordering.crossings
 import {countAllSeparations} from "./port-ordering.separations";
 import {Candidate, getCandidates} from "./port-ordering.candidates";
 import {getComponents, getPortOppositeNodeId} from "./port-ordering.components";
+import {GapsWeights, insertGaps} from "./port-ordering.gaps";
+import {getPortLockedSlot, mergeWithLockedPorts, placeSide} from "./port-ordering.placement";
 import {
   ALIGNMENTS_CLOCKWISE_ORDER,
   getOppositeAlignmentScore,
@@ -40,7 +42,7 @@ function getScopedNode(node: Node, sides: Set<PortAlignment>): Node {
  */
 export function optimizePorts(
   nodes: Node[],
-  clutterWeights?: Partial<ClutterWeights>,
+  clutterWeights?: Partial<ClutterWeights & GapsWeights>,
   options?: Partial<OptimizeComponentPortsOptions>,
 ): void {
   getComponents(nodes).forEach((component) => {
@@ -66,9 +68,9 @@ const DEFAULT_OPTIMIZE_COMPONENT_PORTS_OPTIONS: OptimizeComponentPortsOptions = 
 };
 
 /**
- * Weights applied to the four clutter components the optimizer minimizes. The clutter is their
+ * Weights applied to the clutter components the optimizer minimizes. The clutter is their
  * weighted sum, so callers tune the trade-off between minimizing crossings and keeping parallel
- * bundles together.
+ * bundles together. Gaps weights are 0 by default, so that no gaps are inserted.
  */
 export type ClutterWeights = {
   crossingsWithin: number;
@@ -76,11 +78,14 @@ export type ClutterWeights = {
   separationsWithin: number;
   separationsBetween: number;
 };
-const DEFAULT_CLUTTER_WEIGHTS: ClutterWeights = {
+const DEFAULT_CLUTTER_WEIGHTS: ClutterWeights & GapsWeights = {
   crossingsWithin: 1,
   crossingsBetween: 1,
   separationsWithin: 0,
   separationsBetween: 0,
+  straightOffsets: 0,
+  leadingGaps: 0,
+  middleGaps: 0,
 };
 
 /**
@@ -123,7 +128,7 @@ const DEFAULT_CLUTTER_WEIGHTS: ClutterWeights = {
 function optimizeComponentPorts(
   nodes: Node[],
   parameters: Partial<OptimizeComponentPortsOptions> = {},
-  clutterWeights: Partial<ClutterWeights> = {},
+  clutterWeights: Partial<ClutterWeights & GapsWeights> = {},
 ): void {
   const {maxRuns} = {...DEFAULT_OPTIMIZE_COMPONENT_PORTS_OPTIONS, ...parameters};
   const {
@@ -131,10 +136,12 @@ function optimizeComponentPorts(
     crossingsBetween: crossingsBetweenWeight,
     separationsWithin: separationsWithinWeight,
     separationsBetween: separationsBetweenWeight,
+    ...gapsWeights
   } = {
     ...DEFAULT_CLUTTER_WEIGHTS,
     ...clutterWeights,
   };
+  const insertsGaps = Object.values(gapsWeights).some((weight) => weight > 0);
 
   // Preserves insertion order while removing duplicates
   const toUnique = (arr: number[]): number[] => {
@@ -156,6 +163,12 @@ function optimizeComponentPorts(
     return scores;
   };
 
+  // Applies a candidate, and returns the clutter of the inserted gaps
+  const applyCandidate = (candidate: Candidate): number => {
+    reorderComponentPorts(nodes, trainrunsToScore(candidate.order), candidate.betweenFirst);
+    return insertsGaps ? nodes.reduce((sum, node) => sum + insertGaps(node, gapsWeights), 0) : 0;
+  };
+
   const initialTrainrunsOrder = toUnique(
     nodes.flatMap((node) => node.getTransitions().map((t) => t.getTrainrun().getId())),
   );
@@ -168,7 +181,7 @@ function optimizeComponentPorts(
   while (runs++ <= maxRuns && candidates.length > 0) {
     const candidate = candidates.pop();
 
-    reorderComponentPorts(nodes, trainrunsToScore(candidate.order), candidate.betweenFirst);
+    const gapsClutter = applyCandidate(candidate);
     const {crossings} = countAllCrossings(nodes);
     const crossingsWithin = nodes.reduce((sum, node) => sum + countCrossingsInNode(node), 0);
     const {within: separationsWithin, between: separationsBetween} = countAllSeparations(nodes);
@@ -176,7 +189,8 @@ function optimizeComponentPorts(
       crossingsWithin * crossingsWithinWeight +
       (crossings - crossingsWithin) * crossingsBetweenWeight +
       separationsWithin * separationsWithinWeight +
-      separationsBetween * separationsBetweenWeight;
+      separationsBetween * separationsBetweenWeight +
+      gapsClutter;
 
     if (clutter < bestClutter) {
       bestCandidate = candidate;
@@ -195,7 +209,7 @@ function optimizeComponentPorts(
   }
 
   // Re-apply best result (last iteration may have been worse)
-  reorderComponentPorts(nodes, trainrunsToScore(bestCandidate.order), bestCandidate.betweenFirst);
+  applyCandidate(bestCandidate);
 }
 
 /**
@@ -255,7 +269,10 @@ export function reorderNodePorts(
   // For each side, order ports by transitions groups:
   const orderedSides = new Set<PortAlignment>();
   processingOrder.forEach((alignment) => {
-    const sidePorts = ports.filter((port) => port.getPositionAlignment() === alignment);
+    // Only free ports are ordered, locked ones are merged in afterwards:
+    const isLocked = (port: Port) => getPortLockedSlot(port) !== undefined;
+    const allSidePorts = ports.filter((port) => port.getPositionAlignment() === alignment);
+    const sidePorts = allSidePorts.filter((port) => !isLocked(port));
 
     // Within-node discriminators (cases 1 & 2): null when undecided.
     const withinCmp = (a: Port, b: Port): number | null => {
@@ -360,8 +377,7 @@ export function reorderNodePorts(
       transitionPorts.splice(at === -1 ? transitionPorts.length : at, 0, freeEnd);
     });
 
-    // Apply new order
-    transitionPorts.forEach((port, i) => port.setPositionIndex(i));
+    placeSide(mergeWithLockedPorts(transitionPorts, allSidePorts.filter(isLocked), compare));
 
     orderedSides.add(alignment);
   });

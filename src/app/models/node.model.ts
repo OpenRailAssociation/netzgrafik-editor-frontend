@@ -21,6 +21,11 @@ import {
 import {Connection} from "./connection.model";
 import {ConnectionValidator} from "../services/util/connection.validator";
 import {VisAVisPortPlacement} from "../services/util/node.port.placement";
+import {
+  movePortToSide,
+  placePorts,
+  placePortsKeepingGaps,
+} from "../services/util/port-ordering.placement";
 import {DataMigration} from "../utils/data-migration";
 
 export class Node {
@@ -461,13 +466,15 @@ export class Node {
   }
 
   reorderAllPorts(orderingType: OrderingAlgorithm = OrderingAlgorithm.Alphabetical) {
+    // Gaps between ports are part of this ordering, so they must not be compacted
+    if (orderingType === OrderingAlgorithm.ClutterAwareStraightLines) {
+      placePortsKeepingGaps(this.ports);
+      return;
+    }
     if (orderingType === OrderingAlgorithm.Alphabetical) {
       this.sortPorts();
     }
-    this.resetPositionIndex(PortAlignment.Top);
-    this.resetPositionIndex(PortAlignment.Bottom);
-    this.resetPositionIndex(PortAlignment.Left);
-    this.resetPositionIndex(PortAlignment.Right);
+    placePorts(this.ports);
   }
 
   sortPorts() {
@@ -511,15 +518,6 @@ export class Node {
         } else {
           return -1;
         }
-      }
-    });
-  }
-
-  resetPositionIndex(alignment: PortAlignment) {
-    let positionIndex = 0;
-    this.ports.forEach((port) => {
-      if (port.getPositionAlignment() === alignment) {
-        port.setPositionIndex(positionIndex++);
       }
     });
   }
@@ -670,7 +668,7 @@ export class Node {
   ) {
     const portAlignments = VisAVisPortPlacement.placePortsOnSourceAndTargetNode(this, oppositeNode);
     const port = this.getPortOfTrainrunSection(trainrunSection.getId());
-    port.setPositionAlignment(portAlignments.sourcePortPlacement);
+    movePortToSide(port, this.ports, portAlignments.sourcePortPlacement);
     this.updateTransitionsAndConnections(orderingType);
   }
 

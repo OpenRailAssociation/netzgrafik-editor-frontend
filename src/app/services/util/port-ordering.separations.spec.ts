@@ -39,6 +39,22 @@ describe("countSeparationsWithinNode", () => {
     // T0 and T1 keep their order through B (no crossing of the pair), yet T2 splits them apart.
     expect(countSeparationsWithinNode(nodesMap.get("B"))).toBe(1);
   });
+
+  it("does not count an empty port between a through-bundle as a separation", () => {
+    const {nodesMap, trainrunIDs} = buildNetwork({
+      nodes: {A: {x: 0}, B: {x: 100}, C: {x: 200}},
+      trainruns: [
+        ["A", "B", "C"],
+        ["A", "B", "C"],
+      ],
+    });
+    const [t0, t1] = trainrunIDs;
+    setPortOrder(nodesMap.get("B"), "left", [t0, t1]);
+    // -1 matches no trainrun, so it leaves an empty port between T0 and T1:
+    setPortOrder(nodesMap.get("B"), "right", [t0, -1, t1]);
+
+    expect(countSeparationsWithinNode(nodesMap.get("B"))).toBe(0);
+  });
 });
 
 describe("countSeparationsBetweenNodes", () => {

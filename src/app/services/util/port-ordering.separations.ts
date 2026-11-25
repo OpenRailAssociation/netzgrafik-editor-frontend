@@ -14,9 +14,21 @@ import {ALIGNMENTS_CLOCKWISE_ORDER} from "./port-ordering.helpers";
  * - between nodes: a pair is bundled at one end of a link and split at the other end
  */
 
-// Two ports are adjacent on their side iff their (contiguous, per-side) indices differ by one.
-const areAdjacent = (a: Port, b: Port): boolean =>
-  Math.abs(a.getPositionIndex() - b.getPositionIndex()) === 1;
+// Ranks ports on their side, so that two ports with only gaps between them are adjacent.
+function getSideRanks(node: Node): Map<Port, number> {
+  const ranks = new Map<Port, number>();
+  ALIGNMENTS_CLOCKWISE_ORDER.forEach((alignment) =>
+    node
+      .getPorts()
+      .filter((p) => p.getPositionAlignment() === alignment)
+      .sort((a, b) => a.getPositionIndex() - b.getPositionIndex())
+      .forEach((p, i) => ranks.set(p, i)),
+  );
+  return ranks;
+}
+
+const areAdjacent = (ranks: Map<Port, number>, a: Port, b: Port): boolean =>
+  Math.abs(ranks.get(a) - ranks.get(b)) === 1;
 
 const trainrunIdOf = (port: Port): number => port.getTrainrunSection().getTrainrunId();
 
@@ -25,6 +37,7 @@ const trainrunIdOf = (port: Port): number => port.getTrainrunSection().getTrainr
  * sides but are adjacent on only one of them (a bundle split apart by something wedged between).
  */
 export function getSeparationPairsWithinNode(node: Node): [number, number][] {
+  const ranks = getSideRanks(node);
   // Each transition spanning two distinct sides, as a map: side -> its port on that side.
   const transitions = node
     .getTransitions()
@@ -47,8 +60,8 @@ export function getSeparationPairsWithinNode(node: Node): [number, number][] {
       // Only pairs sharing the very same two sides form a bundle running through the node:
       if (!sides.every((side) => b.has(side))) continue;
       if (
-        areAdjacent(a.get(sides[0]), b.get(sides[0])) !==
-        areAdjacent(a.get(sides[1]), b.get(sides[1]))
+        areAdjacent(ranks, a.get(sides[0]), b.get(sides[0])) !==
+        areAdjacent(ranks, a.get(sides[1]), b.get(sides[1]))
       ) {
         pairs.push([trainrunIdOf(a.get(sides[0])), trainrunIdOf(b.get(sides[0]))]);
       }
@@ -64,6 +77,8 @@ export function getSeparationPairsWithinNode(node: Node): [number, number][] {
 export function getSeparationPairsBetweenNodes(node: Node): [number, number][] {
   const nodeId = node.getId();
   const pairs: [number, number][] = [];
+  const ranksCache = new Map<Node, Map<Port, number>>([[node, getSideRanks(node)]]);
+  const ranksOf = (n: Node) => ranksCache.get(n) ?? ranksCache.set(n, getSideRanks(n)).get(n);
 
   ALIGNMENTS_CLOCKWISE_ORDER.forEach((alignment) => {
     const sidePorts = node.getPorts().filter((p) => p.getPositionAlignment() === alignment);
@@ -85,7 +100,10 @@ export function getSeparationPairsBetweenNodes(node: Node): [number, number][] {
         );
         if (!aOpposite || !bOpposite) continue;
 
-        if (areAdjacent(a, b) !== areAdjacent(aOpposite, bOpposite)) {
+        if (
+          areAdjacent(ranksOf(node), a, b) !==
+          areAdjacent(ranksOf(oppositeNode), aOpposite, bOpposite)
+        ) {
           pairs.push([trainrunIdOf(a), trainrunIdOf(b)]);
         }
       }

@@ -30,6 +30,7 @@ import {LabelService} from "./label.service";
 import {FilterService} from "../ui/filter.service";
 import {ConnectionDto, OrderingAlgorithm} from "../../data-structures/technical.data.structures";
 import {ClutterWeights, optimizePorts} from "../util/port-ordering.algo";
+import {GapsWeights, STRAIGHT_LINES_WEIGHTS} from "../util/port-ordering.gaps";
 import {TrainrunSectionValidator} from "../util/trainrunsection.validator";
 import {
   NodeOperation,
@@ -1128,7 +1129,7 @@ export class NodeService implements OnDestroy {
     return this.currentOrderingAlgorithm !== OrderingAlgorithm.Alphabetical;
   }
 
-  private getClutterWeights(): ClutterWeights | undefined {
+  private getClutterWeights(): Partial<ClutterWeights & GapsWeights> | undefined {
     if (!this.usesOptimizePorts()) return undefined;
 
     const minWeight = 0.2;
@@ -1141,6 +1142,9 @@ export class NodeService implements OnDestroy {
       crossingsBetween: minWeight,
       separationsWithin: minWeight + (pushCrossings ? 0 : 1),
       separationsBetween: minWeight + (pushCrossings ? 1 : 0),
+      ...(this.currentOrderingAlgorithm === OrderingAlgorithm.ClutterAwareStraightLines
+        ? STRAIGHT_LINES_WEIGHTS
+        : {}),
     };
   }
 

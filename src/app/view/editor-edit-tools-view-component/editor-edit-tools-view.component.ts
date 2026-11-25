@@ -53,6 +53,11 @@ export class EditorEditToolsViewComponent implements OnDestroy {
       title: "app.view.editor-edit-tools-view-component.crossingAwarePushOrderingTooltip",
       orderingAlgorithm: OrderingAlgorithm.ClutterAwarePushCrossings,
     },
+    {
+      name: "app.view.editor-edit-tools-view-component.crossingAwareStraightOrdering",
+      title: "app.view.editor-edit-tools-view-component.crossingAwareStraightOrderingTooltip",
+      orderingAlgorithm: OrderingAlgorithm.ClutterAwareStraightLines,
+    },
   ];
   activeOrderingAlgorithm: OrderingAlgorithm = null;
 

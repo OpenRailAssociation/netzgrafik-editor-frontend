@@ -71,6 +71,7 @@ export enum OrderingAlgorithm {
   Alphabetical, // Order by train category name (default)
   ClutterAware, // Minimize visual clutter, keeping parallel trainruns bundled within nodes
   ClutterAwarePushCrossings, // Minimize visual clutter, pushing crossings into the nodes
+  ClutterAwareStraightLines, // Minimize visual clutter, leaving gaps to keep trainruns straight
 }
 
 /**
