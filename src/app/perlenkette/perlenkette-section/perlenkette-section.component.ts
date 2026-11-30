@@ -360,7 +360,8 @@ export class PerlenketteSectionComponent implements OnInit, AfterContentInit, On
         consecutiveTime,
         this.getTrainrun(),
       ) +
-      (hasWarning ? " " + StaticDomTags.TAG_WARNING : "")
+      (hasWarning ? " " + StaticDomTags.TAG_WARNING : "") +
+      " "
     );
   }
 
