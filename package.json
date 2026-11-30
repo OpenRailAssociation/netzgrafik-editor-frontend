@@ -65,7 +65,7 @@
   "devDependencies": {
     "@angular/build": "22.2.5",
     "@angular/cli": "22.2.5",
-    "@angular/compiler-cli": "22.2.3",
+    "@angular/compiler-cli": "22.3.0",
     "@angular/language-service": "22.2.3",
     "@commitlint/types": "^21.2.3",
     "@eslint/js": "^10.0.1",
