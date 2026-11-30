@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.13.5](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/compare/netzgrafik-editor-frontend-v2.13.4...netzgrafik-editor-frontend-v2.13.5) (2026-11-30)
+
+
+### Bug Fixes
+
+* note dialog move ([de267b7](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/commit/de267b70231b87b2db7d9e2bc3b0b960914ae08e))
+* trainrun dialog closing issue ([026e7f3](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/commit/026e7f3db7dd5359bd1ef2253f940b9ad969d5b3))
+* trainrun dialog move ([cde7f01](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/commit/cde7f0199666ab46ab655e2b363ebedcb5377770))
+
 ## [2.13.4](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/compare/netzgrafik-editor-frontend-v2.13.3...netzgrafik-editor-frontend-v2.13.4) (2026-11-26)
 
 
