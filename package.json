@@ -47,7 +47,7 @@
     "@angular/core": "22.2.3",
     "@angular/elements": "22.2.3",
     "@angular/forms": "22.2.3",
-    "@angular/localize": "22.2.3",
+    "@angular/localize": "22.3.0",
     "@angular/platform-browser": "22.2.3",
     "@angular/router": "22.2.3",
     "@sbb-esta/angular": "^22.2.0",
