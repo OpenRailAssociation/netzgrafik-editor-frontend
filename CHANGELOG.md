@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.13.6](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/compare/netzgrafik-editor-frontend-v2.13.5...netzgrafik-editor-frontend-v2.13.6) (2026-11-30)
+
+
+### Bug Fixes
+
+* bug fixed - small bug ([#1576](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/issues/1576)) ([c6e45a9](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/commit/c6e45a98d65a89c0708a1d99bbaeb6e3f65e58ef))
+
 ## [2.13.5](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/compare/netzgrafik-editor-frontend-v2.13.4...netzgrafik-editor-frontend-v2.13.5) (2026-11-30)
 
 
