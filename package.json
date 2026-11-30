@@ -66,7 +66,7 @@
     "@angular/build": "22.2.5",
     "@angular/cli": "22.2.5",
     "@angular/compiler-cli": "22.2.3",
-    "@angular/language-service": "22.2.3",
+    "@angular/language-service": "22.3.0",
     "@commitlint/types": "^21.2.3",
     "@eslint/js": "^10.0.1",
     "@openapitools/openapi-generator-cli": "^2.43.0",
