@@ -63,19 +63,13 @@ export class TrainrunsectionHelper {
     }
   }
 
-  getLeftBetriebspunkt(
-    trainrunSection: TrainrunSection,
-    orderedNodes: [] | [Node, Node],
-  ): string[] {
-    const nextStopLeftNode = this.getNextStopLeftNode(trainrunSection, orderedNodes);
+  getLeftBetriebspunkt(trainrunSection: TrainrunSection): string[] {
+    const nextStopLeftNode = this.getNextStopLeftNode(trainrunSection, []);
     return [nextStopLeftNode.getBetriebspunktName(), "(" + nextStopLeftNode.getFullName() + ")"];
   }
 
-  getRightBetriebspunkt(
-    trainrunSection: TrainrunSection,
-    orderedNodes: [] | [Node, Node],
-  ): string[] {
-    const nextStopRightNode = this.getNextStopRightNode(trainrunSection, orderedNodes);
+  getRightBetriebspunkt(trainrunSection: TrainrunSection): string[] {
+    const nextStopRightNode = this.getNextStopRightNode(trainrunSection, []);
     return [nextStopRightNode.getBetriebspunktName(), "(" + nextStopRightNode.getFullName() + ")"];
   }
 
@@ -194,10 +188,9 @@ export class TrainrunsectionHelper {
   mapSelectedTimeElement(
     trainrunSectionSelectedText: TrainrunSectionText,
     trainrunSection: TrainrunSection,
-    orderedNodes: [] | [Node, Node],
     forward: boolean,
   ): LeftAndRightElement | undefined {
-    const nextStopLeftNode = this.getNextStopLeftNode(trainrunSection, orderedNodes);
+    const nextStopLeftNode = this.getNextStopLeftNode(trainrunSection, []);
     const sourceNodeid = trainrunSection.getSourceNode().getId();
     const targetNodeid = trainrunSection.getTargetNode().getId();
 

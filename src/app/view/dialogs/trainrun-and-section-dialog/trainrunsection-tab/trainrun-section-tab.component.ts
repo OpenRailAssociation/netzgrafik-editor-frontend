@@ -167,11 +167,9 @@ export class TrainrunSectionTabComponent implements AfterViewInit, OnDestroy {
 
     this.leftBetriebspunkt = this.trainrunSectionHelper.getLeftBetriebspunkt(
       this.selectedTrainrunSection,
-      [],
     );
     this.rightBetriebspunkt = this.trainrunSectionHelper.getRightBetriebspunkt(
       this.selectedTrainrunSection,
-      [],
     );
   }
 
@@ -185,7 +183,6 @@ export class TrainrunSectionTabComponent implements AfterViewInit, OnDestroy {
     const focusElement = this.trainrunSectionHelper.mapSelectedTimeElement(
       this.trainrunDialogParameter.trainrunSectionText,
       this.selectedTrainrunSection,
-      [],
       this.trainrunDialogParameter.forward,
     );
     this.trainrunSectionTimesService.setInitialLeftAndRightElement(focusElement);
