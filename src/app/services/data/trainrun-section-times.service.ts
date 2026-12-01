@@ -632,23 +632,25 @@ export class TrainrunSectionTimesService {
 
   /* Buttons in Footer */
   onPropagateTimeLeft(trainrunSection: TrainrunSection) {
-    const nextStopRightNodeId = this.trainrunSectionHelper
-      .getNextStopRightNode(trainrunSection, this.nodesOrdered)
-      .getId();
+    const {rightSection} = this.trainrunSectionHelper.getLeftRightDirectedSectionProxies(
+      trainrunSection,
+      this.nodesOrdered,
+    );
     this.trainrunSectionService.propagateTimeAlongTrainrun(
-      trainrunSection.getId(),
-      nextStopRightNodeId,
+      rightSection.trainrunSection.getId(),
+      rightSection.getHeadNode().getId(),
     );
     this.loadPerlenketteService.render();
   }
 
   onPropagateTimeRight(trainrunSection: TrainrunSection) {
-    const nextStopLeftNodeId = this.trainrunSectionHelper
-      .getNextStopLeftNode(trainrunSection, this.nodesOrdered)
-      .getId();
+    const {leftSection} = this.trainrunSectionHelper.getLeftRightDirectedSectionProxies(
+      trainrunSection,
+      this.nodesOrdered,
+    );
     this.trainrunSectionService.propagateTimeAlongTrainrun(
-      trainrunSection.getId(),
-      nextStopLeftNodeId,
+      leftSection.trainrunSection.getId(),
+      leftSection.getTailNode().getId(),
     );
     this.loadPerlenketteService.render();
   }
