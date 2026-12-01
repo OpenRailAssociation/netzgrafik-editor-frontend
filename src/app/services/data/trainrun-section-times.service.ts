@@ -174,10 +174,6 @@ export class TrainrunSectionTimesService {
     return this.showWarningTwoLocks;
   }
 
-  public getNodesOrdered(): [] | [Node, Node] {
-    return this.nodesOrdered;
-  }
-
   public setNodesOrdered(nodesOrdered: [] | [Node, Node]) {
     this.nodesOrdered = nodesOrdered;
   }
