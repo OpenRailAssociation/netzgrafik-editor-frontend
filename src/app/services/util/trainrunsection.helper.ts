@@ -148,34 +148,6 @@ export class TrainrunsectionHelper {
     };
   }
 
-  getSourceLock(
-    lockStructure: LeftAndRightLockStructure,
-    trainrunSection: TrainrunSection,
-  ): boolean {
-    const leftRight = this.getLeftRightSections(trainrunSection);
-    if (trainrunSection.getSourceNodeId() === leftRight.lastLeftNode.getId()) {
-      return lockStructure.leftLock;
-    }
-    if (trainrunSection.getSourceNodeId() === leftRight.lastRightNode.getId()) {
-      return lockStructure.rightLock;
-    }
-    return undefined;
-  }
-
-  getTargetLock(
-    lockStructure: LeftAndRightLockStructure,
-    trainrunSection: TrainrunSection,
-  ): boolean {
-    const leftRight = this.getLeftRightSections(trainrunSection);
-    if (trainrunSection.getTargetNodeId() === leftRight.lastLeftNode.getId()) {
-      return lockStructure.leftLock;
-    }
-    if (trainrunSection.getTargetNodeId() === leftRight.lastRightNode.getId()) {
-      return lockStructure.rightLock;
-    }
-    return undefined;
-  }
-
   getLeftAndRightLock(
     trainrunSection: TrainrunSection,
     orderedNodes: [] | [Node, Node],
