@@ -49,7 +49,7 @@
     "@angular/forms": "22.2.3",
     "@angular/localize": "22.2.3",
     "@angular/platform-browser": "22.2.3",
-    "@angular/router": "22.2.3",
+    "@angular/router": "22.3.0",
     "@sbb-esta/angular": "^22.2.0",
     "angular-oauth2-oidc": "^22.0.2",
     "angular-server-side-configuration": "^22.1.1",
