@@ -542,36 +542,22 @@ export class TrainrunSectionTimesService {
   }
 
   updateTrainrunSectionTimeLock() {
-    if (this.nodesOrdered.length > 0) {
-      const leftIsSource =
-        this.nodesOrdered[0].getId() === this.selectedTrainrunSection.getSourceNode().getId();
-      this.trainrunSectionService.updateTrainrunSectionTimeLock(
-        this.selectedTrainrunSection.getId(),
-        leftIsSource ? this.lockStructure.leftLock : this.lockStructure.rightLock,
-        leftIsSource ? this.lockStructure.rightLock : this.lockStructure.leftLock,
-        this.lockStructure.travelTimeLock,
-        true,
+    const {leftSection, rightSection} =
+      this.trainrunSectionHelper.getLeftRightDirectedSectionProxies(
+        this.selectedTrainrunSection,
+        this.nodesOrdered,
       );
-      return;
-    }
 
-    const leftRight = this.trainrunSectionHelper.getLeftRightSections(this.selectedTrainrunSection);
+    leftSection.setTailDepartureLock(this.lockStructure.leftLock);
+    leftSection.setTailArrivalLock(this.lockStructure.leftLock);
 
-    this.trainrunSectionService.updateTrainrunSectionTimeLock(
-      leftRight.leftSection.getId(),
-      this.trainrunSectionHelper.getSourceLock(this.lockStructure, leftRight.leftSection),
-      this.trainrunSectionHelper.getTargetLock(this.lockStructure, leftRight.leftSection),
-      this.lockStructure.travelTimeLock,
-      true,
-    );
+    rightSection.setHeadDepartureLock(this.lockStructure.rightLock);
+    rightSection.setHeadArrivalLock(this.lockStructure.rightLock);
 
-    this.trainrunSectionService.updateTrainrunSectionTimeLock(
-      leftRight.rightSection.getId(),
-      this.trainrunSectionHelper.getSourceLock(this.lockStructure, leftRight.rightSection),
-      this.trainrunSectionHelper.getTargetLock(this.lockStructure, leftRight.rightSection),
-      undefined,
-      true,
-    );
+    this.selectedTrainrunSection.setTravelTimeLock(this.lockStructure.travelTimeLock);
+    this.selectedTrainrunSection.setBackwardTravelTimeLock(this.lockStructure.travelTimeLock);
+
+    this.trainrunSectionService.trainrunSectionsUpdated();
   }
 
   /* Symmetry */
