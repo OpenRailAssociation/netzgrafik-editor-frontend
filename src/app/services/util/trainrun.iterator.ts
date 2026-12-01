@@ -198,6 +198,38 @@ export class DirectedTrainrunSectionProxy {
       : this.trainrunSection.getSourceArrivalLock();
   }
 
+  setTailDepartureLock(lock: boolean) {
+    if (this.direction === "sourceToTarget") {
+      this.trainrunSection.setSourceDepartureLock(lock);
+    } else {
+      this.trainrunSection.setTargetDepartureLock(lock);
+    }
+  }
+
+  setTailArrivalLock(lock: boolean) {
+    if (this.direction === "sourceToTarget") {
+      this.trainrunSection.setSourceArrivalLock(lock);
+    } else {
+      this.trainrunSection.setTargetArrivalLock(lock);
+    }
+  }
+
+  setHeadDepartureLock(lock: boolean) {
+    if (this.direction === "sourceToTarget") {
+      this.trainrunSection.setTargetDepartureLock(lock);
+    } else {
+      this.trainrunSection.setSourceDepartureLock(lock);
+    }
+  }
+
+  setHeadArrivalLock(lock: boolean) {
+    if (this.direction === "sourceToTarget") {
+      this.trainrunSection.setTargetArrivalLock(lock);
+    } else {
+      this.trainrunSection.setSourceArrivalLock(lock);
+    }
+  }
+
   getTravelTimeLock(): boolean {
     return this.trainrunSection.getTravelTimeLock();
   }
