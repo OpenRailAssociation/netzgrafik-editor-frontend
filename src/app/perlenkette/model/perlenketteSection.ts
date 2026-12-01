@@ -3,7 +3,6 @@ import {Node} from "../../models/node.model";
 export class PerlenketteSection {
   constructor(
     readonly trainrunSectionId: number,
-    readonly travelTime: number,
     readonly fromNode: Node,
     readonly toNode: Node,
     readonly numberOfStops: number,

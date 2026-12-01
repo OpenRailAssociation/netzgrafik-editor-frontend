@@ -155,7 +155,6 @@ export class LoadPerlenketteService implements OnDestroy {
           perlenketteItem.push(
             new PerlenketteSection(
               trainrunSection.getId(),
-              trainrunSection.getTravelTime(),
               lastNode,
               node,
               trainrunSection.getNumberOfStops(),
