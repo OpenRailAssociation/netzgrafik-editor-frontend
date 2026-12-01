@@ -112,14 +112,10 @@ export class TrainrunAndSectionDialogComponent implements OnDestroy {
         this.selectedTrainrun = this.trainrunService.getSelectedTrainrun();
         this.trainrunSectionHelper = new TrainrunsectionHelper(this.trainrunService);
 
-        const nextStopLeftNode = this.trainrunSectionHelper.getNextStopLeftNode(
-          selectedTrainrunSection,
-          [],
-        );
-        const nextStopRightNode = this.trainrunSectionHelper.getNextStopRightNode(
-          selectedTrainrunSection,
-          [],
-        );
+        const nextStopLeftNode =
+          this.trainrunSectionHelper.getNextStopLeftNode(selectedTrainrunSection);
+        const nextStopRightNode =
+          this.trainrunSectionHelper.getNextStopRightNode(selectedTrainrunSection);
 
         this.nextStopLeftNodeName = nextStopLeftNode.getFullName();
         this.nextStopRightNodeName = nextStopRightNode.getFullName();
