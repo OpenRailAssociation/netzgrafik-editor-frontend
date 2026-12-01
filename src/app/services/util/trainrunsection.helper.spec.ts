@@ -170,8 +170,7 @@ describe("TrainrunsectionHelper", () => {
   it("getLeftBetriebspunkt - 001", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const ts = trainrunSectionService.getTrainrunSectionFromId(1);
-    const nodes = trainrunService.getBothEndNodesWithTrainrunId(ts.getTrainrunId());
-    const d = trainrunsectionHelper.getLeftBetriebspunkt(ts, [nodes.endNode1, nodes.endNode2]);
+    const d = trainrunsectionHelper.getLeftBetriebspunkt(ts);
     expect(d[0]).toBe("OL");
     expect(d[1]).toBe("(Olten)");
   });
@@ -179,8 +178,7 @@ describe("TrainrunsectionHelper", () => {
   it("getRightBetriebspunkt - 001", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const ts = trainrunSectionService.getTrainrunSectionFromId(1);
-    const nodes = trainrunService.getBothEndNodesWithTrainrunId(ts.getTrainrunId());
-    const d = trainrunsectionHelper.getRightBetriebspunkt(ts, [nodes.endNode1, nodes.endNode2]);
+    const d = trainrunsectionHelper.getRightBetriebspunkt(ts);
     expect(d[0]).toBe("ZUE");
     expect(d[1]).toBe("(Zuerich)");
   });
