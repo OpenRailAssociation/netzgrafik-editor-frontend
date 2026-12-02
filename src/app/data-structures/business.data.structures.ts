@@ -342,6 +342,29 @@ export interface NetzgrafikDto {
 }
 
 /**
+ * NetzgrafikDto payload for a completely empty network graph, that can be
+ * used by external users.
+ */
+export const EMPTY_NETZGRAFIK_DTO: NetzgrafikDto = {
+  nodes: [],
+  trainruns: [],
+  trainrunSections: [],
+  resources: [],
+  metadata: {
+    netzgrafikColors: [],
+    trainrunCategories: [],
+    trainrunFrequencies: [],
+    trainrunTimeCategories: [],
+  },
+  labels: [],
+  labelGroups: [],
+  freeFloatingTexts: [],
+  filterData: {
+    filterSettings: [],
+  },
+};
+
+/**
  * Represents the trainrun direction.
  */
 export enum Direction {
