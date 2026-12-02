@@ -862,19 +862,18 @@ export class TrainrunService {
     trainrunSection: TrainrunSection,
     direction: "sourceToTarget" | "targetToSource",
   ): number {
-    const lastPair = this.getNextExpandedStopIterator(
-      trainrunSection.getSourceNode(),
+    const firstPair = this.getNextExpandedStopIterator(
+      direction === "sourceToTarget"
+        ? trainrunSection.getTargetNode()
+        : trainrunSection.getSourceNode(),
       trainrunSection,
     ).last();
 
-    const iterator = this.getNextExpandedStopIterator(lastPair.node, lastPair.trainrunSection);
+    const iterator = this.getNextExpandedStopIterator(firstPair.node, firstPair.trainrunSection);
     let summedTravelTime = 0;
     for (const pair of iterator) {
-      if (direction === "sourceToTarget") {
-        summedTravelTime += pair.trainrunSection.getTravelTime();
-      } else {
-        summedTravelTime += pair.trainrunSection.getBackwardTravelTime();
-      }
+      const section = pair.getDirectedTrainrunSectionProxy();
+      summedTravelTime += section.getTravelTime();
     }
     return summedTravelTime;
   }
