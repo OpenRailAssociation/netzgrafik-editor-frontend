@@ -461,9 +461,15 @@ export class PerlenketteSectionComponent implements OnInit, AfterContentInit, On
   }
 
   getTimeTransform(element: KeyOfTimeCoordinates) {
-    if (element === "travelTime" && !this.trainrunSection.isSymmetric()) {
-      element += "Asymmetry";
+    if (element === "travelTime") {
+      if (this.trainrunSection.isSymmetric()) {
+        const {x, y} = timeCoordinates.leftHand.travelTime;
+        return `translate(${x}, ${y})`;
+      } else {
+        element += "Asymmetry";
+      }
     }
+
     const {x, y} = timeCoordinates[this.trafficSide][element as KeyOfTimeCoordinates];
     return `translate(${x}, ${y})`;
   }
