@@ -528,6 +528,32 @@ export class BackwardExpandedStopIterator extends BackwardTrainrunIterator {
   }
 }
 
+export class UntilNodeTrainrunIterator extends TrainrunIterator {
+  constructor(
+    startNode: Node,
+    startTrainrunSection: TrainrunSection,
+    private endNode: Node,
+  ) {
+    super(null, startNode, startTrainrunSection);
+  }
+
+  public next(): TrainrunSectionNodePair {
+    let currentElement = this.pointerElement!;
+    if (currentElement.node === this.endNode) {
+      this.currentElement = currentElement;
+      this.pointerElement = undefined;
+      return this.currentElement;
+    }
+
+    currentElement = super.next();
+    if (this.pointerElement === null) {
+      // We must reach endNode before reaching the end of the trainrun
+      throw new Error("End node not found");
+    }
+    return currentElement;
+  }
+}
+
 class TrainrunIteratorIterator implements Iterator<TrainrunSectionNodePair> {
   constructor(private iterator: TrainrunIterator) {}
 
