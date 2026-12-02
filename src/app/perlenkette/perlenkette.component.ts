@@ -199,6 +199,13 @@ export class PerlenketteComponent implements AfterContentChecked, OnDestroy {
     }
   }
 
+  trackPathItem = (_index: number, item: PerlenketteItem): PerlenketteItem | string => {
+    if (item instanceof PerlenketteSection) {
+      return `section-${this.perlenketteTrainrun.trainrunId}-${item.trainrunSectionId}-${item.fromNode.getId()}-${item.toNode.getId()}`;
+    }
+    return item;
+  };
+
   ngAfterContentChecked() {
     this.contentWidth = Math.max(460, document.getElementById("cd-layout-aside").clientWidth);
 

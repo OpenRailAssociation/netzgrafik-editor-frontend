@@ -179,7 +179,9 @@
       #drawingContainer
       [style.transform]="getDrawingContainerTransform()"
     >
-      <ng-container *ngFor="let pathItem of perlenketteTrainrun.pathItems; index as idx">
+      <ng-container
+        *ngFor="let pathItem of perlenketteTrainrun.pathItems; index as idx; trackBy: trackPathItem"
+      >
         <sbb-perlenkette-node
           *ngIf="pathItem instanceof PerlenketteNode"
           [perlenketteTrainrun]="perlenketteTrainrun"

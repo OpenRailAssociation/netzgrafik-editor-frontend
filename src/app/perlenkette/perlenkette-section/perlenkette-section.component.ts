@@ -4,9 +4,11 @@ import {
   ElementRef,
   EventEmitter,
   Input,
+  OnChanges,
   OnDestroy,
   OnInit,
   Output,
+  SimpleChanges,
   ViewChild,
   ChangeDetectionStrategy,
 } from "@angular/core";
@@ -69,7 +71,7 @@ type KeyOfTimeCoordinates = keyof (
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class PerlenketteSectionComponent implements OnInit, AfterContentInit, OnDestroy {
+export class PerlenketteSectionComponent implements OnInit, OnChanges, AfterContentInit, OnDestroy {
   @Input() perlenketteSection: PerlenketteSection;
   @Input() perlenketteTrainrun: PerlenketteTrainrun;
 
@@ -117,9 +119,6 @@ export class PerlenketteSectionComponent implements OnInit, AfterContentInit, On
 
   ngOnInit() {
     this.trafficSide = this.uiInteractionService.getActiveTrafficSideType();
-    this.stationNumberArray = Array(this.perlenketteSection.numberOfStops)
-      .fill(1)
-      .map((_, i) => i + 1);
     this.trainrunSection = this.trainrunSectionService.getTrainrunSectionFromId(
       this.perlenketteSection.trainrunSectionId,
     );
@@ -128,6 +127,20 @@ export class PerlenketteSectionComponent implements OnInit, AfterContentInit, On
       this.perlenketteSection.toNode,
     ]);
     this.trainrunSectionTimesService.setTrainrunSection(this.trainrunSection);
+  }
+
+  ngOnChanges(changes: SimpleChanges) {
+    if (changes["perlenketteSection"]) {
+      this.stationNumberArray = Array(this.perlenketteSection.numberOfStops)
+        .fill(1)
+        .map((_, i) => i + 1);
+      if (this.trainrunSection && !this.perlenketteSection.isBeingEdited) {
+        this.trainrunSection = this.trainrunSectionService.getTrainrunSectionFromId(
+          this.perlenketteSection.trainrunSectionId,
+        );
+        this.trainrunSectionTimesService.setTrainrunSection(this.trainrunSection);
+      }
+    }
   }
 
   ngAfterContentInit() {
@@ -300,6 +313,7 @@ export class PerlenketteSectionComponent implements OnInit, AfterContentInit, On
   private handleSwitchSection(fieldKey: string) {
     this.perlenketteSection.isBeingEdited = !this.perlenketteSection.isBeingEdited;
     if (this.perlenketteSection.isBeingEdited) {
+      this.trainrunSectionTimesService.setTrainrunSection(this.trainrunSection);
       this.signalIsBeingEdited.next(this.perlenketteSection);
     }
 
