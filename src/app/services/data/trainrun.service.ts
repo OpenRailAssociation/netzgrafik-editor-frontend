@@ -858,6 +858,15 @@ export class TrainrunService {
     return this.getIterator(sections[0].getSourceNode(), sections[0]).last().trainrunSection;
   }
 
+  getIteratorCumulativeTravelTime(iterator: TrainrunIterator): number {
+    let summedTravelTime = 0;
+    for (const pair of iterator) {
+      const section = pair.getDirectedTrainrunSectionProxy();
+      summedTravelTime += section.getTravelTime();
+    }
+    return summedTravelTime;
+  }
+
   getCumulativeTravelTime(
     trainrunSection: TrainrunSection,
     direction: "sourceToTarget" | "targetToSource",
@@ -870,12 +879,7 @@ export class TrainrunService {
     ).last();
 
     const iterator = this.getNextExpandedStopIterator(firstPair.node, firstPair.trainrunSection);
-    let summedTravelTime = 0;
-    for (const pair of iterator) {
-      const section = pair.getDirectedTrainrunSectionProxy();
-      summedTravelTime += section.getTravelTime();
-    }
-    return summedTravelTime;
+    return this.getIteratorCumulativeTravelTime(iterator);
   }
 
   getCumulativeTravelTimeAndNodePath(
