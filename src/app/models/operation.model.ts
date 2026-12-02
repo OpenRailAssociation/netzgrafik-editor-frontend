@@ -6,14 +6,10 @@ import {
   FilterSettingDto,
   FreeFloatingTextDto,
   LabelDto,
+  MetadataDto,
   NodeDto,
-  TrafficSide,
   TrainrunDto,
 } from "../data-structures/business.data.structures";
-import {
-  OrderingAlgorithm,
-  SectionRenderingStyle,
-} from "../data-structures/technical.data.structures";
 
 enum OperationType {
   create = "create",
@@ -29,12 +25,6 @@ enum OperationObjectType {
   metadata = "metadata",
   filterSetting = "filterSetting",
 }
-
-type MetadataDto = {
-  orderingAlgorithm?: OrderingAlgorithm;
-  trafficSide?: TrafficSide;
-  sectionRenderingStyle?: SectionRenderingStyle;
-};
 
 abstract class BaseOperation<
   O extends OperationObjectType,
@@ -137,11 +127,16 @@ class NoteOperation extends BaseOperation<OperationObjectType.note> {
   }
 }
 
+type MetadataDtoUpdate = Pick<
+  MetadataDto,
+  "orderingAlgorithm" | "trafficSide" | "sectionRenderingStyle"
+>;
+
 class MetadataOperation extends BaseOperation<OperationObjectType.metadata> {
-  readonly metadata: MetadataDto;
+  readonly metadata: MetadataDtoUpdate;
 
   /** @internal */
-  constructor(metadata: MetadataDto) {
+  constructor(metadata: MetadataDtoUpdate) {
     super(OperationType.update, OperationObjectType.metadata);
     this.metadata = metadata;
   }
