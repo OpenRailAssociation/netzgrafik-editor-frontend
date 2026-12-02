@@ -474,6 +474,60 @@ describe("TrainrunSectionTimesService", () => {
     });
   });
 
+  it("keeps unlocked head times and warns on an inconsistent locked tail arrival", () => {
+    const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+    trainrunSectionTimesService.setTrainrunSection(ts);
+    trainrunSectionTimesService.onLeftNodeSymmetryToggle(false);
+
+    const lockStructure = trainrunSectionTimesService.getLockStructure();
+    lockStructure.leftLock = true;
+    lockStructure.travelTimeLock = true;
+    trainrunSectionTimesService.updateTrainrunSectionTimeLock();
+
+    const timeStructure = trainrunSectionTimesService.getTimeStructure();
+    timeStructure.leftDepartureTime = 15;
+    trainrunSectionTimesService.onNodeLeftDepartureTimeChanged();
+
+    expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
+      leftDepartureTime: 15,
+      leftArrivalTime: 48,
+      rightDepartureTime: 35,
+      rightArrivalTime: 25,
+      travelTime: 10,
+      bottomTravelTime: 10,
+    });
+    expect(trainrunSectionTimesService.getShowWarningTwoLocks()).toBeTrue();
+    expect(trainrunSectionTimesService.hasTimeWarning("leftArrivalTime")).toBeTrue();
+    expect(trainrunSectionTimesService.hasTimeWarning("rightArrivalTime")).toBeFalse();
+  });
+
+  it("keeps unlocked times and warns on the locked arrival in the opposite direction", () => {
+    const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+    trainrunSectionTimesService.setNodesOrdered([ts.getTargetNode(), ts.getSourceNode()]);
+    trainrunSectionTimesService.setTrainrunSection(ts);
+    trainrunSectionTimesService.onLeftNodeSymmetryToggle(false);
+
+    const lockStructure = trainrunSectionTimesService.getLockStructure();
+    lockStructure.leftLock = true;
+    lockStructure.travelTimeLock = true;
+    trainrunSectionTimesService.updateTrainrunSectionTimeLock();
+
+    trainrunSectionTimesService.getTimeStructure().leftDepartureTime = 35;
+    trainrunSectionTimesService.onNodeLeftDepartureTimeChanged();
+
+    expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
+      leftDepartureTime: 35,
+      leftArrivalTime: 22,
+      rightDepartureTime: 15,
+      rightArrivalTime: 45,
+      travelTime: 10,
+      bottomTravelTime: 10,
+    });
+    expect(trainrunSectionTimesService.getShowWarningTwoLocks()).toBeTrue();
+    expect(trainrunSectionTimesService.hasTimeWarning("leftArrivalTime")).toBeTrue();
+    expect(trainrunSectionTimesService.hasTimeWarning("rightArrivalTime")).toBeFalse();
+  });
+
   it("re-enable symmetry on left node", () => {
     const ts = trainrunSectionService.getTrainrunSectionFromId(1);
     trainrunSectionTimesService.setTrainrunSection(ts);
@@ -482,17 +536,16 @@ describe("TrainrunSectionTimesService", () => {
     trainrunSectionTimesService.onLeftNodeSymmetryToggle(false);
     trainrunSectionTimesService.onRightNodeSymmetryToggle(false);
 
-    // Change bottom travel time, left arrival time should get updated and
-    // loose its symmetry
+    // Change the left arrival time while symmetry is disabled.
     const timeStructure = trainrunSectionTimesService.getTimeStructure();
     const originalTimeStructure = {...timeStructure};
-    timeStructure.bottomTravelTime = 15;
-    trainrunSectionTimesService.onBottomTravelTimeChanged();
+    timeStructure.leftArrivalTime = 53;
+    trainrunSectionTimesService.onNodeLeftArrivalTimeChanged();
     expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
       ...originalTimeStructure,
-      bottomTravelTime: 15,
       leftDepartureTime: 12,
       leftArrivalTime: 53,
+      rightDepartureTime: 43,
     });
 
     // Enable symmetry on the left, left arrival time should get updated to be
@@ -500,9 +553,9 @@ describe("TrainrunSectionTimesService", () => {
     trainrunSectionTimesService.onLeftNodeSymmetryToggle(true);
     expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
       ...originalTimeStructure,
-      bottomTravelTime: 15,
       leftDepartureTime: 7,
       leftArrivalTime: 53,
+      rightDepartureTime: 43,
       rightArrivalTime: 17,
     });
   });
