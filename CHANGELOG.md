@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.13.7](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/compare/netzgrafik-editor-frontend-v2.13.6...netzgrafik-editor-frontend-v2.13.7) (2026-12-02)
+
+
+### Bug Fixes
+
+* make Metadata.sectionRenderingStyle optional ([596a05e](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/commit/596a05ec590e40789804e641e2a9a68c8f9fa76a))
+
 ## [2.13.6](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/compare/netzgrafik-editor-frontend-v2.13.5...netzgrafik-editor-frontend-v2.13.6) (2026-11-30)
 
 
