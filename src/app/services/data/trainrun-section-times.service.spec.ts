@@ -15,6 +15,7 @@ import {FilterService} from "../ui/filter.service";
 import {NetzgrafikColoringService} from "../data/netzgrafikColoring.service";
 import {TrainrunSectionTimesService} from "./trainrun-section-times.service";
 import {LoadPerlenketteService} from "../../perlenkette/service/load-perlenkette.service";
+import {Direction} from "../../data-structures/business.data.structures";
 
 describe("TrainrunSectionTimesService", () => {
   let dataService: DataService;
@@ -473,6 +474,111 @@ describe("TrainrunSectionTimesService", () => {
       expect(updatedTimeStructure.travelTime).toEqual(127);
     });
   });
+
+  it("keeps backward travel-time edits symmetric even when travel time is locked", () => {
+    const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+    trainrunSectionTimesService.setTrainrunSection(ts);
+    trainrunSectionTimesService.getLockStructure().travelTimeLock = true;
+    trainrunSectionTimesService.updateTrainrunSectionTimeLock();
+
+    trainrunSectionTimesService.getTimeStructure().bottomTravelTime = 20;
+    trainrunSectionTimesService.onBottomTravelTimeChanged();
+    trainrunSectionTimesService.setTrainrunSection(ts);
+
+    expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
+      leftDepartureTime: 12,
+      leftArrivalTime: 48,
+      rightDepartureTime: 28,
+      rightArrivalTime: 32,
+      travelTime: 20,
+      bottomTravelTime: 20,
+    });
+    expect(ts.getTravelTime()).toBe(20);
+    expect(ts.getBackwardTravelTime()).toBe(20);
+  });
+
+  it("mirrors a direct edit at a locked symmetric node", () => {
+    const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+    trainrunSectionTimesService.setTrainrunSection(ts);
+    trainrunSectionTimesService.onButtonNodeLeftLock();
+
+    trainrunSectionTimesService.getTimeStructure().leftDepartureTime = 15;
+    trainrunSectionTimesService.onNodeLeftDepartureTimeChanged();
+    trainrunSectionTimesService.setTrainrunSection(ts);
+
+    expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
+      leftDepartureTime: 15,
+      leftArrivalTime: 45,
+      rightDepartureTime: 35,
+      rightArrivalTime: 25,
+      travelTime: 10,
+      bottomTravelTime: 10,
+    });
+  });
+
+  it("changes backward travel time without coupling an asymmetric right node", () => {
+    const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+    trainrunSectionTimesService.setTrainrunSection(ts);
+    trainrunSectionTimesService.onRightNodeSymmetryToggle(false);
+
+    trainrunSectionTimesService.getTimeStructure().bottomTravelTime = 20;
+    trainrunSectionTimesService.onBottomTravelTimeChanged();
+    trainrunSectionTimesService.setTrainrunSection(ts);
+
+    expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
+      leftDepartureTime: 12,
+      leftArrivalTime: 48,
+      rightDepartureTime: 28,
+      rightArrivalTime: 22,
+      travelTime: 10,
+      bottomTravelTime: 20,
+    });
+  });
+
+  it("preserves locked values and warns when a backward travel-time edit conflicts", () => {
+    const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+    trainrunSectionTimesService.setTrainrunSection(ts);
+    trainrunSectionTimesService.onLeftNodeSymmetryToggle(false);
+    trainrunSectionTimesService.onButtonNodeLeftLock();
+    trainrunSectionTimesService.getLockStructure().travelTimeLock = true;
+    trainrunSectionTimesService.updateTrainrunSectionTimeLock();
+
+    trainrunSectionTimesService.getTimeStructure().bottomTravelTime = 20;
+    trainrunSectionTimesService.onBottomTravelTimeChanged();
+    trainrunSectionTimesService.setTrainrunSection(ts);
+
+    expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
+      leftDepartureTime: 12,
+      leftArrivalTime: 48,
+      rightDepartureTime: 28,
+      rightArrivalTime: 32,
+      travelTime: 10,
+      bottomTravelTime: 20,
+    });
+    expect(trainrunSectionTimesService.hasTimeWarning("rightArrivalTime")).toBeTrue();
+  });
+
+  for (const {id, sourceOnLeft} of [
+    {id: 1, sourceOnLeft: true},
+    {id: 7, sourceOnLeft: false},
+  ]) {
+    it(`updates one-way times with the source on the ${sourceOnLeft ? "left" : "right"}`, () => {
+      const ts = trainrunSectionService.getTrainrunSectionFromId(id);
+      ts.getTrainrun().setDirection(Direction.ONE_WAY);
+      trainrunSectionTimesService.setTrainrunSection(ts);
+
+      if (sourceOnLeft) {
+        trainrunSectionTimesService.getTimeStructure().travelTime = 20;
+        trainrunSectionTimesService.onTravelTimeChanged();
+      } else {
+        trainrunSectionTimesService.getTimeStructure().bottomTravelTime = 20;
+        trainrunSectionTimesService.onBottomTravelTimeChanged();
+      }
+
+      expect(ts.getTravelTime()).toBe(20);
+      expect(ts.getTargetArrival()).toBe((ts.getSourceDeparture() + 20) % 60);
+    });
+  }
 
   it("keeps unlocked head times and warns on an inconsistent locked tail arrival", () => {
     const ts = trainrunSectionService.getTrainrunSectionFromId(1);
