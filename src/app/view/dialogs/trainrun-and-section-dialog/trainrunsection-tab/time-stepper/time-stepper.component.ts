@@ -20,6 +20,7 @@ export class TimeStepperComponent {
   @Input() containerClass: string;
   @Input() inputId: string;
   @Input() inputClass: string | string[] | Record<string, boolean>;
+  @Input() warning = false;
   @Input() tabIndex: number;
   @Input() value: number;
   @Input() min: number = 0;

@@ -108,7 +108,11 @@
             *ngIf="isBottomTrainrunSectionInfoDisplayed"
             [containerClass]="getTrafficSideClass('NodeLeftArrival')"
             inputId="NodeLeftArrivalTimeInputElement"
-            inputClass="InputElement lastInput"
+            [inputClass]="{
+              InputElement: true,
+              lastInput: true,
+            }"
+            [warning]="trainrunSectionTimesService.hasTimeWarning('leftArrivalTime')"
             [tabIndex]="6"
             [(value)]="trainrunSectionTimesService.getTimeStructure().leftArrivalTime"
             (changed)="trainrunSectionTimesService.onNodeLeftArrivalTimeChanged()"
@@ -120,7 +124,11 @@
             *ngIf="isTopTrainrunSectionInfoDisplayed"
             [containerClass]="getTrafficSideClass('NodeLeftDeparture')"
             inputId="NodeLeftDepartureTimeInputElement"
-            inputClass="InputElement firstInput"
+            [inputClass]="{
+              InputElement: true,
+              firstInput: true,
+            }"
+            [warning]="trainrunSectionTimesService.hasTimeWarning('leftDepartureTime')"
             [tabIndex]="2"
             [(value)]="trainrunSectionTimesService.getTimeStructure().leftDepartureTime"
             (changed)="trainrunSectionTimesService.onNodeLeftDepartureTimeChanged()"
@@ -132,7 +140,10 @@
             *ngIf="isTopTrainrunSectionInfoDisplayed"
             [containerClass]="getTrafficSideClass('NodeRightArrival')"
             inputId="NodeRightArrivalTimeInputElement"
-            inputClass="InputElement"
+            [inputClass]="{
+              InputElement: true,
+            }"
+            [warning]="trainrunSectionTimesService.hasTimeWarning('rightArrivalTime')"
             [tabIndex]="4"
             [(value)]="trainrunSectionTimesService.getTimeStructure().rightArrivalTime"
             (changed)="trainrunSectionTimesService.onNodeRightArrivalTimeChanged()"
@@ -144,7 +155,10 @@
             *ngIf="isBottomTrainrunSectionInfoDisplayed"
             [containerClass]="getTrafficSideClass('NodeRightDeparture')"
             inputId="NodeRightDepartureTimeInputElement"
-            inputClass="InputElement"
+            [inputClass]="{
+              InputElement: true,
+            }"
+            [warning]="trainrunSectionTimesService.hasTimeWarning('rightDepartureTime')"
             [tabIndex]="5"
             [(value)]="trainrunSectionTimesService.getTimeStructure().rightDepartureTime"
             (changed)="trainrunSectionTimesService.onNodeRightDepartureTimeChanged()"
@@ -162,6 +176,7 @@
                 InputTravelTimeElementHighlighted:
                   trainrunSectionTimesService.getHighlightBottomTravelTimeElement(),
               }"
+              [warning]="trainrunSectionTimesService.hasTimeWarning('bottomTravelTime')"
               [tabIndex]="3"
               [(value)]="trainrunSectionTimesService.getTimeStructure().bottomTravelTime"
               [min]="0.0001"
@@ -180,6 +195,7 @@
                 InputTravelTimeElementHighlighted:
                   trainrunSectionTimesService.getHighlightTravelTimeElement(),
               }"
+              [warning]="trainrunSectionTimesService.hasTimeWarning('travelTime')"
               [tabIndex]="3"
               [(value)]="trainrunSectionTimesService.getTimeStructure().travelTime"
               [min]="0.0001"
@@ -199,6 +215,7 @@
               InputTravelTimeElementHighlighted:
                 trainrunSectionTimesService.getHighlightBottomTravelTimeElement(),
             }"
+            [warning]="trainrunSectionTimesService.hasTimeWarning('bottomTravelTime')"
             [tabIndex]="3"
             [(value)]="trainrunSectionTimesService.getTimeStructure().bottomTravelTime"
             [min]="0.0001"
