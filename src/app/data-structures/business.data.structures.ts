@@ -276,7 +276,7 @@ export interface MetadataDto {
   analyticsSettings?: AnalyticsSettingsDto;
   orderingAlgorithm?: OrderingAlgorithm;
   trafficSide?: TrafficSide;
-  sectionRenderingStyle: SectionRenderingStyle;
+  sectionRenderingStyle?: SectionRenderingStyle;
 }
 
 /**
