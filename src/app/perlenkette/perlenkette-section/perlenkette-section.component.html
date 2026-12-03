@@ -311,6 +311,9 @@
             <div
               class="nodeBorderContainer nodeBorderContainerTopLeft"
               *ngIf="showLeftArrivalTime() && isLeftSideDisplayed()"
+              [class.nodeBorderWarning]="
+                trainrunSectionTimesService.hasTimeWarning('leftArrivalTime')
+              "
             >
               <div class="nodeMinus">
                 <button
@@ -386,6 +389,9 @@
             <div
               class="nodeBorderContainer nodeBorderContainerTopRight"
               *ngIf="showArrivalAndDepartureTime() && isRightSideDisplayed()"
+              [class.nodeBorderWarning]="
+                trainrunSectionTimesService.hasTimeWarning('leftDepartureTime')
+              "
             >
               <div class="nodeMinus">
                 <button
@@ -474,6 +480,7 @@
                 getNodeBorderContainerClassSuffix()
               "
               *ngIf="showTravelTime()"
+              [class.nodeBorderWarning]="trainrunSectionTimesService.hasTimeWarning('travelTime')"
             >
               <div class="nodeMinus">
                 <button
@@ -513,6 +520,9 @@
             <div
               class="nodeBorderContainer nodeBorderContainerCenterLeft"
               *ngIf="showBottomTravelTime()"
+              [class.nodeBorderWarning]="
+                trainrunSectionTimesService.hasTimeWarning('bottomTravelTime')
+              "
             >
               <div class="nodeMinus">
                 <button
@@ -552,6 +562,9 @@
             <div
               class="nodeBorderContainer nodeBorderContainerBottomLeft"
               *ngIf="showArrivalAndDepartureTime() && isLeftSideDisplayed()"
+              [class.nodeBorderWarning]="
+                trainrunSectionTimesService.hasTimeWarning('rightDepartureTime')
+              "
             >
               <div class="nodeMinus">
                 <button
@@ -627,6 +640,9 @@
             <div
               class="nodeBorderContainer nodeBorderContainerBottomRight"
               *ngIf="showRightArrivalTime() && isRightSideDisplayed()"
+              [class.nodeBorderWarning]="
+                trainrunSectionTimesService.hasTimeWarning('rightArrivalTime')
+              "
             >
               <div class="nodeMinus">
                 <button

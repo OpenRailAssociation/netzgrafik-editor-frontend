@@ -1,5 +1,9 @@
 <ng-container *ngIf="isDisplayed">
-  <div [class]="containerClass" class="time-stepper-container">
+  <div
+    [class]="containerClass"
+    class="time-stepper-container"
+    [class.time-stepper-warning]="warning"
+  >
     <button tabindex="-1" mode="ghost" class="step-button" (click)="decrement.emit()">-</button>
     <input
       [tabindex]="tabIndex"

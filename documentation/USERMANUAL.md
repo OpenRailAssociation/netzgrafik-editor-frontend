@@ -162,7 +162,27 @@ displaying the train's route as a vertical chain of nodes and trainrunsections.
 
 ### Change the time locks
 
-The time can be locked so that no propagation (automated update) will be done. Just click on the lock icon and the lock state switches: On to off or vice-versa.
+Click a lock icon to switch between open and closed.
+
+When editing a single section in the dialog or Perlenkette, locks select which value is
+automatically adjusted rather than preventing all changes:
+
+- Direct arrival and departure edits always apply, even at a locked node.
+- If travel time is open and the opposite node is locked, travel time is adjusted.
+  Otherwise, the opposite node's time is adjusted, even if its lock is closed.
+- Enabled symmetries are always maintained. Mirrored time changes propagate with the
+  same arrival/departure rules. At asymmetric nodes, propagation stops without mirroring.
+- Direct travel-time edits adjust the right node if both node locks are open or both
+  are closed. If exactly one node lock is open, that node is adjusted. With symmetry
+  enabled at both ends, forward and backward travel times remain equal.
+- A travel time of zero is interpreted as 60 minutes, including when calculated
+  from equal arrival and departure minutes. Negative travel times wrap modulo 60
+  (for example, -59 becomes 1 and -60 becomes 60). Positive durations above 60
+  minutes retain their full hours on direct edits. Automatic recalculation chooses
+  the closest duration across hour boundaries (for example, 60 becomes 59 rather
+  than 119, while 130 becomes 127).
+
+The existing lock and propagation behavior for non-stop chains is unchanged.
 
 ### Toggle: show all locks / or only closed (default)
 

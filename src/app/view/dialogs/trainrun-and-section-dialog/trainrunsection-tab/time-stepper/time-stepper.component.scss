@@ -9,6 +9,11 @@
   border: 1px solid var(--sbb-menu-item-label);
 }
 
+.time-stepper-warning {
+  border-color: $COLOR_Warning;
+  box-shadow: inset 0 0 0 1px $COLOR_Warning;
+}
+
 .step-button {
   width: 26px;
   height: 30px;
