@@ -325,13 +325,12 @@ export class SimpleTrainrunSectionRouter {
       }
       namePosOffsetDirection = Vec2D.scale(
         Vec2D.getWestVec2D(),
-        invertTrafficSide * (TRAINRUN_SECTION_LINE_TEXT_HEIGHT / 2 + TRAINRUN_SECTION_TIME_BOTTOM),
+        TRAINRUN_SECTION_LINE_TEXT_HEIGHT / 2 + TRAINRUN_SECTION_TIME_BOTTOM,
       );
       if (deltaSt.getX() < 0.0) {
         namePosOffsetDirection = Vec2D.scale(
           Vec2D.getEastVec2D(),
-          invertTrafficSide *
-            (TRAINRUN_SECTION_LINE_TEXT_HEIGHT / 2 + TRAINRUN_SECTION_TIME_BOTTOM),
+          TRAINRUN_SECTION_LINE_TEXT_HEIGHT / 2 + TRAINRUN_SECTION_TIME_BOTTOM,
         );
       }
       nameNumberOfStopsOffsetDirection = Vec2D.scale(
@@ -350,13 +349,12 @@ export class SimpleTrainrunSectionRouter {
       }
       namePosOffsetDirection = Vec2D.scale(
         Vec2D.getSouthVec2D(),
-        invertTrafficSide * (TRAINRUN_SECTION_LINE_TEXT_HEIGHT / 2 + TRAINRUN_SECTION_TIME_BOTTOM),
+        TRAINRUN_SECTION_LINE_TEXT_HEIGHT / 2 + TRAINRUN_SECTION_TIME_BOTTOM,
       );
       if (deltaSt.getX() < 0.0) {
         namePosOffsetDirection = Vec2D.scale(
           Vec2D.getNorthVec2D(),
-          invertTrafficSide *
-            (TRAINRUN_SECTION_LINE_TEXT_HEIGHT / 2 + TRAINRUN_SECTION_TIME_BOTTOM),
+          TRAINRUN_SECTION_LINE_TEXT_HEIGHT / 2 + TRAINRUN_SECTION_TIME_BOTTOM,
         );
       }
 
@@ -453,7 +451,7 @@ export class SimpleTrainrunSectionRouter {
       targetIsLeftOfSource || (targetIsVerticallyAlignedWithSource && targetIsBelowSource);
     if (
       (section.areTravelTimesEqual() || !section.getTrainrun().isRoundTrip()) &&
-      targetIsLeftOrBottom
+      targetIsLeftOrBottom !== (invertTrafficSide === -1)
     ) {
       travelTimePosition = trainrunSectionBackwardTravelTimePos;
       backwardTravelTimePosition = trainrunSectionTravelTimePos;
