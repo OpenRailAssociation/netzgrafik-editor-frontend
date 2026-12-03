@@ -270,34 +270,36 @@ const buildSectionEdges = (
   const its = trainrunService.getRootIterators();
   const tsSuccessor = new Map<number, number>();
   trainruns.forEach((trainrun) => {
-    const tsIterator = its.get(trainrun.getId());
-    if (tsIterator === undefined) {
+    const iterators = its.get(trainrun.getId());
+    if (iterators === undefined) {
       console.log("Ignoring trainrun (no root found): ", trainrun.getId());
       return;
     }
-    // Forward edges are calculated first, so we can use the successor map.
-    const forwardEdges = buildSectionEdgesFromIterator(
-      tsIterator,
-      false,
-      timeLimit,
-      tsSuccessor,
-      sectionExpansion,
-    );
-    // Add forward edges to round trip and one-way trainruns.
-    edges.push(...forwardEdges);
-    if (!trainrun.isRoundTrip()) return;
-    // Don't forget the reverse direction for round trip trainruns.
-    const ts = tsIterator.last().trainrunSection;
-    const nextIterator = trainrunService.getIterator(tsIterator.last().node, ts);
-    edges.push(
-      ...buildSectionEdgesFromIterator(
-        nextIterator,
-        true,
+    for (const tsIterator of iterators) {
+      // Forward edges are calculated first, so we can use the successor map.
+      const forwardEdges = buildSectionEdgesFromIterator(
+        tsIterator,
+        false,
         timeLimit,
         tsSuccessor,
         sectionExpansion,
-      ),
-    );
+      );
+      // Add forward edges to round trip and one-way trainruns.
+      edges.push(...forwardEdges);
+      if (!trainrun.isRoundTrip()) continue;
+      // Don't forget the reverse direction for round trip trainruns.
+      const ts = tsIterator.last().trainrunSection;
+      const nextIterator = trainrunService.getIterator(tsIterator.last().node, ts);
+      edges.push(
+        ...buildSectionEdgesFromIterator(
+          nextIterator,
+          true,
+          timeLimit,
+          tsSuccessor,
+          sectionExpansion,
+        ),
+      );
+    }
   });
   return [edges, tsSuccessor];
 };

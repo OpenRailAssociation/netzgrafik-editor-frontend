@@ -931,21 +931,27 @@ export class TrainrunService {
     return new BackwardNonStopTrainrunIterator(this.logService, node, trainrunSection);
   }
 
-  // For each trainrun, get iterator from the smallest consecutiveTime.
-  public getRootIterators(): Map<number, TrainrunIterator> {
-    const trainrunSections = this.trainrunSectionService.getTrainrunSections();
-    const iterators = new Map<number, TrainrunIterator>();
-    const consecutiveTimes = new Map<number, number>();
-    trainrunSections.forEach((ts) => {
-      const trainrunId = ts.getTrainrunId();
-      const node = ts.getSourceNode();
-      const it = iterators.get(trainrunId);
-      const consecutiveTime = ts.getSourceDepartureDto().consecutiveTime;
-      if (it === undefined || consecutiveTimes.get(trainrunId) > consecutiveTime) {
-        iterators.set(trainrunId, this.getIterator(node, ts));
-        consecutiveTimes.set(trainrunId, consecutiveTime);
+  /**
+   * Returns a forward iterator for each connected part of a trainrun.
+   * Section directions are consistent within each part, so its root has no
+   * transition at the source node.
+   */
+  public getRootIterators(): Map<number, TrainrunIterator[]> {
+    const iterators = new Map<number, TrainrunIterator[]>();
+    for (const section of this.trainrunSectionService.getTrainrunSections()) {
+      const node = section.getSourceNode();
+      if (node.getNextTrainrunSection(section) !== undefined) {
+        continue;
       }
-    });
+      const trainrunId = section.getTrainrunId();
+      const iterator = this.getIterator(node, section);
+      const roots = iterators.get(trainrunId);
+      if (roots === undefined) {
+        iterators.set(trainrunId, [iterator]);
+      } else {
+        roots.push(iterator);
+      }
+    }
     return iterators;
   }
 
