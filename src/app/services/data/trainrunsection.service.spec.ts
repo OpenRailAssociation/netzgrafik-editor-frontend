@@ -14,6 +14,7 @@ import {LabelService} from "./label.service";
 import {NetzgrafikUnitTesting} from "../../../integration-testing/netzgrafik.unit.testing";
 import {FilterService} from "../ui/filter.service";
 import {NetzgrafikColoringService} from "../data/netzgrafikColoring.service";
+import {GeneralViewFunctions} from "../../view/util/generalViewFunctions";
 
 describe("TrainrunSectionService", () => {
   let dataService: DataService;
@@ -245,7 +246,15 @@ describe("TrainrunSectionService", () => {
         dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
 
         const ts = trainrunSectionService.getTrainrunSectionFromId(id);
-        trainrunSectionService.setTimeStructureToTrainrunSections(timeStructure, ts);
+        const {lastNonStopNode1, lastNonStopNode2} = trainrunService.getBothLastNonStopNodes(ts);
+        const {startForwardNode, startBackwardNode} =
+          GeneralViewFunctions.getStartForwardAndBackwardNode(lastNonStopNode1, lastNonStopNode2);
+        trainrunSectionService.setTimeStructureToTrainrunSections(
+          timeStructure,
+          ts,
+          startForwardNode,
+          startBackwardNode,
+        );
 
         for (const {id, ...expectedTimes} of expectedTrainrunSectionTimes) {
           const ts = trainrunSectionService.getTrainrunSectionFromId(id);
