@@ -1,4 +1,8 @@
-import {DirectedTrainrunSectionProxy} from "./trainrun.iterator";
+import {
+  DirectedTrainrunSectionProxy,
+  TrainrunIterator,
+  UntilNodeTrainrunIterator,
+} from "./trainrun.iterator";
 import {TrainrunSection} from "../../models/trainrunsection.model";
 import {Node} from "../../models/node.model";
 import {GeneralViewFunctions} from "../../view/util/generalViewFunctions";
@@ -145,6 +149,41 @@ export class TrainrunsectionHelper {
           : "targetToSource",
       ),
     };
+  }
+
+  /**
+   * Return an iterator visiting a subset of the trainrun in the given
+   * direction.
+   *
+   * If orderedNodes is empty, the last two expanded stop nodes enclosing the
+   * trainrun section are picked.
+   */
+  getLeftRightIterator(
+    trainrunSection: TrainrunSection,
+    orderedNodes: [] | [Node, Node],
+    direction: "leftToRight" | "rightToLeft",
+  ): TrainrunIterator {
+    const {leftSection, rightSection, lastLeftNode, lastRightNode} = this.getLeftRightSections(
+      trainrunSection,
+      orderedNodes,
+    );
+
+    let startSection: TrainrunSection;
+    let startNode: Node, endNode: Node;
+    switch (direction) {
+      case "leftToRight":
+        startSection = leftSection;
+        startNode = lastLeftNode;
+        endNode = lastRightNode;
+        break;
+      case "rightToLeft":
+        startSection = rightSection;
+        startNode = lastRightNode;
+        endNode = lastLeftNode;
+        break;
+    }
+
+    return new UntilNodeTrainrunIterator(startNode, startSection, endNode);
   }
 
   getLeftAndRightLock(
