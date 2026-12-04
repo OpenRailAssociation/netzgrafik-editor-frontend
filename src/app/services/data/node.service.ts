@@ -1098,7 +1098,7 @@ export class NodeService implements OnDestroy {
   }
 
   nodesUpdated() {
-    this.nodesSubject.next(Object.assign({}, this.nodesStore).nodes);
+    this.nodesSubject.next({...this.nodesStore}.nodes);
   }
 
   transitionsUpdated() {
@@ -1151,7 +1151,7 @@ export class NodeService implements OnDestroy {
   }
 
   getNodes(): Node[] {
-    return Object.assign({}, this.nodesStore).nodes;
+    return {...this.nodesStore}.nodes;
   }
 
   getVisibleNodes(): Node[] {

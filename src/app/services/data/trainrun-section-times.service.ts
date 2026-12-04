@@ -150,7 +150,7 @@ export class TrainrunSectionTimesService {
       this.selectedTrainrunSection,
       this.nodesOrdered,
     );
-    this.timeStructure = Object.assign({}, this.originalTimeStructure);
+    this.timeStructure = {...this.originalTimeStructure};
     this.lockStructure = this.trainrunSectionHelper.getLeftAndRightLock(
       this.selectedTrainrunSection,
       this.nodesOrdered,
@@ -646,7 +646,7 @@ export class TrainrunSectionTimesService {
       this.selectedTrainrunSection,
       this.nodesOrdered,
     );
-    this.timeStructure = Object.assign({}, this.originalTimeStructure);
+    this.timeStructure = {...this.originalTimeStructure};
 
     const maxMinutes = 7 * 24 * 60;
     if (

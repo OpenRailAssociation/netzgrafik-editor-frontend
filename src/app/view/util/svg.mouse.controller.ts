@@ -205,7 +205,7 @@ export class SVGMouseController {
   }
 
   getViewboxProperties(): ViewboxProperties {
-    return Object.assign({}, this.viewboxProperties);
+    return {...this.viewboxProperties};
   }
 
   isPanning(): boolean {

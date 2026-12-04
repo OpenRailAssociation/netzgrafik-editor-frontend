@@ -329,7 +329,7 @@ export class NetzgrafikColoringService {
   }
 
   netzgrafikColorUpdated() {
-    this.netzgrafikColorSubject.next(Object.assign({}, this.netzgrafikColorStore).netzgrafikColors);
+    this.netzgrafikColorSubject.next({...this.netzgrafikColorStore}.netzgrafikColors);
   }
 
   getDtos() {

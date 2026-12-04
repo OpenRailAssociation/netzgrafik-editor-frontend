@@ -339,7 +339,7 @@ export class BaseDataService {
       );
     });
 
-    this.baseDataSubject.next(Object.assign({}, this.baseDataStore).baseData);
+    this.baseDataSubject.next({...this.baseDataStore}.baseData);
   }
 
   getBaseDataByBetriebspunktName(bpName: string): BaseData {

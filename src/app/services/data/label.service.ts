@@ -104,7 +104,7 @@ export class LabelService implements OnDestroy {
   }
 
   labelUpdated() {
-    this.labelSubject.next(Object.assign({}, this.labelStore).labels);
+    this.labelSubject.next({...this.labelStore}.labels);
   }
 
   getTextLabelsFromIds(labelIds: number[]): string[] {
@@ -114,19 +114,15 @@ export class LabelService implements OnDestroy {
   }
 
   getLabelsFromIds(labelIds: number[]): Label[] {
-    return Object.assign({}, this.labelStore).labels.filter((labelObj) =>
-      labelIds.includes(labelObj.getId()),
-    );
+    return {...this.labelStore}.labels.filter((labelObj) => labelIds.includes(labelObj.getId()));
   }
 
   getLabelsFromLabelRef(labelRef: LabelRef): Label[] {
-    return Object.assign({}, this.labelStore).labels.filter(
-      (labelObj) => labelObj.getLabelRef() === labelRef,
-    );
+    return {...this.labelStore}.labels.filter((labelObj) => labelObj.getLabelRef() === labelRef);
   }
 
   getLabelsFromLabelGroupId(labelGroupId: number): Label[] {
-    return Object.assign({}, this.labelStore).labels.filter(
+    return {...this.labelStore}.labels.filter(
       (labelObj) => labelObj.getLabelGroupId() === labelGroupId,
     );
   }
