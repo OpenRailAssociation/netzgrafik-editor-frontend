@@ -340,23 +340,38 @@ describe("TrainrunService", () => {
     const iterators = trainrunService.getRootIterators();
 
     // trainrun 0: 0 -> 1 -> 2
-    // root: 0
-    expect(iterators.get(0).current().trainrunSection.getSourceNodeId()).toBe(0);
+    expect(iterators.get(0).map((it) => it.current().trainrunSection.getSourceNodeId())).toEqual([
+      0,
+    ]);
 
     // trainrun 1: 1 -> 2
-    // root: 1
-    expect(iterators.get(1).current().trainrunSection.getSourceNodeId()).toBe(1);
+    expect(iterators.get(1).map((it) => it.current().trainrunSection.getSourceNodeId())).toEqual([
+      1,
+    ]);
 
     // trainrun 2: 0 -> 1 -> 2 -> 3
-    // root: 0
-    expect(iterators.get(2).current().trainrunSection.getSourceNodeId()).toBe(0);
+    expect(iterators.get(2).map((it) => it.current().trainrunSection.getSourceNodeId())).toEqual([
+      0,
+    ]);
 
     // trainrun 3: 4 -> 2
-    // root: 4
-    expect(iterators.get(3).current().trainrunSection.getSourceNodeId()).toBe(4);
+    expect(iterators.get(3).map((it) => it.current().trainrunSection.getSourceNodeId())).toEqual([
+      4,
+    ]);
 
     // trainrun 4: 4 -> 2
-    // root: 4
-    expect(iterators.get(4).current().trainrunSection.getSourceNodeId()).toBe(4);
+    expect(iterators.get(4).map((it) => it.current().trainrunSection.getSourceNodeId())).toEqual([
+      4,
+    ]);
+  });
+
+  it("getRootIterators returns a root for every disconnected part", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    trainrunSectionService.deleteTrainrunSection(4);
+
+    const roots = trainrunService.getRootIterators().get(2);
+    expect(roots.map((it) => it.current().trainrunSection.getId()).sort((a, b) => a - b)).toEqual([
+      3, 5,
+    ]);
   });
 });
