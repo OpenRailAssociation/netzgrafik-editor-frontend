@@ -208,7 +208,7 @@ export class UiInteractionService implements OnDestroy {
   }
 
   setViewboxProperties(key: string, viewboxProperties: ViewboxProperties) {
-    this.windowViewboxPropertiesMap[key] = Object.assign({}, viewboxProperties);
+    this.windowViewboxPropertiesMap[key] = {...viewboxProperties};
   }
 
   isLocalStoredColorTheme() {

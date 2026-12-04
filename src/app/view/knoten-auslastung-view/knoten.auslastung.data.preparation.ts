@@ -146,7 +146,7 @@ export class KnotenAuslastungDataPreparation {
     this.nodeDatas = [];
     this.resourceDatas = [];
 
-    const sortedTransitions = Object.assign([], node.getTransitions());
+    const sortedTransitions = [...node.getTransitions()];
     sortedTransitions.sort((transition1: Transition, transition2: Transition) => {
       const trainrunSection11 = node.getPort(transition1.getPortId1()).getTrainrunSection();
       const trainrunSection12 = node.getPort(transition1.getPortId2()).getTrainrunSection();

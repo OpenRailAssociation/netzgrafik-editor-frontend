@@ -41,7 +41,7 @@ export class LabelGroupService implements OnDestroy {
   }
 
   labelGroupUpdated() {
-    this.labelGroupSubject.next(Object.assign({}, this.labelGroupStore).labelGroups);
+    this.labelGroupSubject.next({...this.labelGroupStore}.labelGroups);
   }
 
   getLabelGroup(labelGroupId: number): LabelGroup {
@@ -49,7 +49,7 @@ export class LabelGroupService implements OnDestroy {
   }
 
   getLabelGroupsFromLabelRef(labelRef: LabelRef): LabelGroup[] {
-    return Object.assign({}, this.labelGroupStore).labelGroups.filter(
+    return {...this.labelGroupStore}.labelGroups.filter(
       (grp: LabelGroup) => grp.getLabelRef() === labelRef,
     );
   }

@@ -21,7 +21,7 @@ export class ResourceService {
   }
 
   getResources(): Resource[] {
-    return Object.assign({}, this.resourceStore).resources;
+    return {...this.resourceStore}.resources;
   }
 
   clearUnlinkedResources(validResourceIds: number[]) {
@@ -65,7 +65,7 @@ export class ResourceService {
   }
 
   resourceUpdated() {
-    this.resourceSubject.next(Object.assign({}, this.resourceStore).resources);
+    this.resourceSubject.next({...this.resourceStore}.resources);
   }
 
   getDtos() {

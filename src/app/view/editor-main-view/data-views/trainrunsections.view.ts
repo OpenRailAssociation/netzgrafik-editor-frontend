@@ -2241,7 +2241,7 @@ export class TrainrunSectionsView {
     transformedPath: Vec2D[],
   ): Vec2D[] {
     const srcNode = ts.getSourceNode();
-    const path: Vec2D[] = Object.assign([], ts.getPath());
+    const path: Vec2D[] = [...ts.getPath()];
 
     if (!this.editorView.checkFilterNonStopNode(srcNode)) {
       const element = path[0].copy();
@@ -2259,7 +2259,7 @@ export class TrainrunSectionsView {
         srcNode.getTransition(ts.getId()),
       );
       if (transitionObject !== undefined) {
-        const tPath = Object.assign([], transitionObject.path);
+        const tPath = [...transitionObject.path];
         const n0 = Vec2D.norm(Vec2D.sub(element, tPath[0]));
         const n1 = Vec2D.norm(Vec2D.sub(element, tPath[3]));
         if (n0 <= n1) {
@@ -2287,7 +2287,7 @@ export class TrainrunSectionsView {
     transformedPath: Vec2D[],
   ): Vec2D[] {
     const trgNode = ts.getTargetNode();
-    const path: Vec2D[] = Object.assign([], ts.getPath());
+    const path: Vec2D[] = [...ts.getPath()];
 
     if (!this.editorView.checkFilterNonStopNode(trgNode)) {
       const element = path[3].copy();
@@ -2303,7 +2303,7 @@ export class TrainrunSectionsView {
         trgNode.getTransition(ts.getId()),
       );
       if (transitionObject !== undefined) {
-        const tPath = Object.assign([], transitionObject.path);
+        const tPath = [...transitionObject.path];
         const n0 = Vec2D.norm(Vec2D.sub(element, tPath[0]));
         const n1 = Vec2D.norm(Vec2D.sub(element, tPath[3]));
         if (n0 <= n1) {

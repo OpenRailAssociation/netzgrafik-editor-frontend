@@ -57,7 +57,7 @@ export class FilterService implements OnDestroy {
   }
 
   filterSettingUpdated() {
-    this.filterSettingSubject.next(Object.assign([], this.filterSettingStore).filterSettings);
+    this.filterSettingSubject.next([...this.filterSettingStore.filterSettings]);
   }
 
   getDtos(): FilterDataDto {
@@ -129,7 +129,7 @@ export class FilterService implements OnDestroy {
   }
 
   getFilterSettings(): FilterSetting[] {
-    return Object.assign([], this.filterSettingStore.filterSettings);
+    return [...this.filterSettingStore.filterSettings];
   }
 
   setFilterSettings(fs: FilterSetting[]) {
