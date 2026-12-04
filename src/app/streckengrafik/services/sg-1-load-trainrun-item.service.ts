@@ -225,7 +225,7 @@ export class Sg1LoadTrainrunItemService implements OnDestroy {
         const p = graph.getPath(n1.getId(), n2.getId());
         if (p.end) {
           if (p.path.length > corridor.length) {
-            corridor = Object.assign([], p.path);
+            corridor = [...p.path];
             if (corridor.length === sortedNode.length) {
               return;
             }
@@ -254,7 +254,7 @@ export class Sg1LoadTrainrunItemService implements OnDestroy {
       return n1.getPositionX() - n2.getPositionX();
     });
     const p = graph.getPath(sortedStartEndNodes[0].getId(), sortedStartEndNodes[1].getId());
-    return Object.assign([], p.path);
+    return [...p.path];
   }
 
   private makePathElement(nodeId1: number, nodeId2: number, travelTime: number) {

@@ -80,7 +80,7 @@ export class NoteService {
       note.setWidth(freeFloatingText.width);
       note.setHeight(freeFloatingText.height);
       note.setBackgroundColor(freeFloatingText.backgroundColor);
-      note.setLabelIds(Object.assign([], freeFloatingText.labelIds));
+      note.setLabelIds([...freeFloatingText.labelIds]);
       note.setTextColor(freeFloatingText.textColor);
     });
   }
