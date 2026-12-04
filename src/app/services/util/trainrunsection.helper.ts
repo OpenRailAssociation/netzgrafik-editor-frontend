@@ -267,21 +267,12 @@ export class TrainrunsectionHelper {
       orderedNodes,
     );
 
-    let cumulativeTravelTime: number;
-    let cumulativeBottomTravelTime: number;
-    if (orderedNodes.length > 0) {
-      cumulativeTravelTime = leftSection.getTravelTime();
-      cumulativeBottomTravelTime = leftSection.getReverseTravelTime();
-    } else {
-      cumulativeTravelTime = this.trainrunService.getCumulativeTravelTime(
-        trainrunSection,
-        leftSection.direction,
-      );
-      cumulativeBottomTravelTime = this.trainrunService.getCumulativeTravelTime(
-        trainrunSection,
-        rightSection.direction === "sourceToTarget" ? "targetToSource" : "sourceToTarget",
-      );
-    }
+    const cumulativeTravelTime = this.trainrunService.getIteratorCumulativeTravelTime(
+      this.getLeftRightIterator(trainrunSection, orderedNodes, "leftToRight"),
+    );
+    const cumulativeBottomTravelTime = this.trainrunService.getIteratorCumulativeTravelTime(
+      this.getLeftRightIterator(trainrunSection, orderedNodes, "rightToLeft"),
+    );
 
     const totalForwardDuration = rightSection.getHeadArrival() - leftSection.getTailDeparture();
     const totalBackwardDuration = leftSection.getTailArrival() - rightSection.getHeadDeparture();
