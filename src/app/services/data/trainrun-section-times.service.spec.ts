@@ -540,26 +540,36 @@ describe("TrainrunSectionTimesService", () => {
     rightSection.setSourceSymmetry(false);
 
     // Initialize times
-    trainrunSectionService.setTimeStructureToSingleTrainrunSection(leftDirectedSection, {
-      leftDepartureTime: 40,
-      travelTime: 29,
-      rightArrivalTime: 9,
-      rightDepartureTime: 52,
-      bottomTravelTime: 88,
-      leftArrivalTime: 20,
-      stopTime: 0,
-      bottomStopTime: 0,
-    });
-    trainrunSectionService.setTimeStructureToSingleTrainrunSection(rightDirectedSection, {
-      leftDepartureTime: 9,
-      travelTime: 43,
-      rightArrivalTime: 52,
-      rightDepartureTime: 8,
-      bottomTravelTime: 44,
-      leftArrivalTime: 52,
-      stopTime: 0,
-      bottomStopTime: 0,
-    });
+    trainrunSectionService.setTimeStructureToTrainrunSections(
+      {
+        leftDepartureTime: 40,
+        travelTime: 29,
+        rightArrivalTime: 9,
+        rightDepartureTime: 52,
+        bottomTravelTime: 88,
+        leftArrivalTime: 20,
+        stopTime: 0,
+        bottomStopTime: 0,
+      },
+      leftSection,
+      leftDirectedSection.getTailNode(),
+      leftDirectedSection.getHeadNode(),
+    );
+    trainrunSectionService.setTimeStructureToTrainrunSections(
+      {
+        leftDepartureTime: 9,
+        travelTime: 43,
+        rightArrivalTime: 52,
+        rightDepartureTime: 8,
+        bottomTravelTime: 44,
+        leftArrivalTime: 52,
+        stopTime: 0,
+        bottomStopTime: 0,
+      },
+      rightSection,
+      rightDirectedSection.getTailNode(),
+      rightDirectedSection.getHeadNode(),
+    );
 
     // Check consecutive times
     expect(leftSection.getSourceDepartureConsecutiveTime()).toBe(40);
