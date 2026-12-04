@@ -70,35 +70,50 @@ export class TrainrunsectionHelper {
     return [nextStopRightNode.getBetriebspunktName(), "(" + nextStopRightNode.getFullName() + ")"];
   }
 
-  getLeftRightSections(trainrunSection: TrainrunSection) {
-    const bothLastNonStopTransitNodes =
-      this.trainrunService.getBothLastNonStopNodes(trainrunSection);
+  getLeftRightSections(trainrunSection: TrainrunSection, orderedNodes: [] | [Node, Node]) {
+    let lastLeftNode: Node, lastRightNode: Node;
+    if (orderedNodes.length > 0) {
+      [lastLeftNode, lastRightNode] = orderedNodes;
+    } else {
+      const bothLastNonStopTransitNodes =
+        this.trainrunService.getBothLastNonStopNodes(trainrunSection);
 
-    const startForwardBackwardNode = GeneralViewFunctions.getStartForwardAndBackwardNode(
-      bothLastNonStopTransitNodes.lastNonStopNode1,
-      bothLastNonStopTransitNodes.lastNonStopNode2,
-    );
-    const lastLeftNode = startForwardBackwardNode.startForwardNode;
-    const lastRightNode = startForwardBackwardNode.startBackwardNode;
-
-    const towardsSource = this.trainrunService.getLastNonStopTrainrunSection(
-      trainrunSection.getSourceNode(),
-      trainrunSection,
-    );
-    const towradsTarget = this.trainrunService.getLastNonStopTrainrunSection(
-      trainrunSection.getTargetNode(),
-      trainrunSection,
-    );
-
-    let leftSection = towradsTarget;
-    let rightSection = towardsSource;
-    if (
-      towardsSource.getSourceNodeId() === lastLeftNode.getId() ||
-      towardsSource.getTargetNodeId() === lastLeftNode.getId()
-    ) {
-      leftSection = towardsSource;
-      rightSection = towradsTarget;
+      const startForwardBackwardNode = GeneralViewFunctions.getStartForwardAndBackwardNode(
+        bothLastNonStopTransitNodes.lastNonStopNode1,
+        bothLastNonStopTransitNodes.lastNonStopNode2,
+      );
+      lastLeftNode = startForwardBackwardNode.startForwardNode;
+      lastRightNode = startForwardBackwardNode.startBackwardNode;
     }
+
+    // We know trainrunSection is somewhere in-between leftNode and rightNode.
+    // Find matching sections by iterating source-to-target and then
+    // target-to-source.
+    let leftSection: TrainrunSection, rightSection: TrainrunSection;
+    for (const startNode of [trainrunSection.getSourceNode(), trainrunSection.getTargetNode()]) {
+      const iterator = new TrainrunIterator(null, startNode, trainrunSection);
+      for (const {node, trainrunSection: ts} of iterator) {
+        if (node === lastRightNode) {
+          if (rightSection) {
+            throw new Error("Right node found twice");
+          }
+          rightSection = ts;
+          break;
+        }
+        if (node === lastLeftNode) {
+          if (leftSection) {
+            throw new Error("Left node found twice");
+          }
+          leftSection = ts;
+          break;
+        }
+      }
+    }
+
+    if (!leftSection || !rightSection) {
+      throw new Error("Left and right nodes not found in trainrun");
+    }
+
     return {
       leftSection: leftSection,
       rightSection: rightSection,
@@ -111,17 +126,10 @@ export class TrainrunsectionHelper {
     trainrunSection: TrainrunSection,
     orderedNodes: [] | [Node, Node],
   ) {
-    if (orderedNodes.length > 0) {
-      const direction =
-        orderedNodes[0].getId() === trainrunSection.getSourceNode().getId()
-          ? "sourceToTarget"
-          : "targetToSource";
-      const section = new DirectedTrainrunSectionProxy(trainrunSection, direction);
-      return {leftSection: section, rightSection: section};
-    }
-
-    const {leftSection, rightSection, lastLeftNode, lastRightNode} =
-      this.getLeftRightSections(trainrunSection);
+    const {leftSection, rightSection, lastLeftNode, lastRightNode} = this.getLeftRightSections(
+      trainrunSection,
+      orderedNodes,
+    );
 
     return {
       leftSection: new DirectedTrainrunSectionProxy(
