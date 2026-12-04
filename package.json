@@ -76,7 +76,7 @@
     "@types/papaparse": "^5.3.2",
     "angular-eslint": "^22.8.0",
     "browserstack-local": "^1.5.17",
-    "eslint": "^10.15.0",
+    "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "istanbul-lib-instrument": "^6.0.3",
     "jasmine-core": "6.3.0",
