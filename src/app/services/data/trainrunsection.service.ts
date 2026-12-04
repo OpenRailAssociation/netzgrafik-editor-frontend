@@ -18,7 +18,11 @@ import {TrainrunsectionHelper} from "../util/trainrunsection.helper";
 import {Transition} from "../../models/transition.model";
 import {takeUntil} from "rxjs/operators";
 import {FilterService} from "../ui/filter.service";
-import {DirectedTrainrunSectionProxy, TrainrunIterator} from "../util/trainrun.iterator";
+import {
+  DirectedTrainrunSectionProxy,
+  TrainrunIterator,
+  UntilNodeTrainrunIterator,
+} from "../util/trainrun.iterator";
 import {
   Operation,
   TrainrunCreateOperation,
@@ -356,19 +360,6 @@ export class TrainrunSectionService implements OnDestroy {
     trainrunSection.setTravelTime(travelTime);
     trainrunSection.setBackwardTravelTime(backwardTravelTime);
     this.trainrunSectionTimesUpdated(trainrunSection);
-  }
-
-  private updateTrainrunSectionLeftAndRightTimes(
-    section: DirectedTrainrunSectionProxy,
-    timeStructure: LeftAndRightTimeStructure,
-  ) {
-    section.setTailDeparture(timeStructure.leftDepartureTime);
-    section.setTailArrival(timeStructure.leftArrivalTime);
-    section.setHeadDeparture(timeStructure.rightDepartureTime);
-    section.setHeadArrival(timeStructure.rightArrivalTime);
-    section.setTravelTime(timeStructure.travelTime);
-    section.setReverseTravelTime(timeStructure.bottomTravelTime);
-    this.trainrunSectionTimesUpdated(section.trainrunSection);
   }
 
   private trainrunSectionTimesUpdated(trainrunSection: TrainrunSection) {
@@ -857,35 +848,44 @@ export class TrainrunSectionService implements OnDestroy {
     }
   }
 
-  setTimeStructureToSingleTrainrunSection(
-    section: DirectedTrainrunSectionProxy,
-    timeStructure: LeftAndRightTimeStructure,
-  ) {
-    this.updateTrainrunSectionLeftAndRightTimes(section, timeStructure);
-    this.operation.emit(
-      new TrainrunUpdateOperation(section.trainrunSection.getTrainrun(), ["times"]),
-    );
-  }
-
   setTimeStructureToTrainrunSections(
     timeStructure: LeftAndRightTimeStructure,
     trainrunSection: TrainrunSection,
+    leftNode: Node,
+    rightNode: Node,
     precision = 0,
   ) {
-    const firstTrainrunSection =
-      this.trainrunService.getFirstNonStopTrainrunSection(trainrunSection);
-    const firstSourceNode = firstTrainrunSection.getSourceNode();
-    const lastTrainrunSection = this.trainrunService.getLastNonStopTrainrunSection(
-      firstSourceNode,
-      firstTrainrunSection,
+    // Grab the source/target sections
+    let firstTrainrunSection: TrainrunSection, lastTrainrunSection: TrainrunSection;
+    const sourceToTargetIterator = new TrainrunIterator(
+      null,
+      trainrunSection.getTargetNode(),
+      trainrunSection,
     );
+    for (const pair of sourceToTargetIterator) {
+      if (pair.node === leftNode || pair.node === rightNode) {
+        firstTrainrunSection = pair.trainrunSection;
+        break;
+      }
+    }
+    const targetToSourceIterator = new TrainrunIterator(
+      null,
+      trainrunSection.getSourceNode(),
+      trainrunSection,
+    );
+    for (const pair of targetToSourceIterator) {
+      if (pair.node === leftNode || pair.node === rightNode) {
+        lastTrainrunSection = pair.trainrunSection;
+        break;
+      }
+    }
+
+    const firstSourceNode = firstTrainrunSection.getSourceNode();
     const lastTargetNode = lastTrainrunSection.getTargetNode();
 
     // Get rid of left/right paradigm
-    const isTargetRightOrBottom =
-      GeneralViewFunctions.getRightOrBottomNode(firstSourceNode, lastTargetNode) === lastTargetNode;
     let sourceDepartureTime, travelTime, targetDepartureTime, backwardTravelTime;
-    if (isTargetRightOrBottom) {
+    if (lastTargetNode === rightNode) {
       sourceDepartureTime = timeStructure.leftDepartureTime;
       targetDepartureTime = timeStructure.rightDepartureTime;
       travelTime = timeStructure.travelTime;
@@ -898,40 +898,37 @@ export class TrainrunSectionService implements OnDestroy {
     }
 
     // Source to target
-    const totalCumulativeTravelTime = this.trainrunService.getCumulativeTravelTime(
-      firstTrainrunSection,
-      "sourceToTarget",
+    const totalCumulativeTravelTime = this.trainrunService.getIteratorCumulativeTravelTime(
+      new UntilNodeTrainrunIterator(firstSourceNode, firstTrainrunSection, lastTargetNode),
     );
     this.setTimeStructureInDirection({
       groupDepartureTime: sourceDepartureTime,
       groupTravelTime: travelTime,
-      iterator: this.trainrunService.getNextExpandedStopIterator(
+      iterator: new UntilNodeTrainrunIterator(
         firstSourceNode,
         firstTrainrunSection,
+        lastTargetNode,
       ),
       totalCumulativeTravelTime: totalCumulativeTravelTime,
       precision,
     });
 
     // Target to source
-    const totalCumulativeBackwardTravelTime = this.trainrunService.getCumulativeTravelTime(
-      lastTrainrunSection,
-      "targetToSource",
+    const totalCumulativeBackwardTravelTime = this.trainrunService.getIteratorCumulativeTravelTime(
+      new UntilNodeTrainrunIterator(lastTargetNode, lastTrainrunSection, firstSourceNode),
     );
     this.setTimeStructureInDirection({
       groupDepartureTime: targetDepartureTime,
       groupTravelTime: backwardTravelTime,
-      iterator: this.trainrunService.getNextExpandedStopIterator(
-        lastTargetNode,
-        lastTrainrunSection,
-      ),
+      iterator: new UntilNodeTrainrunIterator(lastTargetNode, lastTrainrunSection, firstSourceNode),
       totalCumulativeTravelTime: totalCumulativeBackwardTravelTime,
       precision,
     });
 
-    const iterator = this.trainrunService.getNextExpandedStopIterator(
+    const iterator = new UntilNodeTrainrunIterator(
       firstSourceNode,
       firstTrainrunSection,
+      lastTargetNode,
     );
     for (const pair of iterator) {
       this.trainrunSectionTimesUpdated(pair.trainrunSection);

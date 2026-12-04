@@ -770,22 +770,16 @@ export class TrainrunSectionTimesService {
   }
 
   private updateTrainrunSectionTime() {
-    if (this.nodesOrdered.length > 0) {
-      const direction =
-        this.nodesOrdered[0].getId() === this.selectedTrainrunSection.getSourceNode().getId()
-          ? "sourceToTarget"
-          : "targetToSource";
-      this.trainrunSectionService.setTimeStructureToSingleTrainrunSection(
-        new DirectedTrainrunSectionProxy(this.selectedTrainrunSection, direction),
-        this.timeStructure,
-      );
-      this.trainrunSectionService.trainrunSectionsUpdated();
-      return;
-    }
+    const {lastLeftNode, lastRightNode} = this.trainrunSectionHelper.getLeftRightSections(
+      this.selectedTrainrunSection,
+      this.nodesOrdered,
+    );
 
     this.trainrunSectionService.setTimeStructureToTrainrunSections(
       this.timeStructure,
       this.selectedTrainrunSection,
+      lastLeftNode,
+      lastRightNode,
       this.filterService.getTimeDisplayPrecision(),
     );
   }
