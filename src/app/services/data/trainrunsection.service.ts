@@ -856,7 +856,7 @@ export class TrainrunSectionService implements OnDestroy {
   }
 
   getTrainrunSections(): TrainrunSection[] {
-    return {...this.trainrunSectionsStore}.trainrunSections;
+    return this.trainrunSectionsStore.trainrunSections;
   }
 
   getAllTrainrunSectionsForTrainrun(trainrunID: number): TrainrunSection[] {
@@ -999,7 +999,7 @@ export class TrainrunSectionService implements OnDestroy {
   }
 
   trainrunSectionsUpdated() {
-    this.trainrunSectionsSubject.next({...this.trainrunSectionsStore}.trainrunSections);
+    this.trainrunSectionsSubject.next(this.trainrunSectionsStore.trainrunSections);
   }
 
   copyAllTrainrunSectionsForTrainrun(trainrunIdToCopyFrom: number, newTrainrunId: number) {

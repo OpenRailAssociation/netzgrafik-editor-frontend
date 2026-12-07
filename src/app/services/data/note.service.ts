@@ -167,7 +167,7 @@ export class NoteService {
   }
 
   getNotes(): Note[] {
-    return {...this.notesStore}.notes;
+    return this.notesStore.notes;
   }
 
   getVisibleNotes(): Note[] {
@@ -377,7 +377,7 @@ export class NoteService {
   }
 
   notesUpdated() {
-    this.noteSubject.next({...this.notesStore}.notes);
+    this.noteSubject.next(this.notesStore.notes);
   }
 
   private changeNotePositionWithoutUpdate(
