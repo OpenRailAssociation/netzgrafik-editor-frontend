@@ -27,7 +27,11 @@ import {D3Utils} from "./d3.utils";
 import {DragIntermediateStopInfo, PreviewLineMode} from "./trainrunsection.previewline.view";
 import {MathUtils} from "../../../utils/math";
 import {Trainrun} from "../../../models/trainrun.model";
-import {TrainrunSectionViewObject} from "./trainrunSectionViewObject";
+import {
+  TrainrunSectionLabelLayout,
+  TrainrunSectionLabelLayoutMap,
+  TrainrunSectionViewObject,
+} from "./trainrunSectionViewObject";
 import {Node} from "../../../models/node.model";
 import {EditorMode} from "../../editor-menu/editor-mode";
 import {InformSelectedTrainrunClick} from "../../../services/data/trainrunsection.service";
@@ -37,9 +41,19 @@ import {TrainrunsectionHelper} from "src/app/services/util/trainrunsection.helpe
 import {TransitionViewObject} from "./transitionViewObject";
 import {OrthogonalTrainrunSectionRouter} from "src/app/services/util/trainrunsection.orthogonal";
 import {SimpleTrainrunSectionRouter} from "src/app/services/util/trainrunsection.routing";
+import {
+  CORRIDOR_LAYOUT_DEPENDENT_LABEL_ELEMENTS,
+  TrainrunSectionCorridorLayout,
+} from "./trainrunsection-corridor-layout";
+import type {CorridorSection} from "./trainrunsection-corridor-layout";
 
 export class TrainrunSectionsView {
   trainrunSectionGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
+  private measurementText: d3.Selection<SVGTextElement, undefined, Element, undefined>;
+  private readonly corridorLayout = new TrainrunSectionCorridorLayout(
+    (label, element) => this.getLabelWidth(label, element),
+    TrainrunSectionsView.getPositionX,
+  );
 
   constructor(private editorView: EditorView) {}
 
@@ -998,6 +1012,11 @@ export class TrainrunSectionsView {
     this.trainrunSectionGroup = trainrunSectionGroup
       .append(StaticDomTags.GROUP_SVG)
       .attr("class", "TrainrunSectionsEdgeGroup");
+    // Create a hidden text element for measuring text width. This should not be exported!
+    this.measurementText = this.trainrunSectionGroup
+      .append("text")
+      .attr("class", `edge_text ${StaticDomTags.REMOVE_ON_EXPORT}`)
+      .attr("visibility", "hidden");
   }
 
   createTrainrunSectionTextBackgrounds(
@@ -1546,15 +1565,6 @@ export class TrainrunSectionsView {
       .attr("y", (d: TrainrunSectionViewObject) =>
         TrainrunSectionsView.getPositionY(d.trainrunSection, textElement),
       )
-      .attr(
-        TrainrunSectionsView.getAdditionPositioningAttr(textElement),
-        (d: TrainrunSectionViewObject) =>
-          TrainrunSectionsView.getAdditionPositioningValue(
-            d.trainrunSection,
-            textElement,
-            this.editorView.getActiveSectionRenderingStyle(),
-          ),
-      )
       .classed(StaticDomTags.TAG_SELECTED, (d: TrainrunSectionViewObject) =>
         TrainrunSectionsView.isSectionSelected(d.trainrunSection),
       )
@@ -1568,15 +1578,8 @@ export class TrainrunSectionsView {
         TrainrunSectionsView.getHiddenTagForTime(this.editorView, d.trainrunSection, textElement),
       )
       .classed(StaticDomTags.TAG_EVENT_DISABLED, !enableEvents)
-      .text((d: TrainrunSectionViewObject) =>
-        TrainrunSectionsView.getTrainrunSectionValueToShow(
-          d.trainrunSection,
-          textElement,
-          this.editorView,
-        ),
-      )
-      .attr("style", (d: TrainrunSectionViewObject) =>
-        TrainrunSectionsView.getTrainrunSectionValueHtmlStyle(d.trainrunSection, textElement),
+      .each((d, index, elements) =>
+        this.renderTrainrunSectionLabel(elements[index], d, textElement),
       )
       .on("mouseover", (event: MouseEvent) => {
         if (enableEvents) {
@@ -1694,6 +1697,7 @@ export class TrainrunSectionsView {
     selectedTrainrun: Trainrun,
     connectedTrainIds: number[],
     numberOfStops: number,
+    labelLayout?: TrainrunSectionLabelLayout,
   ) {
     groupEnter
       .append(StaticDomTags.EDGE_LINE_TEXT_SVG)
@@ -1717,12 +1721,14 @@ export class TrainrunSectionsView {
       .attr("y", 0.0)
       .attr(
         "transform",
-        TrainrunSectionsView.translateAndRotateText(
-          trainrunSection,
-          TrainrunSectionText.TrainrunSectionNumberOfStops,
-          this.editorView.getActiveSectionRenderingStyle(),
-        ),
+        labelLayout?.transform ??
+          TrainrunSectionsView.translateAndRotateText(
+            trainrunSection,
+            TrainrunSectionText.TrainrunSectionNumberOfStops,
+            this.editorView.getActiveSectionRenderingStyle(),
+          ),
       )
+      .style("text-anchor", labelLayout?.textAnchor ?? null)
       .text(numberOfStops)
       .classed(
         StaticDomTags.TAG_MUTED,
@@ -1740,31 +1746,22 @@ export class TrainrunSectionsView {
     selectedTrainrun: Trainrun,
     connectedTrainIds: number[],
     style: SectionRenderingStyle = DEFAULT_SECTION_RENDERING_STYLE,
+    stopLabelLayout?: TrainrunSectionLabelLayout,
   ) {
-    const orthogonal = style === "orthogonal";
     const numberOfStops = trainrunSection.getNumberOfStops();
-    const path = trainrunSection.getPath();
+    const [s1, t1] = TrainrunSectionsView.getMainSegmentPointsForStyle(trainrunSection, style);
 
-    const [s1, t1] = orthogonal
-      ? OrthogonalTrainrunSectionRouter.getMainSegment(trainrunSection)
-      : [path[1], path[2]];
-
-    let startPosition = s1;
-    let lineOrientationVector = Vec2D.sub(t1, startPosition);
-    const maxNumberOfStops = Math.min(
-      SHOW_MAX_SINGLE_TRAINRUN_SECTIONS_STOPS,
-      Vec2D.norm(lineOrientationVector) / 20,
-    );
+    const segment = Vec2D.sub(t1, s1);
+    const segmentLength = Vec2D.norm(segment);
+    const direction = segmentLength === 0 ? Vec2D.getEastVec2D() : Vec2D.normalize(segment);
+    const maxNumberOfStops = Math.min(SHOW_MAX_SINGLE_TRAINRUN_SECTIONS_STOPS, segmentLength / 20);
     const maxWidth = 16 * (2.5 * SHOW_MAX_SINGLE_TRAINRUN_SECTIONS_STOPS);
-
-    if (Vec2D.norm(lineOrientationVector) > maxWidth) {
-      const step = (Vec2D.norm(lineOrientationVector) - maxWidth) / 2.0;
-      lineOrientationVector = Vec2D.scale(Vec2D.normalize(lineOrientationVector), maxWidth);
-      startPosition = Vec2D.add(
-        startPosition,
-        Vec2D.scale(Vec2D.normalize(lineOrientationVector), step),
-      );
-    }
+    // Single markers must remain distinct, including on short main segments.
+    const minWidth = TRAINRUN_SECTION_STOP_RADIUS * 3 * (numberOfStops + 1);
+    const width = Math.min(maxWidth, Math.max(segmentLength, minWidth));
+    const lineOrientationVector = Vec2D.scale(direction, width);
+    const midpoint = Vec2D.scale(Vec2D.add(s1, t1), 0.5);
+    const startPosition = Vec2D.sub(midpoint, Vec2D.scale(lineOrientationVector, 0.5));
 
     if (numberOfStops <= maxNumberOfStops) {
       for (let stopIndex = 0; stopIndex < numberOfStops; stopIndex++) {
@@ -1799,6 +1796,7 @@ export class TrainrunSectionsView {
         selectedTrainrun,
         connectedTrainIds,
         numberOfStops,
+        stopLabelLayout,
       );
     }
   }
@@ -1812,13 +1810,20 @@ export class TrainrunSectionsView {
       const grp = d3
         .select<SVGGElement, undefined>(a[i])
         .append(StaticDomTags.EDGE_LINE_STOPS_GROUP_SVG)
-        .attr("class", StaticDomTags.EDGE_LINE_STOPS_GROUP_CLASS);
+        .attr("class", StaticDomTags.EDGE_LINE_STOPS_GROUP_CLASS)
+        .attr(
+          "transform",
+          TrainrunSectionsView.getIntermediateStopsTransform(
+            t.corridorLayout?.intermediateStopsOffset,
+          ),
+        );
       this.createIntermediateStops(
         grp,
         t.trainrunSection,
         selectedTrainrun,
         connectedTrainIds,
         this.editorView.getActiveSectionRenderingStyle(),
+        t.corridorLayout?.labels[TrainrunSectionText.TrainrunSectionNumberOfStops],
       );
     });
   }
@@ -1831,11 +1836,288 @@ export class TrainrunSectionsView {
     editorView: EditorView,
     inputTrainrunSections: TrainrunSection[],
   ): TrainrunSectionViewObject[] {
-    const viewTrainrunSectionDataObjects: TrainrunSectionViewObject[] = [];
-    inputTrainrunSections.forEach((d: TrainrunSection) => {
-      viewTrainrunSectionDataObjects.push(new TrainrunSectionViewObject(editorView, d));
+    return inputTrainrunSections.map(
+      (section) => new TrainrunSectionViewObject(editorView, section),
+    );
+  }
+
+  private createCorridorSection(viewObject: TrainrunSectionViewObject): CorridorSection {
+    const section = viewObject.trainrunSection;
+    const {points, direction, reversed} = this.getCorridorGeometry(section);
+    const {labels, visibleForward, visibleBackward} = this.createCorridorLabels(viewObject);
+    const leftTime = this.getLeftCorridorTime(
+      viewObject,
+      labels,
+      reversed,
+      visibleForward,
+      visibleBackward,
+    );
+    return {
+      viewObject,
+      labels,
+      points,
+      direction,
+      normal: Vec2D.rot90(direction),
+      rotation: (Math.atan2(direction.getY(), direction.getX()) * 180) / Math.PI,
+      midpoint: Vec2D.scale(Vec2D.add(points[0], points[1]), 0.5),
+      hasVisibleTime: visibleForward || visibleBackward,
+      reversed,
+      leftTime,
+    };
+  }
+
+  private getCorridorGeometry(section: TrainrunSection): {
+    points: Vec2D[];
+    direction: Vec2D;
+    reversed: boolean;
+  } {
+    // The main segment is the reference line for corridor label placement.
+    const points = TrainrunSectionsView.getMainSegmentPointsForStyle(
+      section,
+      this.editorView.getActiveSectionRenderingStyle(),
+    );
+    const segment = Vec2D.sub(points[1], points[0]);
+    let direction = Vec2D.norm(segment) === 0 ? Vec2D.getEastVec2D() : Vec2D.normalize(segment);
+    if (direction.getX() < 0 || (direction.getX() === 0 && direction.getY() > 0)) {
+      direction = Vec2D.scale(direction, -1);
+    }
+    return {
+      points,
+      direction,
+      reversed: direction.getX() * segment.getX() + direction.getY() * segment.getY() < 0,
+    };
+  }
+
+  private createCorridorLabels(viewObject: TrainrunSectionViewObject): {
+    labels: TrainrunSectionLabelLayoutMap;
+    visibleForward: boolean;
+    visibleBackward: boolean;
+  } {
+    const section = viewObject.trainrunSection;
+    const forward = TrainrunSectionText.TrainrunSectionTravelTime;
+    const backward = TrainrunSectionText.TrainrunSectionBackwardTravelTime;
+    const visibleForward = !TrainrunSectionsView.getHiddenTagForTime(
+      this.editorView,
+      section,
+      forward,
+    );
+    const visibleBackward = !TrainrunSectionsView.getHiddenTagForTime(
+      this.editorView,
+      section,
+      backward,
+    );
+    const labels = this.createCorridorLabelLayouts(section);
+    return {labels, visibleForward, visibleBackward};
+  }
+
+  private createCorridorLabelLayouts(section: TrainrunSection): TrainrunSectionLabelLayoutMap {
+    // The layout follows the discussion in the linked issue comment:
+    // https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/issues/1384#issuecomment-7391655359
+    const labels: TrainrunSectionLabelLayoutMap = {};
+    CORRIDOR_LAYOUT_DEPENDENT_LABEL_ELEMENTS.forEach((element) => {
+      labels[element] = {
+        transform: "",
+        textAnchor: "start",
+        text:
+          element === TrainrunSectionText.TrainrunSectionNumberOfStops
+            ? String(section.getNumberOfStops())
+            : this.getTrainrunSectionLabelText(section, element),
+        htmlStyle: TrainrunSectionsView.getTrainrunSectionValueHtmlStyle(section, element),
+      };
     });
-    return viewTrainrunSectionDataObjects;
+    return labels;
+  }
+
+  private getTrainrunSectionLabelText(
+    section: TrainrunSection,
+    element: TrainrunSectionText,
+  ): string {
+    return String(
+      TrainrunSectionsView.getTrainrunSectionValueToShow(section, element, this.editorView) ?? "",
+    );
+  }
+
+  private getLeftCorridorTime(
+    viewObject: TrainrunSectionViewObject,
+    labels: TrainrunSectionLabelLayoutMap,
+    reversed: boolean,
+    visibleForward: boolean,
+    visibleBackward: boolean,
+  ): TrainrunSectionText | undefined {
+    const forward = TrainrunSectionText.TrainrunSectionTravelTime;
+    const backward = TrainrunSectionText.TrainrunSectionBackwardTravelTime;
+    if (!visibleForward || !visibleBackward || !labels[forward]!.text || !labels[backward]!.text) {
+      return undefined;
+    }
+    const leftTime = reversed ? forward : backward;
+    this.reorderNonStopTimeIfNeeded(viewObject, labels, leftTime);
+    return leftTime;
+  }
+
+  private reorderNonStopTimeIfNeeded(
+    viewObject: TrainrunSectionViewObject,
+    labels: TrainrunSectionLabelLayoutMap,
+    leftTime: TrainrunSectionText,
+  ): void {
+    const formattedText = TrainrunSectionsView.getFormattedDisplayText(
+      viewObject.trainrunSection,
+      leftTime,
+    );
+    if (formattedText !== undefined) return;
+    const label = labels[leftTime]!;
+    label.text = label.text.replace(/^(.+?) (\(.+\))$/, "$2 $1");
+  }
+
+  private prepareCorridorLayout(viewObjects: TrainrunSectionViewObject[]) {
+    const members = viewObjects
+      .filter((d) => this.filterOutAllTrainrunSectionWithHiddenNodeConnection(d.trainrunSection))
+      .map((d) => this.createCorridorSection(d));
+    const results = this.corridorLayout.apply(members, this.editorView.getActiveTrafficSideType());
+    results.forEach(({viewObject, corridorLayout}) => {
+      viewObject.corridorLayout = corridorLayout;
+    });
+  }
+
+  private getLabelWidth(label: TrainrunSectionLabelLayout, element: TrainrunSectionText): number {
+    const measurement = this.measurementText
+      .classed(TrainrunSectionText[element], true)
+      .attr("style", label.htmlStyle ?? null)
+      .text(label.text)
+      .style("text-anchor", "end");
+    const text = measurement.node()!;
+    const bounds = text.getBBox();
+    let width = Math.max(text.getComputedTextLength(), -bounds.x, bounds.width);
+    // Hover makes labels bold; reserve enough space for both states.
+    measurement.style("font-weight", "bold");
+    const boldBounds = text.getBBox();
+    width = Math.max(width, text.getComputedTextLength(), -boldBounds.x, boldBounds.width);
+    measurement.classed(TrainrunSectionText[element], false);
+    return width;
+  }
+
+  private renderTrainrunSectionLabel(
+    element: SVGTextElement,
+    viewObject: TrainrunSectionViewObject,
+    textElement: TrainrunSectionText,
+  ) {
+    this.applyTrainrunSectionLabelAttributes(element, viewObject, textElement);
+    this.updateTrainrunSectionLabelText(element, viewObject, textElement);
+  }
+
+  private applyTrainrunSectionLabelAttributes(
+    element: SVGTextElement,
+    viewObject: TrainrunSectionViewObject,
+    textElement: TrainrunSectionText,
+  ): void {
+    const section = viewObject.trainrunSection;
+    const layout = viewObject.corridorLayout?.labels[textElement];
+    const text = d3
+      .select(element)
+      .datum(viewObject)
+      .attr(
+        layout === undefined
+          ? TrainrunSectionsView.getAdditionPositioningAttr(textElement)
+          : "transform",
+        layout?.transform ??
+          TrainrunSectionsView.getAdditionPositioningValue(
+            section,
+            textElement,
+            this.editorView.getActiveSectionRenderingStyle(),
+          ),
+      )
+      .attr(
+        "style",
+        layout?.htmlStyle ??
+          TrainrunSectionsView.getTrainrunSectionValueHtmlStyle(section, textElement) ??
+          null,
+      );
+    if (layout !== undefined) text.style("text-anchor", layout.textAnchor);
+  }
+
+  private updateTrainrunSectionLabelText(
+    element: SVGTextElement,
+    viewObject: TrainrunSectionViewObject,
+    textElement: TrainrunSectionText,
+  ): void {
+    const layoutText = viewObject.corridorLayout?.labels[textElement]?.text;
+    // Preserve warning titles when updating the text.
+    const content =
+      element.firstChild?.nodeType === 3
+        ? element.firstChild
+        : element.insertBefore(document.createTextNode(""), element.firstChild);
+    content.nodeValue =
+      layoutText ?? this.getTrainrunSectionLabelText(viewObject.trainrunSection, textElement);
+  }
+
+  private updateTrainrunSectionLabels(
+    group: d3.Selection<SVGElement, TrainrunSectionViewObject, SVGGElement, undefined>,
+  ) {
+    group.each((current, index, roots) => {
+      const root = d3.select(roots[index]);
+      this.updateCorridorLabelElements(root, current);
+      this.updateIntermediateStopsTransform(root, current);
+    });
+  }
+
+  private updateCorridorLabelElements(
+    root: d3.Selection<SVGElement, unknown, null, undefined>,
+    current: TrainrunSectionViewObject,
+  ): void {
+    CORRIDOR_LAYOUT_DEPENDENT_LABEL_ELEMENTS.forEach((element) => {
+      const layout = current.corridorLayout?.labels[element];
+      if (layout === undefined) return;
+      root
+        .selectAll<SVGTextElement, TrainrunSectionViewObject>(
+          `text.${TrainrunSectionText[element]}`,
+        )
+        .each((previous, index, elements) => {
+          if (this.hasUnchangedCorridorLabel(previous, layout, element)) return;
+          this.renderTrainrunSectionLabel(elements[index], current, element);
+        });
+    });
+  }
+
+  private hasUnchangedCorridorLabel(
+    previous: TrainrunSectionViewObject,
+    layout: TrainrunSectionLabelLayout,
+    element: TrainrunSectionText,
+  ): boolean {
+    const old = previous.corridorLayout?.labels[element];
+    return (
+      old?.transform === layout.transform &&
+      old.textAnchor === layout.textAnchor &&
+      old.text === layout.text &&
+      old.htmlStyle === layout.htmlStyle
+    );
+  }
+
+  private updateIntermediateStopsTransform(
+    root: d3.Selection<SVGElement, unknown, null, undefined>,
+    current: TrainrunSectionViewObject,
+  ): void {
+    root
+      .selectAll<SVGGElement, TrainrunSectionViewObject>(
+        StaticDomTags.EDGE_LINE_STOPS_GROUP_DOM_REF,
+      )
+      .filter((previous) => {
+        const previousOffset = previous.corridorLayout?.intermediateStopsOffset;
+        const currentOffset = current.corridorLayout?.intermediateStopsOffset;
+        if (previousOffset === undefined || currentOffset === undefined) {
+          return previousOffset !== currentOffset;
+        }
+        return !Vec2D.equal(previousOffset, currentOffset);
+      })
+      .datum(current)
+      .attr(
+        "transform",
+        TrainrunSectionsView.getIntermediateStopsTransform(
+          current.corridorLayout?.intermediateStopsOffset,
+        ),
+      );
+  }
+
+  private static getIntermediateStopsTransform(offset?: Vec2D): string | null {
+    return offset === undefined ? null : `translate(${offset.getX()},${offset.getY()})`;
   }
 
   displayTrainrunSection(trainrunSections: TrainrunSection[]) {
@@ -1847,18 +2129,19 @@ export class TrainrunSectionsView {
     // Node sizes depend on the displayed node names
     trainrunSections.forEach((trainrunSection) => trainrunSection.routeEdgeAndPlaceText());
 
-    const filteredTrainrunSections = trainrunSections.filter(
-      (trainrunSection: TrainrunSection) =>
-        this.editorView.doCullCheckPositionsInViewport(trainrunSection.getPath()) &&
-        this.filterTrainrunSectionToDisplay(trainrunSection),
+    const viewObjects = this.createViewTrainrunSectionDataObjects(
+      this.editorView,
+      trainrunSections.filter(this.filterTrainrunSectionToDisplay, this),
+    );
+    this.prepareCorridorLayout(viewObjects);
+    const visibleViewObjects = viewObjects.filter(({trainrunSection}) =>
+      this.editorView.doCullCheckPositionsInViewport(trainrunSection.getPath()),
     );
 
     const group = this.trainrunSectionGroup
       .selectAll<SVGElement, TrainrunSectionViewObject>(StaticDomTags.EDGE_ROOT_CONTAINER_DOM_REF)
-      .data(
-        this.createViewTrainrunSectionDataObjects(this.editorView, filteredTrainrunSections),
-        (d: TrainrunSectionViewObject) => d.key,
-      );
+      .data(visibleViewObjects, (d: TrainrunSectionViewObject) => d.key);
+    this.updateTrainrunSectionLabels(group);
 
     const edgeRootContainerEnter = group
       .enter()
