@@ -2,9 +2,28 @@ import {TrainrunSection} from "../../../models/trainrunsection.model";
 import {TrainrunSectionText} from "../../../data-structures/technical.data.structures";
 import {EditorView} from "./editor.view";
 import {TrainrunSectionsView} from "./trainrunsections.view";
+import {Vec2D} from "../../../utils/vec2D";
+
+export interface TrainrunSectionLabelLayout {
+  transform: string;
+  textAnchor: "start" | "end" | "middle";
+  text: string;
+  htmlStyle?: string;
+}
+
+export type TrainrunSectionLabelLayoutMap = Partial<
+  Record<TrainrunSectionText, TrainrunSectionLabelLayout>
+>;
+
+export interface TrainrunSectionCorridorLayoutData {
+  labels: TrainrunSectionLabelLayoutMap;
+  intermediateStopsOffset: Vec2D;
+}
 
 export class TrainrunSectionViewObject {
   readonly key: string;
+  // Set during corridor preparation only for sections included in the layout.
+  corridorLayout?: TrainrunSectionCorridorLayoutData;
 
   constructor(
     editorView: EditorView,
