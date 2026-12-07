@@ -47,9 +47,11 @@ import {
 } from "./trainrunsection-corridor-layout";
 import type {CorridorSection} from "./trainrunsection-corridor-layout";
 
+const DEFAULT_TRAINRUN_SECTION_LABEL_FONT_SIZE = 16;
+const DEFAULT_TRAINRUN_SECTION_STOP_LABEL_FONT_SIZE = 12;
+
 export class TrainrunSectionsView {
   trainrunSectionGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
-  private measurementText: d3.Selection<SVGTextElement, undefined, Element, undefined>;
   private readonly corridorLayout = new TrainrunSectionCorridorLayout(
     (label, element) => this.getLabelWidth(label, element),
     TrainrunSectionsView.getPositionX,
@@ -1012,11 +1014,6 @@ export class TrainrunSectionsView {
     this.trainrunSectionGroup = trainrunSectionGroup
       .append(StaticDomTags.GROUP_SVG)
       .attr("class", "TrainrunSectionsEdgeGroup");
-    // Create a hidden text element for measuring text width. This should not be exported!
-    this.measurementText = this.trainrunSectionGroup
-      .append("text")
-      .attr("class", `edge_text ${StaticDomTags.REMOVE_ON_EXPORT}`)
-      .attr("visibility", "hidden");
   }
 
   createTrainrunSectionTextBackgrounds(
@@ -1979,20 +1976,27 @@ export class TrainrunSectionsView {
   }
 
   private getLabelWidth(label: TrainrunSectionLabelLayout, element: TrainrunSectionText): number {
-    const measurement = this.measurementText
-      .classed(TrainrunSectionText[element], true)
-      .attr("style", label.htmlStyle ?? null)
-      .text(label.text)
-      .style("text-anchor", "end");
-    const text = measurement.node()!;
-    const bounds = text.getBBox();
-    let width = Math.max(text.getComputedTextLength(), -bounds.x, bounds.width);
-    // Hover makes labels bold; reserve enough space for both states.
-    measurement.style("font-weight", "bold");
-    const boldBounds = text.getBBox();
-    width = Math.max(width, text.getComputedTextLength(), -boldBounds.x, boldBounds.width);
-    measurement.classed(TrainrunSectionText[element], false);
-    return width;
+    // Estimate widths from characters to avoid synchronous SVG geometry measurements during layout.
+    const defaultFontSize =
+      element === TrainrunSectionText.TrainrunSectionNumberOfStops
+        ? DEFAULT_TRAINRUN_SECTION_STOP_LABEL_FONT_SIZE
+        : DEFAULT_TRAINRUN_SECTION_LABEL_FONT_SIZE;
+    const estimatedEmWidth = Array.from(label.text).reduce(
+      (width, character) => width + TrainrunSectionsView.getGlyphWidthFactor(character),
+      0,
+    );
+    return estimatedEmWidth * defaultFontSize * 1.08;
+  }
+
+  private static getGlyphWidthFactor(character: string): number {
+    if (/\d/.test(character)) return 0.58;
+    if (/\s/.test(character)) return 0.32;
+    if (/[()[\]{}]/.test(character)) return 0.36;
+    if (/[:.,;'"′’]/.test(character)) return 0.3;
+    if (/[ilI|]/.test(character)) return 0.3;
+    if (/[mwMW]/.test(character)) return 0.78;
+    if (/[A-Z]/.test(character)) return 0.65;
+    return 0.52;
   }
 
   private renderTrainrunSectionLabel(
