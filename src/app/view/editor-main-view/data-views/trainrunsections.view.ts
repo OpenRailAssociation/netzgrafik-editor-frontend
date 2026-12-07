@@ -36,11 +36,23 @@ import {LinePatternRefs} from "../../../data-structures/business.data.structures
 import {TrainrunsectionHelper} from "src/app/services/util/trainrunsection.helper";
 import {TransitionViewObject} from "./transitionViewObject";
 import {OrthogonalTrainrunSectionRouter} from "src/app/services/util/trainrunsection.orthogonal";
+import {SimpleTrainrunSectionRouter} from "src/app/services/util/trainrunsection.routing";
 
 export class TrainrunSectionsView {
   trainrunSectionGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
 
   constructor(private editorView: EditorView) {}
+
+  private static getMainSegmentPointsForStyle(
+    section: TrainrunSection,
+    style: SectionRenderingStyle,
+  ): [Vec2D, Vec2D] {
+    // returns the trainrun section router dependant main segment points
+    if (style === "orthogonal") {
+      return OrthogonalTrainrunSectionRouter.getMainSegmentPoints(section);
+    }
+    return SimpleTrainrunSectionRouter.getMainSegmentPoints(section);
+  }
 
   static translateAndRotateText(
     trainrunSection: TrainrunSection,
@@ -54,10 +66,7 @@ export class TrainrunSectionsView {
     const x = textPosition?.x ?? trainrunSection.getTextPositionX(trainrunSectionText);
     const y = textPosition?.y ?? trainrunSection.getTextPositionY(trainrunSectionText);
 
-    const path = trainrunSection.getPath();
-    const [s1, t1] = orthogonal
-      ? OrthogonalTrainrunSectionRouter.getMainSegment(trainrunSection)
-      : [path[1], path[2]];
+    const [s1, t1] = TrainrunSectionsView.getMainSegmentPointsForStyle(trainrunSection, style);
     const diff: Vec2D = Vec2D.sub(t1, s1);
 
     let a: number = (Math.atan2(diff.getY(), diff.getX()) / Math.PI) * 180.0;
