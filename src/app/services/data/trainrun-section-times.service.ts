@@ -448,12 +448,18 @@ export class TrainrunSectionTimesService {
 
   onTravelTimeButtonMinus() {
     this.timeStructure.travelTime -= this.getTimeButtonMinusStep(this.timeStructure.travelTime);
-    this.timeStructure.travelTime = Math.max(1, this.timeStructure.travelTime);
+    if (!this.isSingleSection()) {
+      this.timeStructure.travelTime = Math.max(1, this.timeStructure.travelTime);
+    }
     this.highlightTravelTimeElement = false;
     this.onTravelTimeChanged();
   }
 
   onTravelTimeChanged() {
+    if (this.isSingleSection()) {
+      this.applyTravelTimeEdit(leftToRightStructureKeys);
+      return;
+    }
     this.onDirectTravelTimeChanged(leftToRightStructureKeys);
   }
 
@@ -469,12 +475,18 @@ export class TrainrunSectionTimesService {
     this.timeStructure.bottomTravelTime -= this.getTimeButtonMinusStep(
       this.timeStructure.bottomTravelTime,
     );
-    this.timeStructure.bottomTravelTime = Math.max(1, this.timeStructure.bottomTravelTime);
+    if (!this.isSingleSection()) {
+      this.timeStructure.bottomTravelTime = Math.max(1, this.timeStructure.bottomTravelTime);
+    }
     this.highlightTravelTimeElement = false;
     this.onBottomTravelTimeChanged();
   }
 
   onBottomTravelTimeChanged() {
+    if (this.isSingleSection()) {
+      this.applyTravelTimeEdit(rightToLeftStructureKeys);
+      return;
+    }
     this.onDirectTravelTimeChanged(rightToLeftStructureKeys);
   }
 
@@ -828,6 +840,28 @@ export class TrainrunSectionTimesService {
     if (symmetric) {
       this.propagateNodeTime(mirrored, visited);
     }
+  }
+
+  private applyTravelTimeEdit(keys: LeftAndRightStructureKeys) {
+    this.showWarningTwoLocks = false;
+    this.roundAllTimes();
+    this.removeOffsetAndBackTransformTimeStructure();
+    this.normalizeTravelTime(keys.travelTime);
+    if (this.areBothSidesSymmetric()) {
+      this.timeStructure[keys.reverseTravelTime] = this.timeStructure[keys.travelTime];
+    }
+    const changeLeft = this.lockStructure.rightLock && !this.lockStructure.leftLock;
+    const forward = keys === leftToRightStructureKeys;
+    const selectedKeys = changeLeft ? leftToRightStructureKeys : rightToLeftStructureKeys;
+    const departure = changeLeft === forward;
+    const edited = departure ? selectedKeys.tailDepartureTime : selectedKeys.tailArrivalTime;
+    const anchor = departure ? selectedKeys.headArrivalTime : selectedKeys.headDepartureTime;
+    this.timeStructure[edited] = MathUtils.mod60(
+      this.timeStructure[anchor] +
+        (departure ? -this.timeStructure[keys.travelTime] : this.timeStructure[keys.travelTime]),
+    );
+    this.propagateNodeTime(edited, new Set<NodeTimeKey>([anchor]));
+    this.writeTimeStructure();
   }
 
   private normalizeTravelTime(key: "travelTime" | "bottomTravelTime") {

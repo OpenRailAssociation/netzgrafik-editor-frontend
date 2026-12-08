@@ -13,9 +13,11 @@ import {LabelService} from "./label.service";
 import {NetzgrafikUnitTesting} from "../../../integration-testing/netzgrafik.unit.testing";
 import {FilterService} from "../ui/filter.service";
 import {NetzgrafikColoringService} from "../data/netzgrafikColoring.service";
-import {TrainrunSectionTimesService} from "./trainrun-section-times.service";
+import {
+  LeftAndRightTimeStructure,
+  TrainrunSectionTimesService,
+} from "./trainrun-section-times.service";
 import {LoadPerlenketteService} from "../../perlenkette/service/load-perlenkette.service";
-
 describe("TrainrunSectionTimesService", () => {
   let dataService: DataService;
   let nodeService: NodeService;
@@ -521,6 +523,154 @@ describe("TrainrunSectionTimesService", () => {
       }
     }
 
+    for (const symmetric of [false, true]) {
+      for (const {leftLock, rightLock} of [
+        {leftLock: false, rightLock: false},
+        {leftLock: true, rightLock: false},
+        {leftLock: false, rightLock: true},
+      ]) {
+        const locks = {leftLock, rightLock, travelTimeLock: false};
+        for (const key of ["travelTime", "bottomTravelTime"] as const) {
+          it(`edits ${key}, symmetry=${symmetric}, locks=${JSON.stringify(locks)}`, () => {
+            const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+            ts.setSourceSymmetry(symmetric);
+            ts.setTargetSymmetry(symmetric);
+            trainrunSectionTimesService.setTrainrunSection(ts);
+            Object.assign(trainrunSectionTimesService.getLockStructure(), locks);
+            trainrunSectionTimesService.updateTrainrunSectionTimeLock();
+
+            trainrunSectionTimesService.getTimeStructure()[key] = 20;
+            if (key === "travelTime") {
+              trainrunSectionTimesService.onTravelTimeChanged();
+            } else {
+              trainrunSectionTimesService.onBottomTravelTimeChanged();
+            }
+            trainrunSectionTimesService.setTrainrunSection(ts);
+
+            const expected: LeftAndRightTimeStructure = {...original, [key]: 20};
+            const changeLeft = rightLock && !leftLock;
+            if (symmetric) {
+              Object.assign(
+                expected,
+                changeLeft
+                  ? {leftDepartureTime: 2, leftArrivalTime: 58}
+                  : {rightArrivalTime: 32, rightDepartureTime: 28},
+                {travelTime: 20, bottomTravelTime: 20},
+              );
+            } else if (key === "travelTime") {
+              Object.assign(expected, changeLeft ? {leftDepartureTime: 2} : {rightArrivalTime: 32});
+            } else {
+              Object.assign(
+                expected,
+                changeLeft ? {leftArrivalTime: 58} : {rightDepartureTime: 28},
+              );
+            }
+            expect(trainrunSectionTimesService.getTimeStructure()).toEqual(expected);
+            expect(trainrunSectionTimesService.getShowWarningTwoLocks()).toBeFalse();
+          });
+        }
+      }
+    }
+
+    for (const travelTimeLock of [false, true]) {
+      it(`propagates through right symmetry with independent durations, travel lock=${travelTimeLock}`, () => {
+        const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+        ts.setSourceSymmetry(false);
+        trainrunSectionTimesService.setTrainrunSection(ts);
+        trainrunSectionTimesService.getTimeStructure().bottomTravelTime = 20;
+        trainrunSectionTimesService.onBottomTravelTimeChanged();
+        Object.assign(trainrunSectionTimesService.getLockStructure(), {
+          leftLock: true,
+          rightLock: false,
+          travelTimeLock,
+        });
+        trainrunSectionTimesService.updateTrainrunSectionTimeLock();
+
+        trainrunSectionTimesService.getTimeStructure().leftDepartureTime = 15;
+        trainrunSectionTimesService.onNodeLeftDepartureTimeChanged();
+        trainrunSectionTimesService.setTrainrunSection(ts);
+
+        expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
+          leftDepartureTime: 15,
+          leftArrivalTime: travelTimeLock ? 55 : 48,
+          rightDepartureTime: 35,
+          rightArrivalTime: 25,
+          travelTime: 10,
+          bottomTravelTime: travelTimeLock ? 20 : 13,
+        });
+      });
+    }
+
+    for (const key of ["travelTime", "bottomTravelTime"] as const) {
+      for (const {input, expected} of [
+        {input: -1, expected: 59},
+        {input: -60, expected: 60},
+        {input: 130, expected: 130},
+      ]) {
+        it(`normalizes ${key} from ${input} to ${expected}`, () => {
+          const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+          trainrunSectionTimesService.setTrainrunSection(ts);
+          trainrunSectionTimesService.getTimeStructure()[key] = input;
+          if (key === "travelTime") {
+            trainrunSectionTimesService.onTravelTimeChanged();
+          } else {
+            trainrunSectionTimesService.onBottomTravelTimeChanged();
+          }
+          trainrunSectionTimesService.setTrainrunSection(ts);
+
+          expect(ts.getTravelTime()).toBe(expected);
+          expect(ts.getBackwardTravelTime()).toBe(expected);
+          expect(trainrunSectionTimesService.getTimeStructure().leftDepartureTime).toBe(12);
+          expect(ts.getTargetArrival()).toBe((12 + expected) % 60);
+        });
+      }
+
+      it(`clamps the ${key} minus button at the minimum travel time`, () => {
+        const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+        trainrunSectionTimesService.setTrainrunSection(ts);
+        trainrunSectionTimesService.getTimeStructure()[key] = 1;
+        const minimumTravelTime = 1 / Math.pow(10, filterService.getTimeDisplayPrecision());
+        if (key === "travelTime") {
+          trainrunSectionTimesService.onTravelTimeChanged();
+          trainrunSectionTimesService.onTravelTimeButtonMinus();
+        } else {
+          trainrunSectionTimesService.onBottomTravelTimeChanged();
+          trainrunSectionTimesService.onBottomTravelTimeButtonMinus();
+        }
+        expect(ts.getTravelTime()).toBeCloseTo(minimumTravelTime);
+        expect(ts.getBackwardTravelTime()).toBeCloseTo(minimumTravelTime);
+        if (key === "travelTime") {
+          trainrunSectionTimesService.onTravelTimeButtonMinus();
+        } else {
+          trainrunSectionTimesService.onBottomTravelTimeButtonMinus();
+        }
+        expect(ts.getTravelTime()).toBeCloseTo(minimumTravelTime);
+        expect(ts.getBackwardTravelTime()).toBeCloseTo(minimumTravelTime);
+      });
+
+      it(`clamps a direct zero ${key} to the minimum travel time`, () => {
+        const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+        trainrunSectionTimesService.setTrainrunSection(ts);
+        trainrunSectionTimesService.getTimeStructure()[key] = 0;
+        const minimumTravelTime = 1 / Math.pow(10, filterService.getTimeDisplayPrecision());
+        if (key === "travelTime") {
+          trainrunSectionTimesService.onTravelTimeChanged();
+        } else {
+          trainrunSectionTimesService.onBottomTravelTimeChanged();
+        }
+        trainrunSectionTimesService.setTrainrunSection(ts);
+
+        expect(ts.getTravelTime()).toBeCloseTo(minimumTravelTime);
+        expect(ts.getBackwardTravelTime()).toBeCloseTo(minimumTravelTime);
+        expect(trainrunSectionTimesService.getTimeStructure().travelTime).toBeCloseTo(
+          minimumTravelTime,
+        );
+        expect(trainrunSectionTimesService.getTimeStructure().bottomTravelTime).toBeCloseTo(
+          minimumTravelTime,
+        );
+      });
+    }
+
     it("uses the minimum travel time when a node edit calculates zero travel time", () => {
       const ts = trainrunSectionService.getTrainrunSectionFromId(1);
       trainrunSectionTimesService.setTrainrunSection(ts);
@@ -543,6 +693,36 @@ describe("TrainrunSectionTimesService", () => {
         minimumTravelTime,
       );
     });
+
+    for (const {travelTime, departure, expected} of [
+      {travelTime: 60, departure: 13, expected: 59},
+      {travelTime: 130, departure: 15, expected: 127},
+    ]) {
+      it(`keeps automatic travel-time changes continuous from ${travelTime} to ${expected}`, () => {
+        const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+        trainrunSectionTimesService.setTrainrunSection(ts);
+        trainrunSectionTimesService.getTimeStructure().travelTime = travelTime;
+        trainrunSectionTimesService.onTravelTimeChanged();
+        const before = {...trainrunSectionTimesService.getTimeStructure()};
+        Object.assign(trainrunSectionTimesService.getLockStructure(), {
+          rightLock: true,
+          travelTimeLock: false,
+        });
+        trainrunSectionTimesService.updateTrainrunSectionTimeLock();
+
+        trainrunSectionTimesService.getTimeStructure().leftDepartureTime = departure;
+        trainrunSectionTimesService.onNodeLeftDepartureTimeChanged();
+        trainrunSectionTimesService.setTrainrunSection(ts);
+
+        expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
+          ...before,
+          leftDepartureTime: departure,
+          leftArrivalTime: 60 - departure,
+          travelTime: expected,
+          bottomTravelTime: expected,
+        });
+      });
+    }
   });
 
   describe("update with travel time > 60", () => {
@@ -573,6 +753,28 @@ describe("TrainrunSectionTimesService", () => {
     });
   });
 
+  it("keeps backward travel-time edits symmetric even when travel time is locked", () => {
+    const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+    trainrunSectionTimesService.setTrainrunSection(ts);
+    trainrunSectionTimesService.getLockStructure().travelTimeLock = true;
+    trainrunSectionTimesService.updateTrainrunSectionTimeLock();
+
+    trainrunSectionTimesService.getTimeStructure().bottomTravelTime = 20;
+    trainrunSectionTimesService.onBottomTravelTimeChanged();
+    trainrunSectionTimesService.setTrainrunSection(ts);
+
+    expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
+      leftDepartureTime: 12,
+      leftArrivalTime: 48,
+      rightDepartureTime: 28,
+      rightArrivalTime: 32,
+      travelTime: 20,
+      bottomTravelTime: 20,
+    });
+    expect(ts.getTravelTime()).toBe(20);
+    expect(ts.getBackwardTravelTime()).toBe(20);
+  });
+
   it("mirrors a direct edit at a locked symmetric node", () => {
     const ts = trainrunSectionService.getTrainrunSectionFromId(1);
     trainrunSectionTimesService.setTrainrunSection(ts);
@@ -589,6 +791,47 @@ describe("TrainrunSectionTimesService", () => {
       rightArrivalTime: 25,
       travelTime: 10,
       bottomTravelTime: 10,
+    });
+  });
+
+  it("changes backward travel time without coupling an asymmetric right node", () => {
+    const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+    trainrunSectionTimesService.setTrainrunSection(ts);
+    trainrunSectionTimesService.onRightNodeSymmetryToggle(false);
+
+    trainrunSectionTimesService.getTimeStructure().bottomTravelTime = 20;
+    trainrunSectionTimesService.onBottomTravelTimeChanged();
+    trainrunSectionTimesService.setTrainrunSection(ts);
+
+    expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
+      leftDepartureTime: 12,
+      leftArrivalTime: 48,
+      rightDepartureTime: 28,
+      rightArrivalTime: 22,
+      travelTime: 10,
+      bottomTravelTime: 20,
+    });
+  });
+
+  it("propagates a backward travel-time edit through symmetry despite a closed opposite lock", () => {
+    const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+    trainrunSectionTimesService.setTrainrunSection(ts);
+    trainrunSectionTimesService.onLeftNodeSymmetryToggle(false);
+    trainrunSectionTimesService.onButtonNodeLeftLock();
+    trainrunSectionTimesService.getLockStructure().travelTimeLock = true;
+    trainrunSectionTimesService.updateTrainrunSectionTimeLock();
+
+    trainrunSectionTimesService.getTimeStructure().bottomTravelTime = 20;
+    trainrunSectionTimesService.onBottomTravelTimeChanged();
+    trainrunSectionTimesService.setTrainrunSection(ts);
+
+    expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
+      leftDepartureTime: 22,
+      leftArrivalTime: 48,
+      rightDepartureTime: 28,
+      rightArrivalTime: 32,
+      travelTime: 10,
+      bottomTravelTime: 20,
     });
   });
 
@@ -650,17 +893,16 @@ describe("TrainrunSectionTimesService", () => {
     trainrunSectionTimesService.onLeftNodeSymmetryToggle(false);
     trainrunSectionTimesService.onRightNodeSymmetryToggle(false);
 
-    // Change bottom travel time, left arrival time should get updated and
-    // loose its symmetry
+    // Change the left arrival time while symmetry is disabled.
     const timeStructure = trainrunSectionTimesService.getTimeStructure();
     const originalTimeStructure = {...timeStructure};
-    timeStructure.bottomTravelTime = 15;
-    trainrunSectionTimesService.onBottomTravelTimeChanged();
+    timeStructure.leftArrivalTime = 53;
+    trainrunSectionTimesService.onNodeLeftArrivalTimeChanged();
     expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
       ...originalTimeStructure,
-      bottomTravelTime: 15,
       leftDepartureTime: 12,
       leftArrivalTime: 53,
+      rightDepartureTime: 43,
     });
 
     // Enable symmetry on the left, left arrival time should get updated to be
@@ -668,9 +910,9 @@ describe("TrainrunSectionTimesService", () => {
     trainrunSectionTimesService.onLeftNodeSymmetryToggle(true);
     expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
       ...originalTimeStructure,
-      bottomTravelTime: 15,
       leftDepartureTime: 7,
       leftArrivalTime: 53,
+      rightDepartureTime: 43,
       rightArrivalTime: 17,
     });
   });
