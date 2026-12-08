@@ -313,6 +313,7 @@
           },
           "trainrun-section-tab": {
             "warningTwoLocks": "Avertissement : Trop de temps sont bloqués !",
+            "warningAdjustedChainTravelTime": "Avertissement : la durée totale demandée a été ajustée pour respecter les durées minimales et les symétries.",
             "propagateTimesToLeft": "Propager les temps à gauche",
             "propagateTimesToRight": "Propager les temps à droite"
           }

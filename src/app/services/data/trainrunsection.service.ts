@@ -18,7 +18,11 @@ import {TrainrunsectionHelper} from "../util/trainrunsection.helper";
 import {Transition} from "../../models/transition.model";
 import {takeUntil} from "rxjs/operators";
 import {FilterService} from "../ui/filter.service";
-import {DirectedTrainrunSectionProxy, TrainrunIterator} from "../util/trainrun.iterator";
+import {
+  DirectedTrainrunSectionProxy,
+  TrainrunIterator,
+  TrainrunSectionNodePair,
+} from "../util/trainrun.iterator";
 import {
   Operation,
   TrainrunCreateOperation,
@@ -35,6 +39,17 @@ export interface InformSelectedTrainrunClick {
   trainrunSectionId: number;
   open: boolean;
 }
+
+type ChainTravelTimeAllocationOptions = {
+  pairs: TrainrunSectionNodePair[];
+  sections: DirectedTrainrunSectionProxy[];
+  fixedSectionIndices: number[];
+  adjustableSectionIndices: number[];
+  chainTravelTime: number;
+  totalCumulativeTravelTime: number;
+  precision: number;
+  canonicalSymmetricTravelTimes: Map<number, number>;
+};
 
 @Injectable({
   providedIn: "root",
@@ -896,7 +911,7 @@ export class TrainrunSectionService implements OnDestroy {
     timeStructure: LeftAndRightTimeStructure,
     trainrunSection: TrainrunSection,
     precision = 0,
-  ) {
+  ): boolean {
     const firstTrainrunSection =
       this.trainrunService.getFirstNonStopTrainrunSection(trainrunSection);
     const firstSourceNode = firstTrainrunSection.getSourceNode();
@@ -906,7 +921,7 @@ export class TrainrunSectionService implements OnDestroy {
     );
     const lastTargetNode = lastTrainrunSection.getTargetNode();
 
-    // Get rid of left/right paradigm
+    // Map the dialog's left/right times to the trainrun's source-to-target directions.
     const isTargetRightOrBottom =
       GeneralViewFunctions.getRightOrBottomNode(firstSourceNode, lastTargetNode) === lastTargetNode;
     let sourceDepartureTime, travelTime, targetDepartureTime, backwardTravelTime;
@@ -927,7 +942,7 @@ export class TrainrunSectionService implements OnDestroy {
       firstTrainrunSection,
       "sourceToTarget",
     );
-    this.setTimeStructureInDirection({
+    const forwardResult = this.setTimeStructureInDirection({
       chainDepartureTime: sourceDepartureTime,
       chainTravelTime: travelTime,
       iterator: this.trainrunService.getNonStopIterator(firstSourceNode, firstTrainrunSection),
@@ -940,12 +955,13 @@ export class TrainrunSectionService implements OnDestroy {
       lastTrainrunSection,
       "targetToSource",
     );
-    this.setTimeStructureInDirection({
+    const backwardResult = this.setTimeStructureInDirection({
       chainDepartureTime: targetDepartureTime,
       chainTravelTime: backwardTravelTime,
       iterator: this.trainrunService.getNonStopIterator(lastTargetNode, lastTrainrunSection),
       totalCumulativeTravelTime: totalCumulativeBackwardTravelTime,
       precision,
+      canonicalSymmetricTravelTimes: forwardResult.symmetricTravelTimes,
     });
 
     const iterator = this.trainrunService.getNonStopIterator(firstSourceNode, firstTrainrunSection);
@@ -956,6 +972,7 @@ export class TrainrunSectionService implements OnDestroy {
     this.trainrunSectionsUpdated();
     this.nodeService.connectionsUpdated();
     this.operation.emit(new TrainrunUpdateOperation(trainrunSection.getTrainrun(), ["times"]));
+    return forwardResult.wasAdjusted || backwardResult.wasAdjusted;
   }
 
   private setTimeStructureInDirection({
@@ -964,28 +981,56 @@ export class TrainrunSectionService implements OnDestroy {
     iterator,
     totalCumulativeTravelTime,
     precision,
+    canonicalSymmetricTravelTimes = new Map<number, number>(),
   }: {
     chainDepartureTime: number;
     chainTravelTime: number;
     iterator: TrainrunIterator;
     totalCumulativeTravelTime: number;
     precision: number;
-  }) {
-    const travelTimeFactor = chainTravelTime / totalCumulativeTravelTime;
+    canonicalSymmetricTravelTimes?: Map<number, number>;
+  }): {
+    symmetricTravelTimes: Map<number, number>;
+    wasAdjusted: boolean;
+  } {
+    const pairs = Array.from(iterator);
+    const sections = pairs.map((pair) => pair.getDirectedTrainrunSectionProxy());
+    const fixedSectionIndices: number[] = [];
+    const adjustableSectionIndices: number[] = [];
+    // A section is fixed only when symmetry is enabled at both endpoints.
+    sections.forEach((section, index) => {
+      if (section.getTailSymmetry() && section.getHeadSymmetry()) {
+        fixedSectionIndices.push(index);
+      } else {
+        adjustableSectionIndices.push(index);
+      }
+    });
+
+    const sectionTravelTimes = this.allocateChainTravelTimes({
+      pairs,
+      sections,
+      fixedSectionIndices,
+      adjustableSectionIndices,
+      chainTravelTime,
+      totalCumulativeTravelTime,
+      precision,
+      canonicalSymmetricTravelTimes,
+    });
+    const allocatedChainTravelTime = sectionTravelTimes.reduce(
+      (sum, travelTime) => sum + travelTime,
+      0,
+    );
+    // When the requested total travel time across the chain cannot be met:
+    // - mixed chains keep canonical symmetric times and redistribute the remainder;
+    // - a zero baseline is split evenly; otherwise existing proportions are retained;
+    // - minimum travel times can force the result above the request;
+    // - a fully symmetric reverse pass reuses forward times and reports the mismatch.
+    const wasAdjusted =
+      Math.abs(chainTravelTime - allocatedChainTravelTime) > 0.5 / Math.pow(10, precision);
+
     let departureTime = chainDepartureTime;
-    let summedTravelTime = 0;
-    for (const pair of iterator) {
-      const section = pair.getDirectedTrainrunSectionProxy();
-
-      const travelTime = TrainrunsectionHelper.getTravelTime(
-        chainTravelTime,
-        summedTravelTime,
-        travelTimeFactor,
-        section.getTravelTime(),
-        pair.node.isNonStop(pair.trainrunSection),
-        precision,
-      );
-
+    sectionTravelTimes.forEach((travelTime, index) => {
+      const section = sections[index];
       const arrivalTime = MathUtils.round((departureTime + travelTime) % 60, precision);
 
       section.setTailDeparture(departureTime);
@@ -994,8 +1039,136 @@ export class TrainrunSectionService implements OnDestroy {
 
       // Next section departure inherits from the previous arrival
       departureTime = arrivalTime;
-      summedTravelTime += travelTime;
+    });
+    // Save fixed times so the reverse pass can reuse them and preserve symmetry.
+    const symmetricTravelTimes = new Map<number, number>();
+    fixedSectionIndices.forEach((index) => {
+      symmetricTravelTimes.set(sections[index].trainrunSection.getId(), sectionTravelTimes[index]);
+    });
+    return {symmetricTravelTimes, wasAdjusted};
+  }
+
+  /**
+   * Selects how travel times are allocated:
+   * - mixed symmetry: keep symmetric sections fixed and adjust the rest;
+   * - fully symmetric reverse pass: reuse the forward allocation;
+   * - otherwise: allocate proportionally or split evenly without a baseline.
+   */
+  private allocateChainTravelTimes(options: ChainTravelTimeAllocationOptions): number[] {
+    const {sections, fixedSectionIndices, adjustableSectionIndices, canonicalSymmetricTravelTimes} =
+      options;
+    const hasMixedSymmetry = fixedSectionIndices.length > 0 && adjustableSectionIndices.length > 0;
+    if (hasMixedSymmetry) {
+      // Keep symmetric sections fixed and distribute only the remaining chain time.
+      return this.allocateWithFixedSymmetricSections(options);
     }
+
+    const canReuseForwardTravelTimes =
+      fixedSectionIndices.length === sections.length && canonicalSymmetricTravelTimes.size > 0;
+    if (canReuseForwardTravelTimes) {
+      // Reuse forward values so each symmetric section has the same time in both directions.
+      return sections.map(
+        (section) =>
+          canonicalSymmetricTravelTimes.get(section.trainrunSection.getId()) ??
+          section.trainrunSection.getTravelTime(),
+      );
+    }
+
+    // Otherwise use existing proportions, or an even split when there is no baseline.
+    return this.allocateProportionally(options);
+  }
+
+  /**
+   * Keeps canonical travel times for symmetric sections, subject to the minimum.
+   * Distributes the remaining chain travel time among adjustable sections.
+   */
+  private allocateWithFixedSymmetricSections({
+    sections,
+    fixedSectionIndices,
+    adjustableSectionIndices,
+    chainTravelTime,
+    precision,
+    canonicalSymmetricTravelTimes,
+  }: ChainTravelTimeAllocationOptions): number[] {
+    const fixedSectionIndexSet = new Set(fixedSectionIndices);
+    const minimumTravelTime = TrainrunsectionHelper.getMinimumTravelTime(precision);
+    const getFixedTravelTime = (section: DirectedTrainrunSectionProxy) =>
+      TrainrunsectionHelper.enforceMinimumTravelTime(
+        canonicalSymmetricTravelTimes.get(section.trainrunSection.getId()) ??
+          section.getTravelTime(),
+        precision,
+      );
+    const fixedTravelTimeTotal = fixedSectionIndices.reduce(
+      (sum, index) => sum + getFixedTravelTime(sections[index]),
+      0,
+    );
+    const minimumAdjustableTotal = minimumTravelTime * adjustableSectionIndices.length;
+    const requestedAdjustableTotal = chainTravelTime - fixedTravelTimeTotal;
+    const adjustableTravelTimeTotal = Math.max(minimumAdjustableTotal, requestedAdjustableTotal);
+    const adjustableWeights = adjustableSectionIndices.map((index) =>
+      TrainrunsectionHelper.enforceMinimumTravelTime(sections[index].getTravelTime(), precision),
+    );
+    const initialAdjustableTravelTime = adjustableWeights.reduce((sum, weight) => sum + weight, 0);
+    const adjustableScale = adjustableTravelTimeTotal / initialAdjustableTravelTime;
+    const sectionTravelTimes = sections.map((section, index) =>
+      fixedSectionIndexSet.has(index) ? getFixedTravelTime(section) : section.getTravelTime(),
+    );
+
+    let allocatedAdjustableTravelTime = 0;
+    adjustableSectionIndices.forEach((index, adjustableIndex) => {
+      const travelTime =
+        adjustableIndex === adjustableSectionIndices.length - 1
+          ? MathUtils.round(adjustableTravelTimeTotal - allocatedAdjustableTravelTime, precision)
+          : MathUtils.round(adjustableWeights[adjustableIndex] * adjustableScale, precision);
+      sectionTravelTimes[index] = TrainrunsectionHelper.enforceMinimumTravelTime(
+        travelTime,
+        precision,
+      );
+      allocatedAdjustableTravelTime += sectionTravelTimes[index];
+    });
+
+    return sectionTravelTimes;
+  }
+
+  /**
+   * Allocates travel times using the existing chain as a baseline.
+   * Without a positive baseline, splits the requested time evenly and enforces each section's minimum.
+   */
+  private allocateProportionally({
+    pairs,
+    sections,
+    chainTravelTime,
+    totalCumulativeTravelTime,
+    precision,
+  }: ChainTravelTimeAllocationOptions): number[] {
+    const minimumTravelTime = TrainrunsectionHelper.getMinimumTravelTime(precision);
+    const effectiveChainDuration = Math.max(chainTravelTime, minimumTravelTime * sections.length);
+    const hasExistingDurations = totalCumulativeTravelTime > 0;
+    const durationScale = hasExistingDurations
+      ? effectiveChainDuration / totalCumulativeTravelTime
+      : 0;
+    let allocatedTravelTime = 0;
+
+    return sections.map((section, index) => {
+      const travelTime = hasExistingDurations
+        ? TrainrunsectionHelper.getTravelTime(
+            effectiveChainDuration,
+            allocatedTravelTime,
+            durationScale,
+            section.getTravelTime(),
+            pairs[index].node.isNonStop(pairs[index].trainrunSection),
+            precision,
+          )
+        : index === sections.length - 1
+          ? MathUtils.round(effectiveChainDuration - allocatedTravelTime, precision)
+          : MathUtils.round(effectiveChainDuration / sections.length, precision);
+      const adjustedTravelTime = TrainrunsectionHelper.enforceMinimumTravelTime(
+        travelTime,
+        precision,
+      );
+      allocatedTravelTime += adjustedTravelTime;
+      return adjustedTravelTime;
+    });
   }
 
   trainrunSectionsUpdated() {

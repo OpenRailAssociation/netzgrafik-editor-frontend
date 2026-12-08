@@ -313,6 +313,7 @@
           },
           "trainrun-section-tab": {
             "warningTwoLocks": "Warning: Too many times are locked!",
+            "warningAdjustedChainTravelTime": "Warning: requested chain travel time was adjusted to preserve minimum travel times and symmetry.",
             "propagateTimesToLeft": "Propagate times to the left",
             "propagateTimesToRight": "Propagate times to the right"
           }
