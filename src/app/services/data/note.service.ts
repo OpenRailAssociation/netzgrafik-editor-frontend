@@ -80,7 +80,7 @@ export class NoteService {
       note.setWidth(freeFloatingText.width);
       note.setHeight(freeFloatingText.height);
       note.setBackgroundColor(freeFloatingText.backgroundColor);
-      note.setLabelIds(Object.assign([], freeFloatingText.labelIds));
+      note.setLabelIds([...freeFloatingText.labelIds]);
       note.setTextColor(freeFloatingText.textColor);
     });
   }
@@ -167,7 +167,7 @@ export class NoteService {
   }
 
   getNotes(): Note[] {
-    return Object.assign({}, this.notesStore).notes;
+    return this.notesStore.notes;
   }
 
   getVisibleNotes(): Note[] {
@@ -377,7 +377,7 @@ export class NoteService {
   }
 
   notesUpdated() {
-    this.noteSubject.next(Object.assign({}, this.notesStore).notes);
+    this.noteSubject.next(this.notesStore.notes);
   }
 
   private changeNotePositionWithoutUpdate(

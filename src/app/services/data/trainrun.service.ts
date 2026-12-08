@@ -300,7 +300,7 @@ export class TrainrunService {
   }
 
   getTrainruns(): Trainrun[] {
-    return Object.assign({}, this.trainrunsStore).trainruns;
+    return this.trainrunsStore.trainruns;
   }
 
   getVisibleTrainruns(): Trainrun[] {
@@ -592,7 +592,7 @@ export class TrainrunService {
   }
 
   trainrunsUpdated() {
-    this.trainrunsSubject.next(Object.assign({}, this.trainrunsStore).trainruns);
+    this.trainrunsSubject.next(this.trainrunsStore.trainruns);
   }
 
   propagateInitialConsecutiveTimes() {

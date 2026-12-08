@@ -108,7 +108,7 @@ export class GeneralViewFunctions {
   }
 
   static getRightNodeAccordingToOrder(nodesOrdered: Node[], node1: Node, node2: Node): Node {
-    const copyNodesOrdered = Object.assign([], nodesOrdered);
+    const copyNodesOrdered = [...nodesOrdered];
     for (const node of copyNodesOrdered.reverse()) {
       if (node.getId() === node1.getId()) {
         return node1;

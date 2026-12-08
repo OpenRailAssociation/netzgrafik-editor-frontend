@@ -228,7 +228,7 @@ export class NodeService implements OnDestroy {
       node.getPositionY(),
       node.getBetriebspunktName(),
       node.getFullName(),
-      Object.assign([], node.getLabelIds()),
+      [...node.getLabelIds()],
       enforceUpdate,
     );
     newNode.setHaltezeit(JSON.parse(JSON.stringify(node.getTrainrunCategoryHaltezeit())));
@@ -1098,7 +1098,7 @@ export class NodeService implements OnDestroy {
   }
 
   nodesUpdated() {
-    this.nodesSubject.next(Object.assign({}, this.nodesStore).nodes);
+    this.nodesSubject.next(this.nodesStore.nodes);
   }
 
   transitionsUpdated() {
@@ -1107,7 +1107,7 @@ export class NodeService implements OnDestroy {
       transitions = transitions.concat(node.getTransitions());
     });
 
-    this.transitionsSubject.next(Object.assign([], transitions));
+    this.transitionsSubject.next([...transitions]);
   }
 
   connectionsUpdated() {
@@ -1116,7 +1116,7 @@ export class NodeService implements OnDestroy {
       connections = connections.concat(node.getConnections());
     });
 
-    this.connectionsSubject.next(Object.assign([], connections));
+    this.connectionsSubject.next([...connections]);
     this.nodesUpdated();
   }
 
@@ -1151,7 +1151,7 @@ export class NodeService implements OnDestroy {
   }
 
   getNodes(): Node[] {
-    return Object.assign({}, this.nodesStore).nodes;
+    return this.nodesStore.nodes;
   }
 
   getVisibleNodes(): Node[] {

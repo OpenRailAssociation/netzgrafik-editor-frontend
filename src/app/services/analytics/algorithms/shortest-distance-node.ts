@@ -12,6 +12,6 @@ export class ShortestDistanceNode {
   }
 
   setPath(inPath: TrainrunSection[]) {
-    this.path = Object.assign([], inPath);
+    this.path = [...inPath];
   }
 }

@@ -150,7 +150,7 @@ export class NetzgrafikImportService {
 
     // --------------------------------------------------------------------------------
     // (Step 1) Import only nodes
-    const netzgrafikOnlyNodeDto: NetzgrafikDto = Object.assign({}, netzgrafikDto);
+    const netzgrafikOnlyNodeDto: NetzgrafikDto = {...netzgrafikDto};
     netzgrafikOnlyNodeDto.trainruns = [];
     netzgrafikOnlyNodeDto.trainrunSections = [];
     this.dataService.loadNetzgrafikDto(netzgrafikOnlyNodeDto);

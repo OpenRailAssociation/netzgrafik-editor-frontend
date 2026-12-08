@@ -150,7 +150,7 @@ export class FilterSetting {
   }
 
   copy(): FilterSetting {
-    const newFilterSetting = new FilterSetting(Object.assign({}, this.getDto()));
+    const newFilterSetting = new FilterSetting(this.getDto());
     newFilterSetting.id = FilterSetting.incrementId();
     return newFilterSetting;
   }

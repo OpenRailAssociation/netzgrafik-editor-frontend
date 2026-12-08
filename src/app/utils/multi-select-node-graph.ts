@@ -66,7 +66,7 @@ export class MultiSelectNodeGraph {
     }
     for (const node of children) {
       if (!visited[node]) {
-        const result = this.getPath(node, end, {...visited}, Object.assign([], retPath));
+        const result = this.getPath(node, end, {...visited}, [...retPath]);
         if (result.end) {
           return {path: result.path, end: true};
         }
