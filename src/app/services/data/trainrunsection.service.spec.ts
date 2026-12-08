@@ -266,5 +266,38 @@ describe("TrainrunSectionService", () => {
         }
       });
     }
+
+    it("allocates finite positive times when every existing chain duration is zero", () => {
+      dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+      const sectionIds = [3, 4];
+      for (const id of sectionIds) {
+        const section = trainrunSectionService.getTrainrunSectionFromId(id);
+        section.setSourceSymmetry(false);
+        section.setTargetSymmetry(false);
+        section.setTravelTime(0);
+        section.setBackwardTravelTime(0);
+      }
+
+      trainrunSectionService.setTimeStructureToTrainrunSections(
+        {
+          leftDepartureTime: 10,
+          rightArrivalTime: 10.2,
+          rightDepartureTime: 20,
+          leftArrivalTime: 20.2,
+          travelTime: 0.2,
+          bottomTravelTime: 0.2,
+        },
+        trainrunSectionService.getTrainrunSectionFromId(4),
+        1,
+      );
+
+      for (const id of sectionIds) {
+        const section = trainrunSectionService.getTrainrunSectionFromId(id);
+        expect(Number.isFinite(section.getTravelTime())).toBeTrue();
+        expect(Number.isFinite(section.getBackwardTravelTime())).toBeTrue();
+        expect(section.getTravelTime()).toBeCloseTo(0.1);
+        expect(section.getBackwardTravelTime()).toBeCloseTo(0.1);
+      }
+    });
   });
 });
