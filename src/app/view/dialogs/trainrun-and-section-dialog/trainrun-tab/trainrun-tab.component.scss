@@ -12,6 +12,8 @@
 
 ::ng-deep .sbb-trainrun-chip-group {
   display: flex;
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 
 ::ng-deep button.TrainrunDialog {

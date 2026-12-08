@@ -23,7 +23,11 @@ import {TrainrunsectionHelper} from "../../../services/util/trainrunsection.help
 import {Subject} from "rxjs";
 import {takeUntil} from "rxjs/operators";
 import {DataService} from "../../../services/data/data.service";
-import {TrainrunFrequency} from "../../../data-structures/business.data.structures";
+import {
+  TrainrunCategory,
+  TrainrunFrequency,
+  TrainrunTimeCategory,
+} from "../../../data-structures/business.data.structures";
 
 export enum TrainrunDialogType {
   TRAINRUN_DIALOG,
@@ -126,12 +130,16 @@ export class TrainrunAndSectionDialogComponent implements OnDestroy {
   static getDialogConfig(
     parameter: TrainrunDialogParameter,
     trainrunFrequency: TrainrunFrequency[],
+    trainrunCategory: TrainrunCategory[],
+    trainrunTimeCategory: TrainrunTimeCategory[],
   ): SbbDialogConfig {
+    // chip rows hold at most 9 chips maximum
+    const categoryRows = Math.ceil(trainrunCategory.length / 9) - 1;
+    const frequencyAndTimeCategoryRows =
+      Math.ceil((trainrunFrequency.length + trainrunTimeCategory.length) / 9) - 1;
     const width = 650;
-    let height = 405;
-    if (trainrunFrequency.length > 6) {
-      height += 32;
-    }
+    const rowHeight = 32;
+    const height = 405 + (categoryRows + frequencyAndTimeCategoryRows) * rowHeight;
     const dialogConfig = new SbbDialogConfig();
 
     const xPosition = parameter.position.getX();
@@ -166,6 +174,8 @@ export class TrainrunAndSectionDialogComponent implements OnDestroy {
     this.dialogConfig = TrainrunAndSectionDialogComponent.getDialogConfig(
       parameter,
       this.dataService.getTrainrunFrequencies(),
+      this.dataService.getTrainrunCategories(),
+      this.dataService.getTrainrunTimeCategories(),
     );
     this.dialogRef = this.dialog.open(
       this.trainrunAndSectionEditorTabsViewTemplate,
