@@ -120,6 +120,7 @@ export class TrainrunSectionTimesService {
     travelTimeLock: false,
   };
   private showWarningTwoLocks = false;
+  private showWarningAdjustedChainTravelTime = false;
 
   private symmetryStructure: LeftAndRightSymmetryStructure = {
     leftSymmetry: true,
@@ -146,6 +147,9 @@ export class TrainrunSectionTimesService {
   }
 
   public setTrainrunSection(trainrunSection: TrainrunSection) {
+    if (this.selectedTrainrunSection !== trainrunSection) {
+      this.showWarningAdjustedChainTravelTime = false;
+    }
     this.selectedTrainrunSection = trainrunSection;
     this.originalTimeStructure = this.trainrunSectionHelper.getLeftAndRightTimes(
       this.selectedTrainrunSection,
@@ -173,6 +177,10 @@ export class TrainrunSectionTimesService {
 
   public getShowWarningTwoLocks(): boolean {
     return this.showWarningTwoLocks;
+  }
+
+  public getShowWarningAdjustedChainTravelTime(): boolean {
+    return this.showWarningAdjustedChainTravelTime;
   }
 
   public setNodesOrdered(nodesOrdered: [] | [Node, Node]) {
@@ -897,14 +905,16 @@ export class TrainrunSectionTimesService {
         this.timeStructure,
       );
       this.trainrunSectionService.trainrunSectionsUpdated();
+      this.showWarningAdjustedChainTravelTime = false;
       return;
     }
 
-    this.trainrunSectionService.setTimeStructureToTrainrunSections(
-      this.timeStructure,
-      this.selectedTrainrunSection,
-      this.filterService.getTimeDisplayPrecision(),
-    );
+    this.showWarningAdjustedChainTravelTime =
+      this.trainrunSectionService.setTimeStructureToTrainrunSections(
+        this.timeStructure,
+        this.selectedTrainrunSection,
+        this.filterService.getTimeDisplayPrecision(),
+      );
   }
 
   private updateSingleTrainrunSectionTime() {
@@ -917,5 +927,6 @@ export class TrainrunSectionTimesService {
       this.timeStructure,
     );
     this.trainrunSectionService.trainrunSectionsUpdated();
+    this.showWarningAdjustedChainTravelTime = false;
   }
 }

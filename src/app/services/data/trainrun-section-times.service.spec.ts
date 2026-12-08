@@ -930,6 +930,31 @@ describe("TrainrunSectionTimesService", () => {
     }
   });
 
+  it("warns and clamps a chain duration below the fixed symmetric travel times", () => {
+    const sections = [3, 4, 5].map((id) => trainrunSectionService.getTrainrunSectionFromId(id));
+    const nodeC = nodeService.getNodeFromId(2);
+    sections[0].setSourceSymmetry(false);
+    nodeService.toggleNonStop(nodeC.getId(), 2);
+    const fixedSymmetricTravelTime = sections[1].getTravelTime() + sections[2].getTravelTime();
+    const minimumTravelTime = 1 / Math.pow(10, filterService.getTimeDisplayPrecision());
+
+    trainrunSectionTimesService.setTrainrunSection(sections[1]);
+    trainrunSectionTimesService.getTimeStructure().travelTime = 1;
+    trainrunSectionTimesService.onTravelTimeChanged();
+
+    expect(trainrunSectionTimesService.getShowWarningAdjustedChainTravelTime()).toBeTrue();
+    expect(sections[0].getTravelTime()).toBeCloseTo(minimumTravelTime);
+    expect(sections[1].getTravelTime() + sections[2].getTravelTime()).toBeCloseTo(
+      fixedSymmetricTravelTime,
+    );
+    expect(sections.reduce((sum, section) => sum + section.getTravelTime(), 0)).toBeCloseTo(
+      fixedSymmetricTravelTime + minimumTravelTime,
+    );
+    for (const section of sections.slice(1)) {
+      expect(section.getTravelTime()).toBe(section.getBackwardTravelTime());
+    }
+  });
+
   it("re-enable symmetry on left node", () => {
     const ts = trainrunSectionService.getTrainrunSectionFromId(1);
     trainrunSectionTimesService.setTrainrunSection(ts);

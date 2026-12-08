@@ -316,7 +316,7 @@ describe("TrainrunSectionService", () => {
       symmetricSection.setTravelTime(0);
       symmetricSection.setBackwardTravelTime(0);
 
-      trainrunSectionService.setTimeStructureToTrainrunSections(
+      const wasAdjusted = trainrunSectionService.setTimeStructureToTrainrunSections(
         {
           leftDepartureTime: 10,
           rightArrivalTime: 10.1,
@@ -329,6 +329,7 @@ describe("TrainrunSectionService", () => {
         1,
       );
 
+      expect(wasAdjusted).toBeTrue();
       expect(symmetricSection.getTravelTime()).toBeCloseTo(0.1);
       expect(symmetricSection.getBackwardTravelTime()).toBeCloseTo(0.1);
       expect(adjustableSection.getTravelTime()).toBeCloseTo(0.1);
