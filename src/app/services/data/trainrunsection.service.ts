@@ -1009,6 +1009,7 @@ export class TrainrunSectionService implements OnDestroy {
 
   /**
    * Allocates travel times using the existing chain as a baseline.
+   * Without a positive baseline, splits the requested time evenly and enforces each section's minimum.
    */
   private allocateProportionally({
     pairs,
@@ -1017,20 +1018,33 @@ export class TrainrunSectionService implements OnDestroy {
     totalCumulativeTravelTime,
     precision,
   }: ChainTravelTimeAllocationOptions): number[] {
-    const travelTimeFactor = chainTravelTime / totalCumulativeTravelTime;
-    let summedTravelTime = 0;
+    const minimumTravelTime = TrainrunsectionHelper.getMinimumTravelTime(precision);
+    const effectiveChainDuration = Math.max(chainTravelTime, minimumTravelTime * sections.length);
+    const hasExistingDurations = totalCumulativeTravelTime > 0;
+    const durationScale = hasExistingDurations
+      ? effectiveChainDuration / totalCumulativeTravelTime
+      : 0;
+    let allocatedTravelTime = 0;
 
     return sections.map((section, index) => {
-      const travelTime = TrainrunsectionHelper.getTravelTime(
-        chainTravelTime,
-        summedTravelTime,
-        travelTimeFactor,
-        section.getTravelTime(),
-        pairs[index].node.isNonStop(pairs[index].trainrunSection),
+      const travelTime = hasExistingDurations
+        ? TrainrunsectionHelper.getTravelTime(
+            effectiveChainDuration,
+            allocatedTravelTime,
+            durationScale,
+            section.getTravelTime(),
+            pairs[index].node.isNonStop(pairs[index].trainrunSection),
+            precision,
+          )
+        : index === sections.length - 1
+          ? MathUtils.round(effectiveChainDuration - allocatedTravelTime, precision)
+          : MathUtils.round(effectiveChainDuration / sections.length, precision);
+      const adjustedTravelTime = TrainrunsectionHelper.enforceMinimumTravelTime(
+        travelTime,
         precision,
       );
-      summedTravelTime += travelTime;
-      return travelTime;
+      allocatedTravelTime += adjustedTravelTime;
+      return adjustedTravelTime;
     });
   }
 
