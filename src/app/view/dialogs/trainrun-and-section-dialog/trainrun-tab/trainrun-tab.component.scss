@@ -61,7 +61,6 @@
 ::ng-deep div.EditTrainrunDialogTabContent {
   border-style: none;
   min-height: 250px;
-  max-height: 250px;
 }
 
 ::ng-deep div.EditTrainrunDialogTabFooter {
@@ -130,8 +129,7 @@
 ::ng-deep div.EditTrainrunDialogTabContent {
   border-style: none;
   min-height: 250px;
-  max-height: 250px;
-  padding-bottom: 0px;
+  padding-bottom: 8px;
 
   .sbb-label {
     padding-top: 5px;

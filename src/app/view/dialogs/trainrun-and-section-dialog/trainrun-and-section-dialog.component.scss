@@ -11,7 +11,7 @@
   padding-top: 4px; // optical alignment
   border: 1px solid var(--sbb-menu-item-label);
   min-height: 385px;
-  max-height: 385px;
+  margin-bottom: 20px;
   background-color: var(--sbb-header-lean-background-color);
 
   &:before,
@@ -102,16 +102,11 @@
   cursor: move;
 
   .dialog-drag-handle-icon {
-    transform: translate(-12px, 230px);
+    position: absolute;
+    left: -12px;
+    bottom: 26px;
     pointer-events: none;
     opacity: 0.25;
-  }
-}
-
-.dialog-drag-and-close-handle-area:hover {
-  .dialog-drag-handle-icon {
-    transform: translate(-12px, 230px);
-    pointer-events: none;
   }
 }
 
@@ -119,7 +114,8 @@
   border: 116px solid rgba(0, 0, 0, 0);
 
   .dialog-drag-handle-icon {
-    transform: translate(-112px, 130px);
+    left: -112px;
+    bottom: -74px;
     pointer-events: none;
   }
 

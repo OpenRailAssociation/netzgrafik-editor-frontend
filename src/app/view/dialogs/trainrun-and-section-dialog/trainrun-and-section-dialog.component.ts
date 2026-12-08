@@ -6,12 +6,7 @@ import {
   ViewChild,
   ChangeDetectionStrategy,
 } from "@angular/core";
-import {
-  SbbDialog,
-  SbbDialogRef,
-  SbbDialogConfig,
-  SbbDialogPosition,
-} from "@sbb-esta/angular/dialog";
+import {SbbDialog, SbbDialogRef, SbbDialogConfig} from "@sbb-esta/angular/dialog";
 import {Vec2D} from "../../../utils/vec2D";
 import {Trainrun} from "../../../models/trainrun.model";
 import {TrainrunService} from "../../../services/data/trainrun.service";
@@ -82,7 +77,7 @@ export class TrainrunAndSectionDialogComponent implements OnDestroy {
 
   private dialogRef: SbbDialogRef<void, unknown> = null;
   private dialogConfig: SbbDialogConfig = null;
-  private dialogPos: Record<"top" | "bottom" | "left" | "right", number> = null;
+  private dialogPos: {top: number; left: number} = null;
   private dialogMovementLastPosition: Vec2D = undefined;
   private trainrunSectionHelper: TrainrunsectionHelper;
   trainrunDialogParameter: TrainrunDialogParameter = undefined;
@@ -156,9 +151,6 @@ export class TrainrunAndSectionDialogComponent implements OnDestroy {
     dialogConfig.width = width + "px";
     dialogConfig.minWidth = dialogConfig.width;
     dialogConfig.maxWidth = dialogConfig.width;
-    dialogConfig.height = height + "px";
-    dialogConfig.minHeight = dialogConfig.height;
-    dialogConfig.maxHeight = dialogConfig.height;
     dialogConfig.panelClass = "";
     dialogConfig.id = "TrainrunTabViewDialogId";
     return dialogConfig;
@@ -182,10 +174,8 @@ export class TrainrunAndSectionDialogComponent implements OnDestroy {
       this.dialogConfig,
     );
     this.dialogPos = {
-      bottom: parseInt(this.dialogConfig.position.top, 10) + parseInt(this.dialogConfig.height, 10),
-      left: parseInt(this.dialogConfig.position.left, 10),
-      right: parseInt(this.dialogConfig.position.left, 10) + parseInt(this.dialogConfig.width, 10),
       top: parseInt(this.dialogConfig.position.top, 10),
+      left: parseInt(this.dialogConfig.position.left, 10),
     };
   }
 
@@ -218,10 +208,11 @@ export class TrainrunAndSectionDialogComponent implements OnDestroy {
         const movement = Vec2D.sub(newLayer, this.dialogMovementLastPosition);
         this.dialogMovementLastPosition = newLayer;
         this.dialogPos.top += movement.getY();
-        this.dialogPos.bottom += movement.getY();
         this.dialogPos.left += movement.getX();
-        this.dialogPos.right += movement.getX();
-        this.dialogRef.updatePosition(this.convertDialogPos(this.dialogPos));
+        this.dialogRef.updatePosition({
+          top: this.dialogPos.top + "px",
+          left: this.dialogPos.left + "px",
+        });
         event.preventDefault();
       }
     }
@@ -231,16 +222,5 @@ export class TrainrunAndSectionDialogComponent implements OnDestroy {
     if (this.dialogRef !== null) {
       this.dialogRef.close();
     }
-  }
-
-  private convertDialogPos(
-    dialogPos: Record<"top" | "bottom" | "left" | "right", number>,
-  ): SbbDialogPosition {
-    return {
-      bottom: dialogPos.bottom + "px",
-      left: dialogPos.left + "px",
-      right: dialogPos.right + "px",
-      top: dialogPos.top + "px",
-    };
   }
 }
