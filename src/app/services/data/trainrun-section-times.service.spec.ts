@@ -885,6 +885,51 @@ describe("TrainrunSectionTimesService", () => {
     expect(trainrunSectionTimesService.getShowWarningTwoLocks()).toBeFalse();
   });
 
+  it("preserves symmetric sections when editing a chain with an asymmetric first section", () => {
+    const sections = [3, 4, 5].map((id) => trainrunSectionService.getTrainrunSectionFromId(id));
+    const nodeB = nodeService.getNodeFromId(1);
+    const nodeC = nodeService.getNodeFromId(2);
+    sections[0].setSourceSymmetry(false);
+    sections[0].setBackwardTravelTime(20);
+    nodeService.toggleNonStop(nodeC.getId(), 2);
+    const firstSectionTravelTime = sections[0].getTravelTime();
+    const middleSectionTravelTime = sections[1].getTravelTime();
+    const lastSectionTravelTime = sections[2].getTravelTime();
+    sections[1].setBackwardTravelTime(middleSectionTravelTime + 5);
+
+    trainrunSectionTimesService.setTrainrunSection(sections[1]);
+    trainrunSectionTimesService.getTimeStructure().travelTime += 1;
+    trainrunSectionTimesService.onTravelTimeChanged();
+
+    expect(sections[0].getTravelTime()).toBe(firstSectionTravelTime + 1);
+    expect(sections[1].getTravelTime()).toBe(middleSectionTravelTime);
+    expect(sections[1].getBackwardTravelTime()).toBe(middleSectionTravelTime);
+    expect(sections[2].getTravelTime()).toBe(lastSectionTravelTime);
+    expect(sections[1].getTravelTime()).toBe(sections[1].getBackwardTravelTime());
+    expect(sections[2].getTravelTime()).toBe(sections[2].getBackwardTravelTime());
+
+    nodeService.toggleNonStop(nodeB.getId(), 1);
+    nodeService.toggleNonStop(nodeC.getId(), 2);
+
+    expect(sections[1].getTravelTime()).toBe(sections[1].getBackwardTravelTime());
+    expect(sections[2].getTravelTime()).toBe(sections[2].getBackwardTravelTime());
+  });
+
+  it("synchronizes travel times on symmetric sections throughout an all-symmetric chain", () => {
+    const sections = [3, 4, 5].map((id) => trainrunSectionService.getTrainrunSectionFromId(id));
+    const nodeC = nodeService.getNodeFromId(2);
+    nodeService.toggleNonStop(nodeC.getId(), 2);
+    sections[1].setBackwardTravelTime(sections[1].getTravelTime() + 5);
+
+    trainrunSectionTimesService.setTrainrunSection(sections[1]);
+    trainrunSectionTimesService.getTimeStructure().travelTime += 1;
+    trainrunSectionTimesService.onTravelTimeChanged();
+
+    for (const section of sections) {
+      expect(section.getTravelTime()).toBe(section.getBackwardTravelTime());
+    }
+  });
+
   it("re-enable symmetry on left node", () => {
     const ts = trainrunSectionService.getTrainrunSectionFromId(1);
     trainrunSectionTimesService.setTrainrunSection(ts);
