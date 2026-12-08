@@ -182,6 +182,11 @@ automatically adjusted rather than preventing all changes:
   Automatic recalculation chooses the closest duration across hour boundaries
   (for example, 60 becomes 59 rather than 119, while 130 becomes 127).
 
+The same symmetry invariant applies during propagation through non-stop chains and when
+changing through transitions. If a requested chain duration cannot be met while preserving
+symmetric section durations and each section's positive minimum travel time, the chain is
+adjusted to a feasible duration and a warning is shown.
+
 ### Toggle: show all locks / or only closed (default)
 
 In the Perlenkette view, you can click on the eye icon in the bottom left corner
