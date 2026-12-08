@@ -18,7 +18,11 @@ import {TrainrunsectionHelper} from "../util/trainrunsection.helper";
 import {Transition} from "../../models/transition.model";
 import {takeUntil} from "rxjs/operators";
 import {FilterService} from "../ui/filter.service";
-import {DirectedTrainrunSectionProxy, TrainrunIterator} from "../util/trainrun.iterator";
+import {
+  DirectedTrainrunSectionProxy,
+  TrainrunIterator,
+  TrainrunSectionNodePair,
+} from "../util/trainrun.iterator";
 import {
   Operation,
   TrainrunCreateOperation,
@@ -35,6 +39,14 @@ export interface InformSelectedTrainrunClick {
   trainrunSectionId: number;
   open: boolean;
 }
+
+type ChainTravelTimeAllocationOptions = {
+  pairs: TrainrunSectionNodePair[];
+  sections: DirectedTrainrunSectionProxy[];
+  chainTravelTime: number;
+  totalCumulativeTravelTime: number;
+  precision: number;
+};
 
 @Injectable({
   providedIn: "root",
@@ -971,21 +983,19 @@ export class TrainrunSectionService implements OnDestroy {
     totalCumulativeTravelTime: number;
     precision: number;
   }) {
-    const travelTimeFactor = chainTravelTime / totalCumulativeTravelTime;
+    const pairs = Array.from(iterator);
+    const sections = pairs.map((pair) => pair.getDirectedTrainrunSectionProxy());
+    const sectionTravelTimes = this.allocateProportionally({
+      pairs,
+      sections,
+      chainTravelTime,
+      totalCumulativeTravelTime,
+      precision,
+    });
+
     let departureTime = chainDepartureTime;
-    let summedTravelTime = 0;
-    for (const pair of iterator) {
-      const section = pair.getDirectedTrainrunSectionProxy();
-
-      const travelTime = TrainrunsectionHelper.getTravelTime(
-        chainTravelTime,
-        summedTravelTime,
-        travelTimeFactor,
-        section.getTravelTime(),
-        pair.node.isNonStop(pair.trainrunSection),
-        precision,
-      );
-
+    sectionTravelTimes.forEach((travelTime, index) => {
+      const section = sections[index];
       const arrivalTime = MathUtils.round((departureTime + travelTime) % 60, precision);
 
       section.setTailDeparture(departureTime);
@@ -994,8 +1004,34 @@ export class TrainrunSectionService implements OnDestroy {
 
       // Next section departure inherits from the previous arrival
       departureTime = arrivalTime;
+    });
+  }
+
+  /**
+   * Allocates travel times using the existing chain as a baseline.
+   */
+  private allocateProportionally({
+    pairs,
+    sections,
+    chainTravelTime,
+    totalCumulativeTravelTime,
+    precision,
+  }: ChainTravelTimeAllocationOptions): number[] {
+    const travelTimeFactor = chainTravelTime / totalCumulativeTravelTime;
+    let summedTravelTime = 0;
+
+    return sections.map((section, index) => {
+      const travelTime = TrainrunsectionHelper.getTravelTime(
+        chainTravelTime,
+        summedTravelTime,
+        travelTimeFactor,
+        section.getTravelTime(),
+        pairs[index].node.isNonStop(pairs[index].trainrunSection),
+        precision,
+      );
       summedTravelTime += travelTime;
-    }
+      return travelTime;
+    });
   }
 
   trainrunSectionsUpdated() {
