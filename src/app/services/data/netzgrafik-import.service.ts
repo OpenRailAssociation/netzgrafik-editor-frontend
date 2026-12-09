@@ -1,6 +1,5 @@
 import {Injectable} from "@angular/core";
 import {Direction, NetzgrafikDto, NodeDto} from "../../data-structures/business.data.structures";
-import {LogService} from "../../logger/log.service";
 import {FilterService} from "../ui/filter.service";
 import {UiInteractionService} from "../ui/ui.interaction.service";
 import {TrainrunSectionValidator} from "../util/trainrunsection.validator";
@@ -52,7 +51,6 @@ export class NetzgrafikImportService {
     private resourceService: ResourceService,
     private filterService: FilterService,
     private uiInteractionService: UiInteractionService,
-    private logger: LogService,
   ) {}
 
   /** Whether the value has the top-level structure of a Netzgrafik JSON. */
@@ -81,7 +79,7 @@ export class NetzgrafikImportService {
     }
     if (!NetzgrafikImportService.isNetzgrafikDto(netzgrafikDto)) {
       const msg = $localize`:@@app.view.editor-side-view.editor-tools-view-component.import-netzgrafik-error:JSON error`;
-      this.logger.error(msg);
+      console.error(msg);
       return false;
     }
     this.importNetzgrafikDto(netzgrafikDto);
@@ -98,7 +96,7 @@ export class NetzgrafikImportService {
       text = await decodeNetzgrafikFragment(value);
     } catch (e) {
       const msg = $localize`:@@app.view.editor-side-view.editor-tools-view-component.import-netzgrafik-error:JSON error`;
-      this.logger.error(msg, e);
+      console.error(msg, e);
       return false;
     }
     return this.importNetzgrafikJson(text);
@@ -146,7 +144,7 @@ export class NetzgrafikImportService {
     // 3rd party generated JSON detected
     // --------------------------------------------------------------------------------
     const msg = $localize`:@@app.view.editor-side-view.editor-tools-view-component.import-netzgrafik-as-json-info-3rd-party:3rd party import`;
-    this.logger.info(msg);
+    console.info(msg);
 
     // --------------------------------------------------------------------------------
     // (Step 1) Import only nodes

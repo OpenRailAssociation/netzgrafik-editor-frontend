@@ -10,7 +10,6 @@ import {BehaviorSubject, Observable, Subject, Subscription, timer} from "rxjs";
 import {DataService} from "./data.service";
 import {NetzgrafikDto} from "../../data-structures/business.data.structures";
 import {AutoSaveService} from "./auto-save.service";
-import {LogService} from "../../logger/log.service";
 import {VersionId} from "../../view/variant/variant-view/variant-history/model";
 import {UndoService} from "./undo.service";
 import {environment} from "../../../environments/environment";
@@ -48,7 +47,6 @@ export class VersionControlService implements OnDestroy {
     private readonly dataService: DataService,
     private readonly autoSaveService: AutoSaveService,
     private readonly undoService: UndoService,
-    private readonly logService: LogService,
   ) {
     if (!environment.disableBackend) {
       autoSaveService.autosaveTrigger$
@@ -161,8 +159,7 @@ export class VersionControlService implements OnDestroy {
             .pipe(takeUntil(this.destroyed))
             .subscribe({
               next: (variant) => this.variantSubject.next(variant),
-              error: (error) =>
-                this.logService.error("Failed to refresh variant after snapshot", error),
+              error: (error) => console.error("Failed to refresh variant after snapshot", error),
             });
         },
         error: (error) => this.handleSnapshotError(error, newName),
@@ -189,7 +186,7 @@ export class VersionControlService implements OnDestroy {
         ? "Timeout"
         : `HTTP ${error instanceof HttpErrorResponse ? error.status : 0}`,
     );
-    this.logService.error("Snapshot upload failed", error);
+    console.error("Snapshot upload failed", error);
     this.retryTimer?.unsubscribe();
     this.retryTimer = timer(VersionControlService.RETRY_DELAY_MS)
       .pipe(takeUntil(this.destroyed))

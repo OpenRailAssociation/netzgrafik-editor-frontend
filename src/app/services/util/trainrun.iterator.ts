@@ -1,7 +1,6 @@
 import {TimeLockDto} from "../../data-structures/technical.data.structures";
 import {Node} from "../../models/node.model";
 import {TrainrunSection} from "../../models/trainrunsection.model";
-import {LogService} from "../../logger/log.service";
 
 /**
  * A pair of trainrun section and node, obtained while iterating on a trainrun.
@@ -299,7 +298,6 @@ export class TrainrunIterator {
    * Throws an exception if `startNode` isn't part of `startTrainrunSection`.
    */
   constructor(
-    protected logService: LogService,
     private startNode: Node,
     private startTrainrunSection: TrainrunSection,
   ) {
@@ -359,7 +357,7 @@ export class TrainrunIterator {
       this.currentElement = this.pointerElement;
       this.pointerElement = undefined;
       // log the issue
-      this.logService.error(
+      console.error(
         $localize`:@@app.services.util.trainrun-iteration.error.infinity-loop:Iterator has detected an infinite loop. The iteration terminated early!`,
         new Error().stack,
       );
@@ -406,7 +404,7 @@ export class BackwardTrainrunIterator extends TrainrunIterator {
       this.currentElement = this.pointerElement;
       this.pointerElement = undefined;
       // log the issue
-      this.logService.error(
+      console.error(
         $localize`:@@app.services.util.trainrun-iteration.error.infinity-loop:Iterator has detected an infinite loop. The iteration terminated early!`,
         new Error().stack,
       );

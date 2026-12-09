@@ -6,7 +6,6 @@ import {NodeService} from "../../services/data/node.service";
 import {FilterService} from "../../services/ui/filter.service";
 import {UiInteractionService} from "../../services/ui/ui.interaction.service";
 import {BaseDataService} from "../../services/data/basedata.service";
-import {LogService} from "../../logger/log.service";
 import {VersionControlService} from "../../services/data/version-control.service";
 import {
   HaltezeitFachCategories,
@@ -64,7 +63,6 @@ export class EditorToolsViewComponent {
     private uiInteractionService: UiInteractionService,
     private baseDataService: BaseDataService,
     private labelService: LabelService,
-    private logger: LogService,
     private versionControlService: VersionControlService,
     private viewportCullService: ViewportCullService,
     private levelOfDetailService: LevelOfDetailService,
@@ -159,7 +157,7 @@ export class EditorToolsViewComponent {
       a.remove();
     } catch (error) {
       const msg = $localize`:@@app.view.editor-side-view.editor-tools-view-component.export-png-error:PNG export error`;
-      this.logger.error(msg, error);
+      console.error(msg, error);
     } finally {
       this.levelOfDetailService.enableLevelOfDetailRendering();
     }
@@ -243,7 +241,7 @@ export class EditorToolsViewComponent {
         // legacy base data imported
         // -------------------------
         const msg = $localize`:@@app.view.editor-side-view.editor-tools-view-component.import-basedata-legacy-info:Legacy base data imported - please have a look into the documentation and update your stammdaten files to ensure that future versions still support the data import`;
-        this.logger.info(msg);
+        console.info(msg);
       }
     };
     reader.readAsText(file);
