@@ -15,6 +15,7 @@ import {UndoService} from "./undo.service";
 import {environment} from "../../../environments/environment";
 import {HttpErrorResponse} from "@angular/common/http";
 import {TimeoutError} from "rxjs";
+import {showToast} from "src/app/logger/notification-toast.service";
 
 @Injectable({
   providedIn: "root",
@@ -186,7 +187,9 @@ export class VersionControlService implements OnDestroy {
         ? "Timeout"
         : `HTTP ${error instanceof HttpErrorResponse ? error.status : 0}`,
     );
-    console.error("Snapshot upload failed", error);
+    const msg = `Snapshot upload failed, ${error}`;
+    console.error(msg);
+    showToast(msg, "error");
     this.retryTimer?.unsubscribe();
     this.retryTimer = timer(VersionControlService.RETRY_DELAY_MS)
       .pipe(takeUntil(this.destroyed))

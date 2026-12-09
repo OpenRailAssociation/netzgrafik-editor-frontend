@@ -8,6 +8,7 @@ import {NodeService} from "./node.service";
 import {ResourceService} from "./resource.service";
 import {TrainrunService} from "./trainrun.service";
 import {TrainrunSectionService} from "./trainrunsection.service";
+import {showToast} from "../../logger/notification-toast.service";
 
 /** Name of the URL fragment parameter holding a compressed Netzgrafik JSON to import on startup. */
 export const FRAGMENT_PARAMETER = "netzgrafik";
@@ -80,6 +81,7 @@ export class NetzgrafikImportService {
     if (!NetzgrafikImportService.isNetzgrafikDto(netzgrafikDto)) {
       const msg = $localize`:@@app.view.editor-side-view.editor-tools-view-component.import-netzgrafik-error:JSON error`;
       console.error(msg);
+      showToast(msg, "error");
       return false;
     }
     this.importNetzgrafikDto(netzgrafikDto);
@@ -97,6 +99,7 @@ export class NetzgrafikImportService {
     } catch (e) {
       const msg = $localize`:@@app.view.editor-side-view.editor-tools-view-component.import-netzgrafik-error:JSON error`;
       console.error(msg, e);
+      showToast(`${msg}, ${e}`, "error");
       return false;
     }
     return this.importNetzgrafikJson(text);
@@ -145,6 +148,7 @@ export class NetzgrafikImportService {
     // --------------------------------------------------------------------------------
     const msg = $localize`:@@app.view.editor-side-view.editor-tools-view-component.import-netzgrafik-as-json-info-3rd-party:3rd party import`;
     console.info(msg);
+    showToast(msg, "info");
 
     // --------------------------------------------------------------------------------
     // (Step 1) Import only nodes
