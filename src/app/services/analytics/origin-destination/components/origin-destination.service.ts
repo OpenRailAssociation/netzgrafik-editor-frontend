@@ -6,7 +6,8 @@ import {TrainrunService} from "../../../data/trainrun.service";
 import {
   buildEdges,
   computeNeighbors,
-  computeShortestPaths,
+  computeOptimalPaths,
+  ODObjective,
   topoSort,
 } from "src/app/view/util/origin-destination-graph";
 import {MathUtils} from "../../../../utils/math";
@@ -22,7 +23,7 @@ export type OriginDestination = {
   travelTime: number | undefined;
   // Number of transfers.
   transfers: number | undefined;
-  // Total cost, including connection penalties (optimized value).
+  // Total cost, including connection penalties.
   totalCost: number | undefined;
   // If false, no path was found (other fields should be ignored).
   found: boolean;
@@ -55,7 +56,7 @@ export class OriginDestinationService {
    *
    * Note that this is expensive.
    */
-  originDestinationData(): OriginDestination[] {
+  originDestinationData(objective: ODObjective = "totalCost"): OriginDestination[] {
     // Duration of the schedule to consider (in minutes).
     // TODO: ideally this would be 24 hours, but performance is a concern.
     // One idea to optimize would be to consider the minimum time window before the schedule repeats (LCM).
@@ -81,11 +82,11 @@ export class OriginDestinationService {
     const neighbors = computeNeighbors(edges);
     const vertices = topoSort(neighbors);
     // In theory we could parallelize the pathfindings, but the overhead might be too big.
-    const res = new Map<string, [number, number]>();
+    const res = new Map<string, [number, number, number]>();
     odNodes.forEach((origin) => {
-      computeShortestPaths(origin.getId(), neighbors, vertices, tsSuccessor).forEach(
-        ([cost, connections, _trainrunSectionIds], key) => {
-          res.set([origin.getId(), key].join(","), [cost, connections]);
+      computeOptimalPaths(origin.getId(), neighbors, vertices, tsSuccessor, objective).forEach(
+        ([cost, connections, _trainrunSectionIds, travelTime], key) => {
+          res.set([origin.getId(), key].join(","), [cost, connections, travelTime]);
         },
       );
     });
@@ -112,13 +113,13 @@ export class OriginDestinationService {
           });
           return;
         }
-        const [totalCost, connections] = costs;
+        const [totalCost, connections, travelTime] = costs;
         const row = {
           origin: origin.getBetriebspunktName(),
           destination: destination.getBetriebspunktName(),
           originId: origin.getId(),
           destinationId: destination.getId(),
-          travelTime: MathUtils.round(totalCost - connections * connectionPenalty, 10),
+          travelTime: MathUtils.round(travelTime, 10),
           transfers: MathUtils.round(connections, 10),
           totalCost: MathUtils.round(totalCost, 10),
           found: true,
