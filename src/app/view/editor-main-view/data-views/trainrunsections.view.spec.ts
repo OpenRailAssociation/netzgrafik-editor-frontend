@@ -599,6 +599,78 @@ describe("TrainrunSection-View", () => {
     expect(trainrunSectionService.getTrainrunSections().length).toBeGreaterThan(0);
   });
 
+  it("undoes consecutive corridor edits with Ctrl+Z and ignores text inputs and readonly variants", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const view = editorView.corridorView;
+    const writable = spyOn(
+      editorView.trainrunSectionPreviewLineView,
+      "getVariantIsWritable",
+    ).and.returnValue(true);
+    const segment: TopologyDto["corridors"][number] = {
+      sourceNodeId: 0,
+      targetNodeId: 1,
+      sourcePosition: {x: 0, y: 0},
+      targetPosition: {x: 100, y: 0},
+      drawNodes: [],
+    };
+    dataService.setTopologyData({corridors: [segment]});
+    editorView.refreshAfterCorridorChange();
+    dataService.setTopologyData({corridors: [{...segment, drawNodes: [{x: 50, y: 20}]}]});
+    editorView.refreshAfterCorridorChange();
+
+    view.setActive(true);
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    input.dispatchEvent(new KeyboardEvent("keydown", {code: "KeyZ", ctrlKey: true, bubbles: true}));
+    expect(dataService.getTopologyData().corridors[0].drawNodes.length).toBe(1);
+    input.remove();
+    writable.and.returnValue(false);
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", {code: "KeyZ", ctrlKey: true, bubbles: true}),
+    );
+    expect(dataService.getTopologyData().corridors[0].drawNodes.length).toBe(1);
+    writable.and.returnValue(true);
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", {code: "KeyZ", ctrlKey: true, bubbles: true}),
+    );
+    expect(dataService.getTopologyData().corridors[0].drawNodes).toEqual([]);
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", {code: "KeyZ", ctrlKey: true, bubbles: true}),
+    );
+    expect(dataService.getTopologyData().corridors).toEqual([]);
+    window.removeEventListener("keydown", view["onKeyDown"], true);
+  });
+
+  it("undoes a corridor deletion and all its trainrun sections in one step", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const view = editorView.corridorView;
+    view["currentTrainrunSections"] = trainrunSectionService.getTrainrunSections();
+    view["updateCorridors"](view["currentTrainrunSections"]);
+    view["renderCorridors"] = () => {};
+    undoService.recordCurrentVersion();
+    const originalSections = trainrunSectionService.getDtos().map((section) => section.id);
+    const originalTopology = structuredClone(dataService.getTopologyData());
+    editorView.deleteTrainrunSection = (section) => {
+      trainrunSectionService.deleteTrainrunSection(section.getId());
+      view["currentTrainrunSections"] = trainrunSectionService.getTrainrunSections();
+    };
+    const dialogs: ConfirmationDialogParameter[] = [];
+    uiInteractionService.confirmationDiagramDialog.subscribe((parameter) =>
+      dialogs.push(parameter),
+    );
+    view["deleteCorridorEdges"](new Set(["0:1", "1:2"]));
+    dialogs[0].subject.next(true);
+    expect(trainrunSectionService.getDtos().length).toBeLessThan(originalSections.length);
+    spyOn(editorView.trainrunSectionPreviewLineView, "getVariantIsWritable").and.returnValue(true);
+    view.setActive(true);
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", {code: "KeyZ", ctrlKey: true, bubbles: true}),
+    );
+    expect(trainrunSectionService.getDtos().map((section) => section.id)).toEqual(originalSections);
+    expect(dataService.getTopologyData()).toEqual(originalTopology);
+    window.removeEventListener("keydown", view["onKeyDown"], true);
+  });
+
   it("TrainrunSectionsView.translateAndRotateText - TrainrunSectionName", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const ts = trainrunSectionService.getTrainrunSectionFromId(4);

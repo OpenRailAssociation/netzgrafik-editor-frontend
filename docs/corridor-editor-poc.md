@@ -24,6 +24,7 @@ The normal editor and router remain available. The corridor view is opened with 
 - A real node can be inserted with the existing topology editor. When placed on a corridor, split the corridor and route each affected trainrun through the inserted node.
 - Deleting a node follows existing behavior for connected trainrun sections. Keep corridor data even when a node endpoint is deleted; the dangling endpoint remains available for later reattachment.
 - Clicking a corridor selects and highlights it. Delete removes the complete corridor group; if it has trainrun sections, ask once before deleting them as well. Deleting a DrawNode only removes that geometry point.
+- Ctrl+Z undoes corridor geometry and topology edits, including affected trainrun sections.
 - Deleting the final DrawNode restores normal router geometry for that corridor.
 
 ## JSON schema

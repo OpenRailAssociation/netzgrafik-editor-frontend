@@ -92,6 +92,14 @@ export class UndoService implements OnDestroy {
     this.internalPushCurrentVersion(enforce);
   }
 
+  public recordCurrentVersion() {
+    if (this.undoRecordingStopped || this.netzgrafikIsLoading || this.undoNetzgrafikIsLoading) {
+      return;
+    }
+    this.ignoreNextPushCurrentVersionCall = false;
+    this.internalPushCurrentVersion();
+  }
+
   private internalPushCurrentVersion(enforce = false) {
     const newNetzgrafikJson = JSON.stringify(this.dataService.getNetzgrafikDto());
     const modified = newNetzgrafikJson !== this.currentNetzgrafikJSON;

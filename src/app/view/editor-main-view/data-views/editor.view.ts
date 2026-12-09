@@ -199,7 +199,7 @@ export class EditorView implements SVGMouseControllerObserver {
     private noteService: NoteService,
     private filterService: FilterService,
     private uiInteractionService: UiInteractionService,
-    undoService: UndoService,
+    private readonly undoService: UndoService,
     copyService: CopyService,
     private viewportCullService: ViewportCullService,
     private levelOfDetailService: LevelOfDetailService,
@@ -221,7 +221,7 @@ export class EditorView implements SVGMouseControllerObserver {
     );
     this.multiSelectRenderer = new MultiSelectRenderer();
     this.notesView = new NotesView(this);
-    this.corridorView = new CorridorView(this, uiInteractionService);
+    this.corridorView = new CorridorView(this, uiInteractionService, undoService);
     this.autoLayoutService = new AutoLayoutService(
       this.nodeService,
       this.uiInteractionService,
@@ -903,6 +903,7 @@ export class EditorView implements SVGMouseControllerObserver {
     this.nodeService.connectionsUpdated();
     this.nodeService.transitionsUpdated();
     this.trainrunSectionService.trainrunSectionsUpdated();
+    this.undoService.recordCurrentVersion();
   }
 
   postDisplayRendering() {

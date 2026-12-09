@@ -37,6 +37,7 @@ import type {EditorView} from "./editor.view";
 import {UiInteractionService} from "../../../services/ui/ui.interaction.service";
 import {ConfirmationDialogParameter} from "../../dialogs/confirmation-dialog/confirmation-dialog.component";
 import {take} from "rxjs/operators";
+import {UndoService} from "../../../services/data/undo.service";
 
 interface Corridor extends CorridorDto {
   key: string;
@@ -183,6 +184,16 @@ export class CorridorView {
       return;
     }
 
+    if (event.code === "KeyZ" && event.ctrlKey && event.target === document.body) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (this.editorView.trainrunSectionPreviewLineView.getVariantIsWritable()) {
+        this.undoService.recordCurrentVersion();
+        this.undoService.undo();
+      }
+      return;
+    }
+
     if (event.key === "Escape" && this.selectedDrawNodeKey) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -214,6 +225,7 @@ export class CorridorView {
   constructor(
     private readonly editorView: EditorView,
     private readonly uiInteractionService: UiInteractionService,
+    private readonly undoService: UndoService,
   ) {}
 
   setBackgroundGroup(group: d3.Selection<SVGGElement, undefined, Element, undefined>) {
