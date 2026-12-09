@@ -190,7 +190,7 @@ export class TrainrunSectionCorridorLayout {
     trafficSide: TrafficSide,
   ): Vec2D {
     const stopPosition = this.getStopPosition(member, columns);
-    this.layoutName(member, columns, trafficSide);
+    this.layoutName(member, columns);
     this.layoutTimes(member, columns, trafficSide);
     this.positionLabel(member, columns, TrainrunSectionText.TrainrunSectionNumberOfStops, {
       column: stopPosition.column,
@@ -215,17 +215,13 @@ export class TrainrunSectionCorridorLayout {
     return {column, offset: Vec2D.scale(member.direction, shift)};
   }
 
-  private layoutName(
-    member: CorridorSection,
-    columns: CorridorColumns,
-    trafficSide: TrafficSide,
-  ): void {
+  private layoutName(member: CorridorSection, columns: CorridorColumns): void {
     const orientation = Math.sign(this.project(columns.axis, member.direction));
     this.positionLabel(member, columns, TrainrunSectionText.TrainrunSectionName, {
       column:
         columns.center -
         orientation * (columns.hasTwoColumns ? columns.stopGap : CORRIDOR_COLUMN_GAP),
-      distance: this.getLabelDistance(trafficSide),
+      distance: this.getLabelDistance("leftHand"),
       textAnchor: "end",
     });
   }
@@ -283,10 +279,11 @@ export class TrainrunSectionCorridorLayout {
     hasTwoColumns: boolean,
     trafficSide: TrafficSide,
   ): number {
+    const positionTrafficSide = isAsymmetric ? trafficSide : "leftHand";
     if (hasTwoColumns) {
-      return this.getLabelDistance(trafficSide) * (isLeftTime ? -1 : 1);
+      return this.getLabelDistance(positionTrafficSide) * (isLeftTime ? -1 : 1);
     }
-    let distance = this.getLabelDistance(trafficSide);
+    let distance = this.getLabelDistance(positionTrafficSide);
     if (isAsymmetric && reversed) distance *= -1;
     if (element === TrainrunSectionText.TrainrunSectionBackwardTravelTime) distance *= -1;
     return distance;
