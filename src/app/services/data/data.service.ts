@@ -1,7 +1,9 @@
 import {Injectable, OnDestroy} from "@angular/core";
 import {
+  CorridorDto,
   MetadataDto,
   NetzgrafikDto,
+  TopologyDto,
   TrainrunCategory,
   Direction,
   TrainrunFrequency,
@@ -85,6 +87,7 @@ export class DataService implements OnDestroy {
     this.netzgrafikLoadedInfoSubject.next(new NetzgrafikLoadedInfo(true, preview));
 
     DataMigration.migrateNetzgrafikDto(netzgrafikDto);
+    netzgrafikDto.topology ??= {corridors: []};
 
     this.netzgrafikDtoStore.netzgrafikDto = netzgrafikDto;
     SimpleTrainrunSectionRouter.setTrafficSideType(
@@ -134,6 +137,7 @@ export class DataService implements OnDestroy {
       netzgrafikDto.nodes,
       enforceUpdate,
     );
+    this.mergeTopologyData(netzgrafikDto.topology, nodeMap);
     this.nodeService.mergeLabelNode(netzgrafikDto, nodeMap);
     this.nodeService.mergeConnections(netzgrafikDto, trainrunSectionMap, nodeMap);
     if (enforceUpdate) {
@@ -154,6 +158,7 @@ export class DataService implements OnDestroy {
       trainrunMap,
       netzgrafikDto.nodes,
     );
+    this.mergeTopologyData(netzgrafikDto.topology, nodeMap);
     this.nodeService.mergeLabelNode(netzgrafikDto, nodeMap);
     this.trainrunService.mergeLabelTrainrun(netzgrafikDto, trainrunMap);
   }
@@ -216,7 +221,64 @@ export class DataService implements OnDestroy {
       labels: this.labelService.getDtos(),
       labelGroups: this.labelGroupService.getDtos(),
       filterData: this.filterService.getDtos(),
+      topology: this.getTopologyData(),
     };
+  }
+
+  getTopologyData(): TopologyDto {
+    return this.netzgrafikDtoStore.netzgrafikDto.topology ?? {corridors: []};
+  }
+
+  setTopologyData(topology: TopologyDto) {
+    this.netzgrafikDtoStore.netzgrafikDto.topology = topology;
+  }
+
+  private mergeTopologyData(topology: TopologyDto | undefined, nodeMap: Map<number, number>) {
+    if (!topology) {
+      return;
+    }
+    const corridorKey = (corridor: CorridorDto) => {
+      const nodeIds = [
+        corridor.sourceNodeId,
+        ...(corridor.pathPoints ?? []).flatMap((point) =>
+          point.nodeId === undefined ? [] : [point.nodeId],
+        ),
+        corridor.targetNodeId,
+      ];
+      const forward = nodeIds.join(":");
+      const reverse = [...nodeIds].reverse().join(":");
+      return forward < reverse ? forward : reverse;
+    };
+    const mappedCorridors = topology.corridors.flatMap((corridor) => {
+      const sourceNodeId = nodeMap.get(corridor.sourceNodeId);
+      const targetNodeId = nodeMap.get(corridor.targetNodeId);
+      if (sourceNodeId === undefined || targetNodeId === undefined) {
+        return [];
+      }
+      return [
+        {
+          ...corridor,
+          sourceNodeId,
+          targetNodeId,
+          drawNodes: corridor.drawNodes.map((point) => ({...point})),
+          pathPoints: corridor.pathPoints?.map((point) => {
+            const nodeId = point.nodeId === undefined ? undefined : nodeMap.get(point.nodeId);
+            return {
+              position: {...point.position},
+              ...(nodeId === undefined ? {} : {nodeId}),
+            };
+          }),
+          sourcePosition: {...corridor.sourcePosition},
+          targetPosition: {...corridor.targetPosition},
+        },
+      ];
+    });
+    const existing = this.getTopologyData().corridors;
+    const merged = new Map(existing.map((corridor) => [corridorKey(corridor), corridor]));
+    mappedCorridors.forEach((corridor) => {
+      merged.set(corridorKey(corridor), corridor);
+    });
+    this.setTopologyData({corridors: [...merged.values()]});
   }
 
   getTrainruns(): Trainrun[] {

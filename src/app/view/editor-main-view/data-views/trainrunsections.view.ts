@@ -991,6 +991,10 @@ export class TrainrunSectionsView {
       .attr("class", "TrainrunSectionsEdgeGroup");
   }
 
+  setCorridorMode(enabled: boolean) {
+    this.trainrunSectionGroup.attr("display", enabled ? "none" : null);
+  }
+
   createTrainrunSectionTextBackgrounds(
     groupEnter: d3.Selection<SVGGElement, TrainrunSectionViewObject, Element, undefined>,
     lineTextElement: TrainrunSectionText,
@@ -1837,6 +1841,7 @@ export class TrainrunSectionsView {
     }
     // Node sizes depend on the displayed node names
     trainrunSections.forEach((trainrunSection) => trainrunSection.routeEdgeAndPlaceText());
+    this.editorView.corridorView.prepareRouting(trainrunSections);
 
     const filteredTrainrunSections = trainrunSections.filter(
       (trainrunSection: TrainrunSection) =>
@@ -2339,16 +2344,22 @@ export class TrainrunSectionsView {
       notFilteringTargetNode;
 
     let retPath: Vec2D[] = [];
-    if (notFilteringSourceNode) {
-      retPath.push(path[0].copy());
-      retPath.push(path[1].copy());
-    }
-    if (useOrthogonal) {
-      retPath.push(...OrthogonalTrainrunSectionRouter.getCorners(ts));
-    }
-    if (notFilteringTargetNode) {
-      retPath.push(path[2].copy());
-      retPath.push(path[3].copy());
+    if (ts.getRoutedMainSegment()) {
+      const startIndex = notFilteringSourceNode ? 0 : 1;
+      const endIndex = notFilteringTargetNode ? path.length : path.length - 1;
+      retPath = path.slice(startIndex, endIndex).map((point) => point.copy());
+    } else {
+      if (notFilteringSourceNode) {
+        retPath.push(path[0].copy());
+        retPath.push(path[1].copy());
+      }
+      if (useOrthogonal) {
+        retPath.push(...OrthogonalTrainrunSectionRouter.getCorners(ts));
+      }
+      if (notFilteringTargetNode) {
+        retPath.push(path[2].copy());
+        retPath.push(path[3].copy());
+      }
     }
 
     if (!this.editorView.isTemporaryDisableFilteringOfItemsInViewEnabled()) {

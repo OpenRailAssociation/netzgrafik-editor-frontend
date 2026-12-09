@@ -1,6 +1,7 @@
 @use "../rastering/definitions" as *;
 @use "data-views/nodes.view";
 @use "data-views/trainrunsections.view";
+@use "data-views/corridor.view";
 @use "data-views/trainrunsection.previewline.view";
 @use "data-views/multiSelectRenderer";
 @use "data-views/transition.view";

@@ -6,4 +6,5 @@ export enum EditorMode {
   NoteEditing,
   Analytics,
   OriginDestination,
+  CorridorEditing,
 }

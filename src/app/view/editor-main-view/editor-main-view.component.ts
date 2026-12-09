@@ -173,6 +173,11 @@ export class EditorMainViewComponent implements AfterViewInit, OnDestroy {
   }
 
   bindViewToServices() {
+    this.editorView.bindTopologyData(
+      () => this.dataService.getTopologyData(),
+      (topology) => this.dataService.setTopologyData(topology),
+    );
+
     this.editorView.bindAddNode((positionX: number, positionY: number) =>
       this.nodeService.addNodeWithPosition(positionX, positionY),
     );
@@ -552,6 +557,7 @@ export class EditorMainViewComponent implements AfterViewInit, OnDestroy {
       .pipe(takeUntil(this.destroyed))
       .subscribe((updatedTrainrunSections) => {
         this.editorView.trainrunSectionsView.displayTrainrunSection(updatedTrainrunSections);
+        this.editorView.corridorView.display(updatedTrainrunSections);
         this.editorView.postDisplayRendering();
       });
 

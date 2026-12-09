@@ -6,6 +6,7 @@ import {
   ConnectionDto,
   OrderingAlgorithm,
   PathDto,
+  PointDto,
   PortDto,
   SectionRenderingStyle,
   TimeLockDto,
@@ -326,6 +327,28 @@ export interface FilterDataDto {
   filterSettings: FilterSettingDto[];
 }
 
+export interface CorridorSegmentDto {
+  sourceNodeId: number;
+  targetNodeId: number;
+  sourcePosition: PointDto;
+  targetPosition: PointDto;
+  drawNodes: PointDto[];
+}
+
+export interface CorridorDto extends CorridorSegmentDto {
+  /** Legacy grouped-path data; new topology records store one direct segment. */
+  pathPoints?: CorridorPathPointDto[];
+}
+
+export interface CorridorPathPointDto {
+  position: PointDto;
+  nodeId?: number;
+}
+
+export interface TopologyDto {
+  corridors: CorridorDto[];
+}
+
 /**
  * Reprensents the storage of the Netzgrafik - full data.
  */
@@ -339,6 +362,7 @@ export interface NetzgrafikDto {
   labels: LabelDto[]; // list of all labels - DB table (filterable labels)
   labelGroups: LabelGroupDto[]; // list of all label groups - DB table (filterable groups)
   filterData: FilterDataDto; // reference to the filter settings (predefined filters)
+  topology?: TopologyDto;
 }
 
 /**
@@ -361,6 +385,9 @@ export const EMPTY_NETZGRAFIK_DTO: NetzgrafikDto = {
   freeFloatingTexts: [],
   filterData: {
     filterSettings: [],
+  },
+  topology: {
+    corridors: [],
   },
 };
 

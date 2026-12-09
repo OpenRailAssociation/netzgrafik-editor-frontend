@@ -9,11 +9,13 @@ import {DragTransitionInfo, PreviewLineMode} from "./trainrunsection.previewline
 import {Vec2D} from "../../../utils/vec2D";
 import {TransitionViewObject} from "./transitionViewObject";
 import {LinePatternRefs} from "../../../data-structures/business.data.structures";
+import {NODE_PIN_SPAN} from "../../rastering/definitions";
 
 export class TransitionsView {
   transitionsGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   selectedTransitionsGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   editorView: EditorView;
+  private corridorMode = false;
 
   constructor(editorView: EditorView) {
     this.editorView = editorView;
@@ -161,7 +163,8 @@ export class TransitionsView {
       )
       .on("mouseout", (event: MouseEvent, t: TransitionViewObject) =>
         this.onTransitionButtonOut(event, t.transition),
-      );
+      )
+      .style("pointer-events", this.corridorMode ? "none" : null);
   }
 
   setGroup(transitionsGroup: d3.Selection<SVGGElement, undefined, Element, undefined>) {
@@ -170,6 +173,33 @@ export class TransitionsView {
     this.transitionsGroup.attr("class", "transitions");
     this.selectedTransitionsGroup = transitionsGroup.append(StaticDomTags.GROUP_SVG);
     this.selectedTransitionsGroup.attr("class", "selectedTransitions");
+  }
+
+  setCorridorMode(enabled: boolean) {
+    this.corridorMode = enabled;
+    this.transitionsGroup.attr("display", null);
+    this.selectedTransitionsGroup.attr("display", null);
+    const transitionLines = enabled ? "none" : null;
+    this.transitionsGroup
+      .selectAll(`.${StaticDomTags.TRANSITION_LINE_CLASS}:not(.corridor-transition-band)`)
+      .attr("display", transitionLines);
+    this.selectedTransitionsGroup
+      .selectAll(`.${StaticDomTags.TRANSITION_LINE_CLASS}:not(.corridor-transition-band)`)
+      .attr("display", transitionLines);
+    const corridorTransitionLines = enabled ? null : "none";
+    this.transitionsGroup
+      .selectAll(".corridor-transition-band")
+      .attr("display", corridorTransitionLines);
+    this.selectedTransitionsGroup
+      .selectAll(".corridor-transition-band")
+      .attr("display", corridorTransitionLines);
+    const buttonPointerEvents = enabled ? "none" : null;
+    this.transitionsGroup
+      .selectAll(StaticDomTags.TRANSITION_BUTTON_DOM_REF)
+      .style("pointer-events", buttonPointerEvents);
+    this.selectedTransitionsGroup
+      .selectAll(StaticDomTags.TRANSITION_BUTTON_DOM_REF)
+      .style("pointer-events", buttonPointerEvents);
   }
 
   filtertransitionToDisplay(transition: Transition, trainrun: Trainrun) {
@@ -235,6 +265,26 @@ export class TransitionsView {
       .append(StaticDomTags.GROUP_SVG)
       .attr("class", StaticDomTags.TRANSITION_ROOT_CONTAINER);
 
+    grpEnter
+      .filter((t: TransitionViewObject) => t.transition.getIsNonStopTransit())
+      .append("path")
+      .attr(
+        "class",
+        (t: TransitionViewObject) =>
+          `corridor-transition-band ${StaticDomTags.TRANSITION_LINE_CLASS}${StaticDomTags.makeClassTag(
+            StaticDomTags.TAG_COLOR_REF,
+            t.transition.getTrainrun().getCategoryColorRef(),
+          )}`,
+      )
+      .attr("d", (t: TransitionViewObject) => D3Utils.getPathAsSVGString(t.path))
+      .attr("fill", "none")
+      .attr("stroke", "#d3e1ec")
+      .style("stroke-width", `${NODE_PIN_SPAN * 0.9}px`)
+      .attr("stroke-linecap", "round")
+      .attr("stroke-linejoin", "round")
+      .attr("pointer-events", "none")
+      .attr("display", this.corridorMode ? null : "none");
+
     TransitionsView.createTransitionLineLayer(
       grpEnter,
       StaticDomTags.TRANSITION_LINE_CLASS_0,
@@ -272,6 +322,10 @@ export class TransitionsView {
       connectedTrainIds,
       this.editorView,
     );
+
+    grpEnter
+      .selectAll(`.${StaticDomTags.TRANSITION_LINE_CLASS}:not(.corridor-transition-band)`)
+      .attr("display", this.corridorMode ? "none" : null);
 
     if (!this.editorView.isElementDragging()) {
       this.createNonStopToggle(grpEnter, selectedTrainrun, connectedTrainIds);

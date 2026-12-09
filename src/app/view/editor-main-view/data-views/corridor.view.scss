@@ -1,0 +1,28 @@
+@use "../../rastering/definitions" as *;
+
+::ng-deep path.corridor-band.selected {
+  stroke: $COLOR_Edit;
+}
+
+::ng-deep path.corridor-band.selected,
+::ng-deep path.corridor-band.hover {
+  opacity: 1;
+}
+
+::ng-deep path.corridor-band.hover {
+  stroke-width: 32px;
+}
+
+::ng-deep polygon.corridor-transition-pin.hover {
+  fill: transparent;
+  stroke: $COLOR_Edit;
+  stroke-width: 2.5px;
+}
+
+::ng-deep circle.corridor-endpoint-hit-area {
+  cursor: grab;
+}
+
+::ng-deep g.corridor-interaction-warning {
+  cursor: not-allowed;
+}

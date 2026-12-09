@@ -1,0 +1,56 @@
+# Corridor editor POC
+
+## Goal
+
+The corridor editor is a topology-oriented view for shaping shared infrastructure. A corridor segment is one edge between two nodes and may exist without any train using it. Every trainrun section belongs to a segment. Corridor groups are derived from connected segments: in A-B-C, AB and BC remain two stored corridor segments, while degree-two B is folded into one displayed corridor from A to C unless a trainrun section actually ends at B. With A-B-C and B-D, B has three incident segments (AB, BC, BD), so three separate corridor groups start at B. More generally, each segment at a junction with more than two incident segments starts a separate corridor group, which continues through degree-two nodes to the next boundary. A stop with a continuing transition is not an end. A direct segment between an unordered pair of nodes is unique, while a network can contain many segments and cycles.
+
+The normal editor and router remain available. The corridor view is opened with the new button in the lower toolbar.
+
+## Behavior
+
+- Draw a corridor using the same dock-to-dock mouse drag gesture used to draw a new trainrun section. An existing direct segment is selected instead of duplicated; a new direct segment is allowed even when another route already connects the same nodes indirectly, so cycles can be drawn. Degree-two nodes are automatically merged into one corridor group unless an actual trainrun end or junction makes them a boundary. At a three-way junction, each of its three incident segments starts a separate group; each group continues through degree-two nodes until its next boundary. If a train ends at B while other trains continue from A through B to C, A-B and B-C are separate corridor groups.
+- Networks with branches and cycles are supported. Each direct node pair is represented by at most one segment; distinct connections such as A-B, B-C, B-D, A-D, and C-A can coexist.
+- Render the corridor as a light-blue band (`#d3e1ec`) with the same base path width as the corridors in [PR 1544](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/pull/1544). Reduce the band's opacity when idle and restore it on hover over any part of the complete corridor; selecting it uses the editor's selection color.
+- Fuse all trainrun-section routes on a segment into one band wide enough to cover their complete lane bundle; use its centerline for the band. Render a non-stop transition's routed line inside the node as a full-width band colored by that trainrun's category, so the corridor stays visually continuous through a pass-through node.
+- Show attached trainruns at 25% opacity, with their names only. Do not show timetable or travel-time labels. Respect active trainrun filters.
+- Keep existing transition buttons visible as references beside the corridor pins, but disable their trainrun-editing interactions in corridor mode. Corridor starts and ends at a junction do not create transitions; only an actual trainrun transition in that node has a transition button. A corridor group has one circular pin at each outer end, centered on the horizontal or vertical side of its node. Internal pass-through transition pins are hexagons.
+- Clicking a corridor or pin selects it; clicking it again, pressing Escape, or clicking empty canvas deselects it. Escape removes a selected DrawNode. Dragging a group-end pin previews one line and reattaches the group. Dragging a transition pin previews two lines and reattaches both adjacent sides.
+- Double-click a corridor to add a geometry point. Drag geometry points or the corridor body; attached trainrun routes follow the corridor as a group.
+- DrawNodes remain turquoise geometry handles, but route as virtual nodes with one incoming and one outgoing dock on each side (left, right, top, bottom). They use the same trainrun-section and transition routing logic as real nodes, without creating network topology, trainrun sections, or transitions. Drag on a corridor segment and release to add a DrawNode; drag the turquoise point to reposition it, press Escape to remove the selected point, or drop it inside a real node to remove it. Shift-drag moves all DrawNodes together; double-click remains an alternate way to add one.
+- Drag a group-end pin or internal transition pin onto another real node to reattach the corridor there; attached trainrun sections are reconnected through the existing service. Drag a pin onto empty canvas to delete the corridor only when it has no trainruns; otherwise the corridor stays in place and shows why deletion is blocked.
+- A real node can be inserted with the existing topology editor. When placed on a corridor, split the corridor and route each affected trainrun through the inserted node.
+- Deleting a node follows existing behavior for connected trainrun sections. Keep corridor data even when a node endpoint is deleted; the dangling endpoint remains available for later reattachment.
+- Clicking a corridor selects and highlights it. Delete removes an unused corridor; a corridor with trainruns cannot be deleted. Deleting a DrawNode only removes that geometry point.
+- Deleting the final DrawNode restores normal router geometry for that corridor.
+
+## JSON schema
+
+Persist corridor topology as direct segments in the optional top-level `topology` object. Each segment stores its endpoint node IDs, endpoint positions (so a segment can remain visible after a node is deleted), and user-drawn geometry points:
+
+```json
+{
+  "topology": {
+    "corridors": [
+      {
+        "sourceNodeId": 10,
+        "targetNodeId": 15,
+        "sourcePosition": {"x": 100, "y": 120},
+        "targetPosition": {"x": 300, "y": 180},
+        "drawNodes": [{"x": 220, "y": 40}]
+      }
+    ]
+  }
+}
+```
+
+Older JSON without `topology` remains valid. Older grouped corridor records with `pathPoints` are expanded into direct segments when read; new writes contain only direct segments. Runtime corridor groups are derived from the segment graph and actual trainrun ends. The editor creates missing segment records for trainrun sections when loading or editing the graph. Trainrun transitions remain stored on their nodes and are not replaced by corridor geometry; corridor endpoints never synthesize transitions. Deleting trainruns alone does not delete their segments.
+
+## POC interaction
+
+1. Switch to corridor view.
+2. Drag from one dockable node to another to create a segment. Drag on a segment and release to add a DrawNode; double-click is an alternate way to add one. Existing direct segments are not duplicated; an indirect connection does not prevent adding a segment or closing a cycle.
+3. Drag DrawNodes to shape the path, Shift-drag the corridor to move all DrawNodes together, or press Escape with a DrawNode selected to remove it. Dropping a DrawNode inside a real node removes it. Drag a pass-through pin to move its real node and reroute trains; drag an endpoint handle to reattach it.
+4. Click a corridor to select it. Press Delete to remove the selected corridor or DrawNode. Corridors with attached trainruns cannot be deleted.
+5. Use the existing topology editor to add a real node. Placing it on a corridor splits the corridor and inserts the node into affected trainrun routes.
+
+The POC does not yet validate corridor capacity or add length/resource constraints.

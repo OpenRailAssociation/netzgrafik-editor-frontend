@@ -1,0 +1,128 @@
+import {buildCorridorPaths, corridorPathToSegments} from "./corridor.path";
+
+describe("buildCorridorPaths", () => {
+  it("merges degree-two pass-through nodes", () => {
+    const graph = new Map([
+      [1, new Set([2])],
+      [2, new Set([1, 3])],
+      [3, new Set([2])],
+    ]);
+
+    expect(buildCorridorPaths(graph, new Set())).toEqual([[1, 2, 3]]);
+  });
+
+  it("splits the corridor at an intermediate train end", () => {
+    const graph = new Map([
+      [1, new Set([2])],
+      [2, new Set([1, 3])],
+      [3, new Set([2])],
+    ]);
+
+    expect(buildCorridorPaths(graph, new Set([2]))).toEqual([
+      [1, 2],
+      [2, 3],
+    ]);
+  });
+
+  it("supports networks while representing every node pair with one segment", () => {
+    const graph = new Map([
+      [1, new Set([2, 3, 4])],
+      [2, new Set([1, 3, 4])],
+      [3, new Set([1, 2])],
+      [4, new Set([1, 2])],
+    ]);
+
+    const paths = buildCorridorPaths(graph, new Set());
+    const segmentKeys = paths.flatMap((path) =>
+      path.slice(1).map((nodeId, index) => {
+        const [first, second] = [path[index], nodeId].sort((a, b) => a - b);
+        return `${first}:${second}`;
+      }),
+    );
+
+    expect(new Set(segmentKeys).size).toBe(segmentKeys.length);
+    expect(new Set(segmentKeys)).toEqual(new Set(["1:2", "1:3", "1:4", "2:3", "2:4"]));
+  });
+
+  it("starts a separate corridor at every junction edge and continues through degree-two nodes", () => {
+    const graph = new Map([
+      [1, new Set([2])],
+      [2, new Set([1, 3, 5])],
+      [3, new Set([2, 4])],
+      [4, new Set([3])],
+      [5, new Set([2, 6])],
+      [6, new Set([5])],
+    ]);
+
+    expect(buildCorridorPaths(graph, new Set())).toEqual([
+      [1, 2],
+      [2, 3, 4],
+      [2, 5, 6],
+    ]);
+  });
+
+  it("keeps all three segments at a three-way junction in separate corridors", () => {
+    const graph = new Map([
+      [1, new Set([2])],
+      [2, new Set([1, 3, 4])],
+      [3, new Set([2])],
+      [4, new Set([2])],
+    ]);
+
+    expect(buildCorridorPaths(graph, new Set())).toEqual([
+      [1, 2],
+      [2, 3],
+      [2, 4],
+    ]);
+  });
+});
+
+describe("corridorPathToSegments", () => {
+  it("persists one canonical segment per edge and keeps each edge's draw nodes", () => {
+    const segments = corridorPathToSegments({
+      sourceNodeId: 3,
+      targetNodeId: 1,
+      sourcePosition: {x: 30, y: 0},
+      targetPosition: {x: 10, y: 0},
+      drawNodes: [],
+      pathPoints: [{nodeId: 2, position: {x: 20, y: 0}}, {position: {x: 25, y: 5}}],
+    });
+
+    expect(segments).toEqual([
+      {
+        sourceNodeId: 2,
+        targetNodeId: 3,
+        sourcePosition: {x: 20, y: 0},
+        targetPosition: {x: 30, y: 0},
+        drawNodes: [],
+      },
+      {
+        sourceNodeId: 1,
+        targetNodeId: 2,
+        sourcePosition: {x: 10, y: 0},
+        targetPosition: {x: 20, y: 0},
+        drawNodes: [{x: 25, y: 5}],
+      },
+    ]);
+  });
+
+  it("keeps legacy geometry-only path points when expanding an old corridor", () => {
+    expect(
+      corridorPathToSegments({
+        sourceNodeId: 1,
+        targetNodeId: 2,
+        sourcePosition: {x: 0, y: 0},
+        targetPosition: {x: 20, y: 0},
+        drawNodes: [{x: 10, y: 5}],
+      }),
+    ).toEqual([
+      {
+        sourceNodeId: 1,
+        targetNodeId: 2,
+        sourcePosition: {x: 0, y: 0},
+        targetPosition: {x: 20, y: 0},
+        drawNodes: [{x: 10, y: 5}],
+      },
+    ]);
+  });
+});

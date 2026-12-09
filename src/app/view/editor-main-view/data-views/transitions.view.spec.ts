@@ -1,3 +1,4 @@
+import * as d3 from "d3";
 import {DataService} from "../../../services/data/data.service";
 import {NodeService} from "../../../services/data/node.service";
 import {ResourceService} from "../../../services/data/resource.service";
@@ -175,6 +176,30 @@ describe("Transitions-View", () => {
   it("transitionsView constructor test", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     new TransitionsView(editorView);
+  });
+
+  it("keeps corridor transition bands hidden outside corridor mode", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const transition = nodeService
+      .getNodes()
+      .flatMap((node) => node.getTransitions())
+      .find((item) => item.getIsNonStopTransit());
+    if (!transition) {
+      throw new Error("Expected a non-stop transition in the test graph");
+    }
+
+    const svgElement = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    document.body.appendChild(svgElement);
+    const svg = d3.select<SVGSVGElement, undefined>(svgElement);
+    const view = new TransitionsView(editorView);
+    view.setGroup(svg.append("g"));
+    view.createTransitions([transition], null, [], false);
+
+    expect(svg.select("path.corridor-transition-band").attr("display")).toBe("none");
+    expect(
+      svg.select("path.transition_line:not(.corridor-transition-band)").attr("display"),
+    ).toBeNull();
+    svg.remove();
   });
 
   it("TransitionsView.isMuted - 001", () => {

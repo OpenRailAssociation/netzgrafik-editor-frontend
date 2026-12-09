@@ -701,6 +701,9 @@ export class NodesView {
 
   onNodeDetailsClicked(event: MouseEvent, node: Node) {
     event.stopPropagation();
+    if (this.editorView.editorMode === EditorMode.CorridorEditing) {
+      return;
+    }
     this.editorView.showNodeInformation(node);
   }
 
@@ -783,6 +786,17 @@ export class NodesView {
       this.editorView.trainrunSectionPreviewLineView.startPreviewLine(event, node.getId());
       return;
     }
+    if (this.editorView.editorMode === EditorMode.CorridorEditing) {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest(`.${StaticDomTags.NODE_HOVER_DRAG_AREA_BACKGROUND_CLASS}`)
+      ) {
+        return;
+      }
+      this.editorView.corridorView.startPreviewLine(event, node);
+      return;
+    }
     if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
       const multiSelected = this.editorView.isNodeSelected(node.getId());
       if (multiSelected) {
@@ -799,11 +813,20 @@ export class NodesView {
 
   onNodeMouseup(event: MouseEvent, endNode: Node) {
     event.stopPropagation();
+    if (
+      this.editorView.editorMode === EditorMode.CorridorEditing &&
+      this.editorView.corridorView.finishPreviewLine(endNode)
+    ) {
+      return;
+    }
     this.handleMouseUpEvent(event, endNode);
   }
 
   onNodeDblClick(node: Node) {
-    if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
+    if (
+      this.editorView.editorMode === EditorMode.MultiNodeMoving ||
+      this.editorView.editorMode === EditorMode.CorridorEditing
+    ) {
       return;
     }
     this.editorView.showNodeInformation(node);
