@@ -358,21 +358,21 @@ export class Node {
   }
 
   getTransition(trainrunSectionId: number): Transition {
+    const port = this.getPortOfTrainrunSection(trainrunSectionId);
+    if (port === undefined) {
+      return undefined;
+    }
     return this.getTransitions().find((trans: Transition) => {
-      const port = this.getPortOfTrainrunSection(trainrunSectionId);
-      if (port === undefined) {
-        return false;
-      }
       return trans.getPortId1() === port.getId() || trans.getPortId2() === port.getId();
     });
   }
 
   getNextTrainrunSection(trainrunSection: TrainrunSection): TrainrunSection {
+    const t = this.getPortOfTrainrunSection(trainrunSection.getId());
+    if (t === undefined) {
+      return undefined;
+    }
     let transition = this.getTransitions().find((trans: Transition) => {
-      const t = this.getPortOfTrainrunSection(trainrunSection.getId());
-      if (t === undefined) {
-        return false;
-      }
       return trans.getPortId1() === t.getId();
     });
     if (transition !== undefined) {
@@ -380,10 +380,6 @@ export class Node {
     }
 
     transition = this.getTransitions().find((trans: Transition) => {
-      const t = this.getPortOfTrainrunSection(trainrunSection.getId());
-      if (t === undefined) {
-        return false;
-      }
       return trans.getPortId2() === t.getId();
     });
     if (transition !== undefined) {
@@ -394,21 +390,17 @@ export class Node {
   }
 
   getPreviousTrainrunSection(trainrunSection: TrainrunSection): TrainrunSection {
+    const t = this.getPortOfTrainrunSection(trainrunSection.getId());
+    if (t === undefined) {
+      return undefined;
+    }
     let transition = this.getTransitions().find((trans: Transition) => {
-      const t = this.getPortOfTrainrunSection(trainrunSection.getId());
-      if (t === undefined) {
-        return false;
-      }
       return trans.getPortId2() === t.getId();
     });
     if (transition !== undefined) {
       return this.getPort(transition.getPortId1()).getTrainrunSection();
     }
     transition = this.getTransitions().find((trans: Transition) => {
-      const t = this.getPortOfTrainrunSection(trainrunSection.getId());
-      if (t === undefined) {
-        return false;
-      }
       return trans.getPortId1() === t.getId();
     });
     if (transition !== undefined) {
