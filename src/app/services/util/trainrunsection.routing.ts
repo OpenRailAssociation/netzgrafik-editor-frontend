@@ -163,7 +163,7 @@ export class SimpleTrainrunSectionRouter {
 
   static getBezierCurveControlPoint(
     portPosition: Vec2D,
-    port: Port,
+    port: TrainrunSectionRoutingPort,
     oppositePortPosition: Vec2D,
   ): Vec2D | undefined {
     if (port.getPositionAlignment() === PortAlignment.Top) {
@@ -304,7 +304,11 @@ export class SimpleTrainrunSectionRouter {
     return [s, s1, t1, t];
   }
 
-  static routeConnection(node: Node, port1: Port, port2: Port): Vec2D[] {
+  static routeConnection(
+    node: Node,
+    port1: TrainrunSectionRoutingPort,
+    port2: TrainrunSectionRoutingPort,
+  ): Vec2D[] {
     // https://developer.mozilla.org/de/docs/Web/SVG/Tutorial/Pfade
     const start = SimpleTrainrunSectionRouter.getPortPositionForTransitionAndConnectionRouting(
       node,

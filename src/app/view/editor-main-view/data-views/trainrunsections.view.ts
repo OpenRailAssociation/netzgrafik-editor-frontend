@@ -2238,7 +2238,10 @@ export class TrainrunSectionsView {
     if (port === undefined) {
       return transformedPath;
     }
-    if (port.getPositionAlignment() === PortAlignment.Bottom) {
+    if (
+      this.editorView.corridorView.getRoutingPort(node, port).getPositionAlignment() ===
+      PortAlignment.Bottom
+    ) {
       const v = element.copy();
       v.setY(v.getY() - node.getNodeTextAreaHeight() - NODE_EDGE_WIDTH);
       transformedPath.push(v);

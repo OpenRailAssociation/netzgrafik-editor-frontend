@@ -2,6 +2,7 @@ import * as d3 from "d3";
 import {CorridorDto, CorridorPathPointDto} from "../../../data-structures/business.data.structures";
 import {Node} from "../../../models/node.model";
 import {TrainrunSection} from "../../../models/trainrunsection.model";
+import {Port} from "../../../models/port.model";
 import {Vec2D} from "../../../utils/vec2D";
 import {PortAlignment} from "../../../data-structures/technical.data.structures";
 import {
@@ -164,6 +165,7 @@ export class CorridorView {
   private handleGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   private corridors = new Map<string, Corridor>();
   private trainrunDisplayPaths = new Map<number, CorridorTrainrunPath[]>();
+  private endpointRoutingPorts = new Map<string, TrainrunSectionRoutingPort>();
   private drawNodeLayouts = new Map<string, CorridorDrawNodeLayout>();
   private selectedCorridorKey: string | null = null;
   private hoveredCorridorKey: string | null = null;
@@ -290,6 +292,21 @@ export class CorridorView {
     this.currentTrainrunSections = trainrunSections;
     this.updateCorridors(trainrunSections);
     this.applyCorridorRoutes();
+    this.editorView.transitionsView.refreshRoutes();
+    this.editorView.connectionsView.refreshRoutes();
+  }
+
+  getRoutingPort(node: Node, port: Port): TrainrunSectionRoutingPort {
+    return this.endpointRoutingPorts.get(`${node.getId()}:${port.getId()}`) ?? port;
+  }
+
+  isTransitionInCorridor(firstPort: Port, secondPort: Port): boolean {
+    const firstSection = firstPort.getTrainrunSection();
+    const secondSection = secondPort.getTrainrunSection();
+    return [...this.corridors.values()].some(
+      (corridor) =>
+        corridor.sections.includes(firstSection) && corridor.sections.includes(secondSection),
+    );
   }
 
   enablePointerEvents() {
@@ -843,6 +860,8 @@ export class CorridorView {
   private renderCorridors() {
     const corridors = [...this.corridors.values()];
     this.applyCorridorRoutes();
+    this.editorView.transitionsView.refreshRoutes();
+    this.editorView.connectionsView.refreshRoutes();
 
     const backgroundJoin = this.backgroundGroup
       .selectAll<SVGGElement, Corridor>("g.corridor-band-group")
@@ -1892,6 +1911,7 @@ export class CorridorView {
   private applyCorridorRoutes() {
     this.trainrunDisplayPaths.clear();
     this.drawNodeLayouts.clear();
+    this.endpointRoutingPorts.clear();
     const routeContexts: CorridorSectionRouteContext[] = [];
     this.corridors.forEach((corridor) => {
       corridor.sections.forEach((section) => section.routeEdgeAndPlaceText());
@@ -1940,6 +1960,20 @@ export class CorridorView {
         context.waypoints.map(({waypoint}) => waypoint),
         context.useOrthogonal,
         ports,
+      );
+      this.endpointRoutingPorts.set(
+        `${context.section.getSourceNodeId()}:${context.section.getSourcePortId()}`,
+        {
+          getPositionAlignment: () => ports.source.alignment,
+          getPositionIndex: () => ports.source.positionIndex,
+        },
+      );
+      this.endpointRoutingPorts.set(
+        `${context.section.getTargetNodeId()}:${context.section.getTargetPortId()}`,
+        {
+          getPositionAlignment: () => ports.target.alignment,
+          getPositionIndex: () => ports.target.positionIndex,
+        },
       );
       const firstLink = routed.linkPaths[0];
       const lastLink = routed.linkPaths[routed.linkPaths.length - 1];

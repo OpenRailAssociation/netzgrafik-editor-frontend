@@ -17,7 +17,11 @@ export class ConnectionsViewObject {
   ) {
     const port1 = node.getPort(connection.getPortId1());
     const port2 = node.getPort(connection.getPortId2());
-    this.path = SimpleTrainrunSectionRouter.routeConnection(node, port1, port2);
+    this.path = SimpleTrainrunSectionRouter.routeConnection(
+      node,
+      editorView.corridorView.getRoutingPort(node, port1),
+      editorView.corridorView.getRoutingPort(node, port2),
+    );
     this.key = this.generateKey(displayConnectionPin1, displayConnectionPin2);
   }
 

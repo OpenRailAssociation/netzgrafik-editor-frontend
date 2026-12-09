@@ -24,6 +24,9 @@ import {LevelOfDetailService} from "../../../services/ui/level.of.detail.service
 import {ViewportCullService} from "../../../services/ui/viewport.cull.service";
 import {PositionTransformationService} from "../../../services/util/position.transformation.service";
 import {AutoLayoutService} from "../../../services/util/auto-layout.service";
+import {TransitionViewObject} from "./transitionViewObject";
+import {SimpleTrainrunSectionRouter} from "../../../services/util/trainrunsection.routing";
+import {ConnectionsViewObject} from "./connectionViewObject";
 
 describe("Transitions-View", () => {
   let dataService: DataService;
@@ -198,6 +201,111 @@ describe("Transitions-View", () => {
     expect(svg.select("path.corridor-transition-band").empty()).toBe(true);
     expect(svg.select("path.transition_line").attr("display")).toBeNull();
     svg.remove();
+  });
+
+  it("routes a real-node transition through the same virtual ports as its DrawNode section", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const node = nodeService.getNodeFromId(1);
+    const transition = node.getTransitions().find((item) => item.getId() === 0);
+    const port1 = node.getPort(transition.getPortId1());
+    const port2 = node.getPort(transition.getPortId2());
+    const originalPorts = node.getPorts().map((port) => port.getDto());
+    dataService.setTopologyData({
+      corridors: [
+        {
+          sourceNodeId: 0,
+          targetNodeId: 1,
+          sourcePosition: {x: 32, y: 32},
+          targetPosition: {x: 320, y: 32},
+          drawNodes: [{x: 350, y: 300}],
+        },
+      ],
+    });
+    editorView.corridorView.prepareRouting(trainrunSectionService.getTrainrunSections());
+    const routingPort1 = editorView.corridorView.getRoutingPort(node, port1);
+    const routingPort2 = editorView.corridorView.getRoutingPort(node, port2);
+    expect(routingPort1).not.toBe(port1);
+    expect(routingPort1.getPositionAlignment()).not.toBe(port1.getPositionAlignment());
+    expect(routingPort2).toBe(port2);
+    const path = new TransitionViewObject(editorView, transition).path;
+    expect(path).toEqual(
+      SimpleTrainrunSectionRouter.routeTransition(node, routingPort1, routingPort2),
+    );
+    const sectionPath = port1.getTrainrunSection().getPath();
+    const sectionEndpoint =
+      port1.getTrainrunSection().getSourceNodeId() === node.getId()
+        ? sectionPath[0]
+        : sectionPath[sectionPath.length - 1];
+    expect(sectionEndpoint).toEqual(
+      SimpleTrainrunSectionRouter.getPortPositionForTrainrunSectionRouting(node, routingPort1),
+    );
+    expect(node.getPorts().map((port) => port.getDto())).toEqual(originalPorts);
+
+    const topology = dataService.getTopologyData();
+    topology.corridors[0].drawNodes = [{x: 100, y: 32}];
+    editorView.corridorView.prepareRouting(trainrunSectionService.getTrainrunSections());
+    const movedPort = editorView.corridorView.getRoutingPort(node, port1);
+    expect(movedPort.getPositionAlignment()).not.toBe(routingPort1.getPositionAlignment());
+    expect(new TransitionViewObject(editorView, transition).path).toEqual(
+      SimpleTrainrunSectionRouter.routeTransition(node, movedPort, port2),
+    );
+
+    dataService.setTopologyData({corridors: []});
+    editorView.corridorView.prepareRouting(trainrunSectionService.getTrainrunSections());
+    expect(editorView.corridorView.getRoutingPort(node, port1)).toBe(port1);
+    expect(new TransitionViewObject(editorView, transition).path).toEqual(
+      SimpleTrainrunSectionRouter.routeTransition(node, port1, port2),
+    );
+  });
+
+  it("shows trainrun transitions in corridor mode only within a connected corridor group", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const transition = nodeService.getNodeFromId(1).getTransitions()[0];
+    const svgElement = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const svg = d3.select<SVGSVGElement, undefined>(svgElement);
+    const view = new TransitionsView(editorView);
+    view.setGroup(svg.append("g"));
+    const connected = spyOn(editorView.corridorView, "isTransitionInCorridor").and.returnValue(
+      true,
+    );
+    view.setCorridorMode(true);
+    view.createTransitions([transition], null, [], false);
+    expect(svg.select("path.transition_line").attr("display")).toBeNull();
+    expect(svg.select("path.transition_line").attr("opacity")).toBe("0.25");
+    expect(svg.select("path.transition_line").style("pointer-events")).toBe("none");
+    connected.and.returnValue(false);
+    view.createTransitions([transition], null, [], false);
+    expect(svg.select("path.transition_line").attr("display")).toBe("none");
+    view.setCorridorMode(false);
+    view.createTransitions([transition], null, [], false);
+    expect(svg.select("path.transition_line").attr("display")).toBeNull();
+    expect(svg.select("path.transition_line").attr("opacity")).toBeNull();
+  });
+
+  it("uses the same DrawNode-aware ports for connections as for trainrun sections", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const node = nodeService.getNodeFromId(2);
+    const connection = node.getConnections()[0];
+    dataService.setTopologyData({
+      corridors: [
+        {
+          sourceNodeId: 1,
+          targetNodeId: 2,
+          sourcePosition: {x: 320, y: 32},
+          targetPosition: {x: 736, y: 64},
+          drawNodes: [{x: 740, y: 400}],
+        },
+      ],
+    });
+    editorView.corridorView.prepareRouting(trainrunSectionService.getTrainrunSections());
+    const port1 = node.getPort(connection.getPortId1());
+    const port2 = node.getPort(connection.getPortId2());
+    const routingPort1 = editorView.corridorView.getRoutingPort(node, port1);
+    const routingPort2 = editorView.corridorView.getRoutingPort(node, port2);
+    expect(routingPort2).not.toBe(port2);
+    expect(new ConnectionsViewObject(editorView, connection, node, true, true).path).toEqual(
+      SimpleTrainrunSectionRouter.routeConnection(node, routingPort1, routingPort2),
+    );
   });
 
   it("TransitionsView.isMuted - 001", () => {
