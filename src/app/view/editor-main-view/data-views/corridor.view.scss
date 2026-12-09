@@ -1,16 +1,16 @@
 @use "../../rastering/definitions" as *;
 
 ::ng-deep path.corridor-band.selected {
-  stroke: $COLOR_Edit;
+  fill: $COLOR_Edit;
+}
+
+::ng-deep g.corridor-drawnode.selected rect.corridor-drawnode-area {
+  fill: $COLOR_Edit;
 }
 
 ::ng-deep path.corridor-band.selected,
 ::ng-deep path.corridor-band.hover {
   opacity: 1;
-}
-
-::ng-deep path.corridor-band.hover {
-  stroke-width: 32px;
 }
 
 ::ng-deep polygon.corridor-transition-pin.hover {

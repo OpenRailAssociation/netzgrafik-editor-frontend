@@ -1,4 +1,29 @@
-import {buildCorridorPaths, corridorPathToSegments} from "./corridor.path";
+import {buildCorridorPaths, corridorPathToSegments, createCorridorBandPath} from "./corridor.path";
+import {Vec2D} from "../../../utils/vec2D";
+
+describe("createCorridorBandPath", () => {
+  it("uses each endpoint's width in a single filled path", () => {
+    const path = createCorridorBandPath([new Vec2D(0, 0), new Vec2D(100, 0)], 80, 40);
+    expect(path).toBe("M0,40L100,20L100,-20L0,-40Z");
+  });
+
+  it("fills overlapping bends without holes, including repeated points", () => {
+    const data = createCorridorBandPath(
+      [new Vec2D(0, 0), new Vec2D(0, 0), new Vec2D(100, 0), new Vec2D(100, 100)],
+      20,
+      20,
+    );
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", data);
+    svg.appendChild(path);
+    document.body.appendChild(svg);
+    expect(path.isPointInFill(new DOMPoint(95, 5))).toBe(true);
+    expect(path.isPointInFill(new DOMPoint(105, -5))).toBe(true);
+    expect(path.isPointInFill(new DOMPoint(115, -15))).toBe(false);
+    svg.remove();
+  });
+});
 
 describe("buildCorridorPaths", () => {
   it("merges degree-two pass-through nodes", () => {

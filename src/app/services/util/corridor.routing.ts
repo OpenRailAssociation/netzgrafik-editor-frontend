@@ -1,6 +1,7 @@
 import {
   NODE_MIN_HEIGHT,
   NODE_MIN_WIDTH,
+  NODE_PIN_SPAN,
   NODE_TEXT_AREA_HEIGHT,
 } from "../../view/rastering/definitions";
 import {PortAlignment} from "../../data-structures/technical.data.structures";
@@ -13,6 +14,53 @@ import {
   TrainrunSectionRoutingPort,
 } from "./trainrunsection.routing";
 
+export interface CorridorRouteParts {
+  path: Vec2D[];
+  linkPaths: Vec2D[][];
+  transitionPaths: Vec2D[][];
+}
+
+export interface VirtualNodePassage {
+  sectionId: number;
+  trainrunId: number;
+  previousPosition: Vec2D;
+  nextPosition: Vec2D;
+}
+
+export interface VirtualNodePortIndices {
+  incomingAlignment: PortAlignment;
+  outgoingAlignment: PortAlignment;
+  incomingPortIndex: number;
+  outgoingPortIndex: number;
+}
+
+export interface VirtualNodeLayout {
+  position: Vec2D;
+  width: number;
+  height: number;
+  portIndicesBySectionId: Map<number, VirtualNodePortIndices>;
+}
+
+export interface VirtualRoutingWaypoint {
+  position: Vec2D;
+  width: number;
+  height: number;
+  incomingAlignment: PortAlignment;
+  outgoingAlignment: PortAlignment;
+  incomingPortIndex: number;
+  outgoingPortIndex: number;
+}
+
+export interface CorridorEndpointRoutingPort {
+  alignment: PortAlignment;
+  positionIndex: number;
+}
+
+export interface CorridorEndpointRoutingPorts {
+  source: CorridorEndpointRoutingPort;
+  target: CorridorEndpointRoutingPort;
+}
+
 interface VirtualRoutingNode {
   geometry: TrainrunSectionRoutingNode;
   incomingPort: TrainrunSectionRoutingPort;
@@ -22,20 +70,25 @@ interface VirtualRoutingNode {
 export class CorridorRouter {
   static routeSection(
     section: TrainrunSection,
-    intermediateWaypoints: Vec2D[],
+    intermediateWaypoints: VirtualRoutingWaypoint[],
     useOrthogonal: boolean,
-  ): {path: Vec2D[]; mainSegment: [Vec2D, Vec2D]} {
+    endpointPorts?: CorridorEndpointRoutingPorts,
+  ): CorridorRouteParts & {mainSegment: [Vec2D, Vec2D]} {
     const sourceNode = section.getSourceNode();
     const targetNode = section.getTargetNode();
-    const path = this.routeThroughVirtualNodes(
+    const route = this.routeThroughVirtualNodesWithParts(
       sourceNode,
-      sourceNode.getPort(section.getSourcePortId()),
+      endpointPorts
+        ? this.createVirtualPort(endpointPorts.source.alignment, endpointPorts.source.positionIndex)
+        : sourceNode.getPort(section.getSourcePortId()),
       targetNode,
-      targetNode.getPort(section.getTargetPortId()),
+      endpointPorts
+        ? this.createVirtualPort(endpointPorts.target.alignment, endpointPorts.target.positionIndex)
+        : targetNode.getPort(section.getTargetPortId()),
       intermediateWaypoints,
       useOrthogonal,
     );
-    return {path, mainSegment: this.getMainSegment(path)};
+    return {...route, mainSegment: this.getMainSegment(route.linkPaths)};
   }
 
   static routeThroughVirtualNodes(
@@ -46,23 +99,41 @@ export class CorridorRouter {
     waypoints: Vec2D[],
     useOrthogonal: boolean,
   ): Vec2D[] {
-    const virtualNodes = waypoints.map((position, index) => {
-      const previousPosition = index === 0 ? this.getNodeCenter(sourceNode) : waypoints[index - 1];
-      const nextPosition =
-        index === waypoints.length - 1 ? this.getNodeCenter(targetNode) : waypoints[index + 1];
-      const incomingAlignment = this.getPortAlignment(position, previousPosition);
-      const outgoingAlignment = this.getPortAlignment(position, nextPosition);
+    return this.routeThroughVirtualNodesWithParts(
+      sourceNode,
+      sourcePort,
+      targetNode,
+      targetPort,
+      this.createDefaultWaypoints(sourceNode, targetNode, waypoints),
+      useOrthogonal,
+    ).path;
+  }
+
+  static routeThroughVirtualNodesWithParts(
+    sourceNode: TrainrunSectionRoutingNode,
+    sourcePort: TrainrunSectionRoutingPort,
+    targetNode: TrainrunSectionRoutingNode,
+    targetPort: TrainrunSectionRoutingPort,
+    waypoints: VirtualRoutingWaypoint[],
+    useOrthogonal: boolean,
+  ): CorridorRouteParts {
+    const virtualNodes = waypoints.map((waypoint) => {
       return {
-        geometry: this.createVirtualNode(position),
-        incomingPort: this.createVirtualPort(incomingAlignment),
+        geometry: this.createVirtualNode(waypoint),
+        incomingPort: this.createVirtualPort(
+          this.getPortAlignmentForWaypoint(waypoint, "incoming"),
+          waypoint.incomingPortIndex,
+        ),
         outgoingPort: this.createVirtualPort(
-          outgoingAlignment,
-          outgoingAlignment === incomingAlignment ? 1 : 0,
+          this.getPortAlignmentForWaypoint(waypoint, "outgoing"),
+          waypoint.outgoingPortIndex,
         ),
       };
     });
 
     const path: Vec2D[] = [];
+    const linkPaths: Vec2D[][] = [];
+    const transitionPaths: Vec2D[][] = [];
     for (let index = 0; index <= virtualNodes.length; index++) {
       const source = index === 0 ? sourceNode : virtualNodes[index - 1].geometry;
       const target = index === virtualNodes.length ? targetNode : virtualNodes[index].geometry;
@@ -83,34 +154,133 @@ export class CorridorRouter {
           segment = [segment[0], segment[1], firstCorner, secondCorner, segment[2], segment[3]];
         }
       }
+      linkPaths.push(segment);
       this.appendPath(path, segment);
 
       if (index < virtualNodes.length) {
         const virtualNode = virtualNodes[index];
-        this.appendPath(
-          path,
-          SimpleTrainrunSectionRouter.routeTransition(
-            virtualNode.geometry,
-            virtualNode.incomingPort,
-            virtualNode.outgoingPort,
-          ),
+        const transitionPath = SimpleTrainrunSectionRouter.routeTransition(
+          virtualNode.geometry,
+          virtualNode.incomingPort,
+          virtualNode.outgoingPort,
         );
+        transitionPaths.push(transitionPath);
+        this.appendPath(path, transitionPath);
       }
     }
 
-    return path;
+    return {path, linkPaths, transitionPaths};
   }
 
-  private static createVirtualNode(position: Vec2D): TrainrunSectionRoutingNode {
-    const x = position.getX() - NODE_MIN_WIDTH / 2;
-    const y = position.getY() - NODE_MIN_HEIGHT / 2;
+  static layoutVirtualNode(position: Vec2D, passages: VirtualNodePassage[]): VirtualNodeLayout {
+    const requestsByAlignment = new Map<
+      PortAlignment,
+      Array<{sectionId: number; trainrunId: number; role: "incoming" | "outgoing"}>
+    >();
+    const portIndicesBySectionId = new Map<number, VirtualNodePortIndices>();
+
+    passages.forEach((passage) => {
+      const incomingAlignment = this.getPortAlignment(position, passage.previousPosition);
+      const outgoingAlignment = this.getPortAlignment(position, passage.nextPosition);
+      const addRequest = (alignment: PortAlignment, role: "incoming" | "outgoing") => {
+        const requests = requestsByAlignment.get(alignment) ?? [];
+        requests.push({sectionId: passage.sectionId, trainrunId: passage.trainrunId, role});
+        requestsByAlignment.set(alignment, requests);
+      };
+      addRequest(incomingAlignment, "incoming");
+      addRequest(outgoingAlignment, "outgoing");
+      portIndicesBySectionId.set(passage.sectionId, {
+        incomingAlignment,
+        outgoingAlignment,
+        incomingPortIndex: -1,
+        outgoingPortIndex: -1,
+      });
+    });
+
+    const portCounts = new Map<PortAlignment, number>();
+    requestsByAlignment.forEach((requests, alignment) => {
+      requests.sort(
+        (first, second) =>
+          first.trainrunId - second.trainrunId ||
+          first.sectionId - second.sectionId ||
+          (first.role === "incoming" ? 0 : 1) - (second.role === "incoming" ? 0 : 1),
+      );
+      portCounts.set(alignment, requests.length);
+      requests.forEach((request, positionIndex) => {
+        const ports = portIndicesBySectionId.get(request.sectionId);
+        if (!ports) {
+          throw new Error(`Missing virtual-node ports for trainrun section ${request.sectionId}`);
+        }
+        if (request.role === "incoming") {
+          ports.incomingPortIndex = positionIndex;
+        } else {
+          ports.outgoingPortIndex = positionIndex;
+        }
+      });
+    });
+
+    const {width, height} = this.getVirtualNodeSize(portCounts);
+    return {position: position.copy(), width, height, portIndicesBySectionId};
+  }
+
+  static getVirtualNodeSize(portCounts: ReadonlyMap<PortAlignment, number>) {
+    const verticalPortCount = Math.max(
+      portCounts.get(PortAlignment.Top) ?? 0,
+      portCounts.get(PortAlignment.Bottom) ?? 0,
+    );
+    const horizontalPortCount = Math.max(
+      portCounts.get(PortAlignment.Left) ?? 0,
+      portCounts.get(PortAlignment.Right) ?? 0,
+    );
+    return {
+      width: Math.max(NODE_MIN_WIDTH, verticalPortCount * NODE_PIN_SPAN),
+      height: Math.max(
+        NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT,
+        horizontalPortCount * NODE_PIN_SPAN,
+      ),
+    };
+  }
+
+  private static createDefaultWaypoints(
+    sourceNode: TrainrunSectionRoutingNode,
+    targetNode: TrainrunSectionRoutingNode,
+    positions: Vec2D[],
+  ): VirtualRoutingWaypoint[] {
+    return positions.map((position, index) => {
+      const previousPosition = index === 0 ? this.getNodeCenter(sourceNode) : positions[index - 1];
+      const nextPosition =
+        index === positions.length - 1 ? this.getNodeCenter(targetNode) : positions[index + 1];
+      const incomingAlignment = this.getPortAlignment(position, previousPosition);
+      const outgoingAlignment = this.getPortAlignment(position, nextPosition);
+      return {
+        position,
+        width: NODE_MIN_WIDTH,
+        height: NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT,
+        incomingAlignment,
+        outgoingAlignment,
+        incomingPortIndex: 0,
+        outgoingPortIndex: outgoingAlignment === incomingAlignment ? 1 : 0,
+      };
+    });
+  }
+
+  private static createVirtualNode(waypoint: VirtualRoutingWaypoint): TrainrunSectionRoutingNode {
+    const x = waypoint.position.getX() - waypoint.width / 2;
+    const y = waypoint.position.getY() - waypoint.height / 2;
     return {
       getPositionX: () => x,
       getPositionY: () => y,
-      getNodeWidth: () => NODE_MIN_WIDTH,
-      getNodeHeight: () => NODE_MIN_HEIGHT,
-      getNodeTextAreaHeight: () => NODE_TEXT_AREA_HEIGHT,
+      getNodeWidth: () => waypoint.width,
+      getNodeHeight: () => waypoint.height,
+      getNodeTextAreaHeight: () => 0,
     };
+  }
+
+  private static getPortAlignmentForWaypoint(
+    waypoint: VirtualRoutingWaypoint,
+    role: "incoming" | "outgoing",
+  ): PortAlignment {
+    return role === "incoming" ? waypoint.incomingAlignment : waypoint.outgoingAlignment;
   }
 
   private static createVirtualPort(
@@ -130,7 +300,7 @@ export class CorridorRouter {
     );
   }
 
-  private static getPortAlignment(position: Vec2D, otherPosition: Vec2D): PortAlignment {
+  static getPortAlignment(position: Vec2D, otherPosition: Vec2D): PortAlignment {
     const delta = Vec2D.sub(otherPosition, position);
     if (Math.abs(delta.getX()) >= Math.abs(delta.getY())) {
       return delta.getX() >= 0 ? PortAlignment.Right : PortAlignment.Left;
@@ -146,16 +316,19 @@ export class CorridorRouter {
     });
   }
 
-  private static getMainSegment(path: Vec2D[]): [Vec2D, Vec2D] {
-    let mainSegment: [Vec2D, Vec2D] = [path[0], path[path.length - 1]];
+  private static getMainSegment(paths: Vec2D[][]): [Vec2D, Vec2D] {
+    const firstPath = paths[0];
+    let mainSegment: [Vec2D, Vec2D] = [firstPath[0], firstPath[firstPath.length - 1]];
     let longestSegment = 0;
-    for (let index = 1; index < path.length; index++) {
-      const length = Vec2D.norm(Vec2D.sub(path[index], path[index - 1]));
-      if (length > longestSegment) {
-        longestSegment = length;
-        mainSegment = [path[index - 1], path[index]];
+    paths.forEach((path) => {
+      for (let index = 1; index < path.length; index++) {
+        const length = Vec2D.norm(Vec2D.sub(path[index], path[index - 1]));
+        if (length > longestSegment) {
+          longestSegment = length;
+          mainSegment = [path[index - 1], path[index]];
+        }
       }
-    }
+    });
     return [mainSegment[0].copy(), mainSegment[1].copy()];
   }
 }

@@ -55,9 +55,11 @@ export class TrainrunSectionsView {
     const y = textPosition?.y ?? trainrunSection.getTextPositionY(trainrunSectionText);
 
     const path = trainrunSection.getPath();
-    const [s1, t1] = orthogonal
-      ? OrthogonalTrainrunSectionRouter.getMainSegment(trainrunSection)
-      : [path[1], path[2]];
+    const [s1, t1] =
+      trainrunSection.getRoutedMainSegment() ??
+      (orthogonal
+        ? OrthogonalTrainrunSectionRouter.getMainSegment(trainrunSection)
+        : [path[1], path[2]]);
     const diff: Vec2D = Vec2D.sub(t1, s1);
 
     let a: number = (Math.atan2(diff.getY(), diff.getX()) / Math.PI) * 180.0;
@@ -1740,9 +1742,11 @@ export class TrainrunSectionsView {
     const numberOfStops = trainrunSection.getNumberOfStops();
     const path = trainrunSection.getPath();
 
-    const [s1, t1] = orthogonal
-      ? OrthogonalTrainrunSectionRouter.getMainSegment(trainrunSection)
-      : [path[1], path[2]];
+    const [s1, t1] =
+      trainrunSection.getRoutedMainSegment() ??
+      (orthogonal
+        ? OrthogonalTrainrunSectionRouter.getMainSegment(trainrunSection)
+        : [path[1], path[2]]);
 
     let startPosition = s1;
     let lineOrientationVector = Vec2D.sub(t1, startPosition);
@@ -1845,8 +1849,9 @@ export class TrainrunSectionsView {
 
     const filteredTrainrunSections = trainrunSections.filter(
       (trainrunSection: TrainrunSection) =>
-        this.editorView.doCullCheckPositionsInViewport(trainrunSection.getPath()) &&
-        this.filterTrainrunSectionToDisplay(trainrunSection),
+        this.editorView.doCullCheckPositionsInViewport(
+          trainrunSection.getRoutedPath() ?? trainrunSection.getPath(),
+        ) && this.filterTrainrunSectionToDisplay(trainrunSection),
     );
 
     const group = this.trainrunSectionGroup
@@ -2344,10 +2349,11 @@ export class TrainrunSectionsView {
       notFilteringTargetNode;
 
     let retPath: Vec2D[] = [];
-    if (ts.getRoutedMainSegment()) {
+    const routedPath = ts.getRoutedPath();
+    if (routedPath) {
       const startIndex = notFilteringSourceNode ? 0 : 1;
-      const endIndex = notFilteringTargetNode ? path.length : path.length - 1;
-      retPath = path.slice(startIndex, endIndex).map((point) => point.copy());
+      const endIndex = notFilteringTargetNode ? routedPath.length : routedPath.length - 1;
+      retPath = routedPath.slice(startIndex, endIndex).map((point) => point.copy());
     } else {
       if (notFilteringSourceNode) {
         retPath.push(path[0].copy());

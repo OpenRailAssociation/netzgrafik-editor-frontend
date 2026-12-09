@@ -25,6 +25,7 @@ import {LevelOfDetailService} from "../../../services/ui/level.of.detail.service
 import {ViewportCullService} from "../../../services/ui/viewport.cull.service";
 import {PositionTransformationService} from "../../../services/util/position.transformation.service";
 import {AutoLayoutService} from "src/app/services/util/auto-layout.service";
+import {SimpleTrainrunSectionRouter} from "../../../services/util/trainrunsection.routing";
 
 describe("TrainrunSection-View", () => {
   let dataService: DataService;
@@ -172,6 +173,49 @@ describe("TrainrunSection-View", () => {
 
     controller.bindViewToServices();
     editorView = controller.editorView;
+  });
+
+  it("keeps node time positions on their endpoint legs while rendering a corridor route", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    SimpleTrainrunSectionRouter.setTrafficSideType("leftHand");
+    const ts = trainrunSectionService.getTrainrunSectionFromId(4);
+    const source = new Vec2D(0, 0);
+    const sourceLeg = new Vec2D(0, 64);
+    const targetLeg = new Vec2D(236, 200);
+    const target = new Vec2D(300, 200);
+    const route = [source, sourceLeg, new Vec2D(50, 200), targetLeg, target];
+    const mainSegment: [Vec2D, Vec2D] = [new Vec2D(50, 200), targetLeg];
+
+    ts.setRoutedPath(route, [source, sourceLeg, targetLeg, target], mainSegment);
+
+    expect(ts.getPath()).toEqual([source, sourceLeg, targetLeg, target]);
+    expect(ts.getRoutedPath()).toEqual(route);
+    expect(ts.getDto().path.path).toEqual([
+      {x: 0, y: 0},
+      {x: 0, y: 64},
+      {x: 236, y: 200},
+      {x: 300, y: 200},
+    ]);
+    expect(ts.getTextPositionX(TrainrunSectionText.SourceDeparture)).toBe(12);
+    expect(ts.getTextPositionY(TrainrunSectionText.SourceDeparture)).toBe(46);
+    expect(ts.getTextPositionX(TrainrunSectionText.SourceArrival)).toBe(-12);
+    expect(ts.getTextPositionY(TrainrunSectionText.SourceArrival)).toBe(18);
+    expect(ts.getTextPositionX(TrainrunSectionText.TargetArrival)).toBe(282);
+    expect(ts.getTextPositionY(TrainrunSectionText.TargetArrival)).toBe(188);
+    expect(ts.getTextPositionX(TrainrunSectionText.TargetDeparture)).toBe(254);
+    expect(ts.getTextPositionY(TrainrunSectionText.TargetDeparture)).toBe(212);
+    expect(ts.getTextPositionX(TrainrunSectionText.TrainrunSectionTravelTime)).toBe(143);
+    expect(
+      TrainrunSectionsView.translateAndRotateText(
+        ts,
+        TrainrunSectionText.TrainrunSectionTravelTime,
+      ),
+    ).toContain("rotate(0, 0,0)");
+    spyOn(editorView, "isTemporaryDisableFilteringOfItemsInViewEnabled").and.returnValue(true);
+    expect(editorView.trainrunSectionsView["transformPath"](ts)).toEqual(route);
+
+    ts.routeEdgeAndPlaceText();
+    expect(ts.getRoutedPath()).toBeNull();
   });
 
   it("TrainrunSectionsView.translateAndRotateText - TrainrunSectionName", () => {

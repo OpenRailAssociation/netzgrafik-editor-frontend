@@ -242,6 +242,7 @@ export class EditorView implements SVGMouseControllerObserver {
       this.trainrunSectionPreviewLineView,
       this.positionTransformationService,
       this.autoLayoutService,
+      this.corridorView,
     );
   }
 
@@ -894,6 +895,13 @@ export class EditorView implements SVGMouseControllerObserver {
   }
 
   refreshTrainrunSections() {
+    this.trainrunSectionService.trainrunSectionsUpdated();
+  }
+
+  refreshAfterCorridorChange() {
+    this.nodeService.nodesUpdated();
+    this.nodeService.connectionsUpdated();
+    this.nodeService.transitionsUpdated();
     this.trainrunSectionService.trainrunSectionsUpdated();
   }
 

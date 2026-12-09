@@ -59,6 +59,7 @@ export class TrainrunSection {
   private specificTrainrunSectionFrequencyId: number;
   private path: PathDto;
   private pathVec2D: Vec2D[];
+  private routedPath: Vec2D[] | null = null;
   private routedMainSegment: [Vec2D, Vec2D] | null = null;
   private warnings: WarningDto[];
 
@@ -758,6 +759,7 @@ export class TrainrunSection {
   }
 
   routeEdgeAndPlaceText() {
+    this.routedPath = null;
     this.routedMainSegment = null;
     this.pathVec2D = SimpleTrainrunSectionRouter.routeTrainrunSection(
       this.sourceNode,
@@ -785,8 +787,13 @@ export class TrainrunSection {
     );
   }
 
-  setRoutedPath(path: Vec2D[], mainSegment: [Vec2D, Vec2D]) {
-    this.pathVec2D = path.map((point) => point.copy());
+  setRoutedPath(
+    path: Vec2D[],
+    endpointPath: [Vec2D, Vec2D, Vec2D, Vec2D],
+    mainSegment: [Vec2D, Vec2D],
+  ) {
+    this.routedPath = path.map((point) => point.copy());
+    this.pathVec2D = endpointPath.map((point) => point.copy());
     this.routedMainSegment = [mainSegment[0].copy(), mainSegment[1].copy()];
     const direction = Vec2D.sub(mainSegment[1], mainSegment[0]);
     const textDirection =
@@ -797,11 +804,34 @@ export class TrainrunSection {
       mainSegment[1],
       Vec2D.add(mainSegment[1], textDirection),
     ];
-    this.path.textPositions = SimpleTrainrunSectionRouter.placeTextOnTrainrunSection(
+    const sourcePort = this.sourceNode.getPort(this.sourcePortId);
+    const textPositions = SimpleTrainrunSectionRouter.placeTextOnTrainrunSection(
       textPath,
-      this.sourceNode.getPort(this.sourcePortId),
+      sourcePort,
       mainSegment[0].getX() === mainSegment[1].getX(),
     );
+    const endpointPositions = SimpleTrainrunSectionRouter.placeTextOnTrainrunSection(
+      this.pathVec2D,
+      sourcePort,
+    );
+    const [, , targetLeg, target] = this.pathVec2D;
+    const targetPositions = SimpleTrainrunSectionRouter.placeTextOnTrainrunSection(
+      [targetLeg, target, targetLeg, target],
+      sourcePort,
+    );
+    textPositions[TrainrunSectionText.SourceArrival] =
+      endpointPositions[TrainrunSectionText.SourceArrival];
+    textPositions[TrainrunSectionText.SourceDeparture] =
+      endpointPositions[TrainrunSectionText.SourceDeparture];
+    textPositions[TrainrunSectionText.TargetArrival] =
+      targetPositions[TrainrunSectionText.TargetArrival];
+    textPositions[TrainrunSectionText.TargetDeparture] =
+      targetPositions[TrainrunSectionText.TargetDeparture];
+    this.path.textPositions = textPositions;
+  }
+
+  getRoutedPath(): Vec2D[] | null {
+    return this.routedPath;
   }
 
   getRoutedMainSegment(): [Vec2D, Vec2D] | null {

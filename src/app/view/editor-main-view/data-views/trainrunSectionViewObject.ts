@@ -184,7 +184,7 @@ export class TrainrunSectionViewObject {
       key += "_" + editorView.checkFilterNode(data.node);
     });
 
-    d.getPath().forEach((p) => {
+    (d.getRoutedPath() ?? d.getPath()).forEach((p) => {
       key += p.toString();
     });
     return key;
