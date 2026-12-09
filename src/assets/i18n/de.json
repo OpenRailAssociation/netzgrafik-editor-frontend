@@ -180,6 +180,18 @@
       }
     },
     "view": {
+      "editor-main-view": {
+        "corridor": {
+          "delete": {
+            "title": "Korridor löschen",
+            "confirm": "Sollen die ausgewählten Korridorsegmente und alle zugehörigen Zuglaufabschnitte gelöscht werden?",
+            "changed": "Der Korridor wurde geändert. Bitte versuche erneut, ihn zu löschen."
+          },
+          "reattach": {
+            "same-node": "Die beiden Enden eines Korridorsegments müssen unterschiedliche Knoten sein."
+          }
+        }
+      },
       "card-grid": {
         "card": {
           "open": "Öffnen"

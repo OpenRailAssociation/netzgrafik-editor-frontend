@@ -1,4 +1,9 @@
-import {buildCorridorPaths, corridorPathToSegments, createCorridorBandPath} from "./corridor.path";
+import {
+  buildCorridorPaths,
+  corridorPathToSegments,
+  createCorridorBandPath,
+  createCorridorBundlePath,
+} from "./corridor.path";
 import {Vec2D} from "../../../utils/vec2D";
 
 describe("createCorridorBandPath", () => {
@@ -21,6 +26,29 @@ describe("createCorridorBandPath", () => {
     expect(path.isPointInFill(new DOMPoint(95, 5))).toBe(true);
     expect(path.isPointInFill(new DOMPoint(105, -5))).toBe(true);
     expect(path.isPointInFill(new DOMPoint(115, -15))).toBe(false);
+    svg.remove();
+  });
+
+  it("covers every lane in either direction without including an adjacent corridor", () => {
+    const data = createCorridorBundlePath(
+      [
+        [new Vec2D(0, 0), new Vec2D(100, 0)],
+        [new Vec2D(100, 32), new Vec2D(0, 32)],
+        [new Vec2D(0, 64), new Vec2D(100, 64)],
+      ],
+      32,
+    );
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", data);
+    svg.appendChild(path);
+    document.body.appendChild(svg);
+    [0, 15, 17, 32, 47, 49, 64].forEach((y) => {
+      expect(path.isPointInFill(new DOMPoint(50, y)))
+        .withContext(`y=${y}`)
+        .toBe(true);
+    });
+    expect(path.isPointInFill(new DOMPoint(50, 81))).toBe(false);
     svg.remove();
   });
 });

@@ -178,7 +178,7 @@ describe("Transitions-View", () => {
     new TransitionsView(editorView);
   });
 
-  it("keeps corridor transition bands hidden outside corridor mode", () => {
+  it("shows regular transition lines outside corridor mode", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const transition = nodeService
       .getNodes()
@@ -195,10 +195,8 @@ describe("Transitions-View", () => {
     view.setGroup(svg.append("g"));
     view.createTransitions([transition], null, [], false);
 
-    expect(svg.select("path.corridor-transition-band").attr("display")).toBe("none");
-    expect(
-      svg.select("path.transition_line:not(.corridor-transition-band)").attr("display"),
-    ).toBeNull();
+    expect(svg.select("path.corridor-transition-band").empty()).toBe(true);
+    expect(svg.select("path.transition_line").attr("display")).toBeNull();
     svg.remove();
   });
 

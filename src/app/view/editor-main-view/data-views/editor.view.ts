@@ -221,7 +221,7 @@ export class EditorView implements SVGMouseControllerObserver {
     );
     this.multiSelectRenderer = new MultiSelectRenderer();
     this.notesView = new NotesView(this);
-    this.corridorView = new CorridorView(this);
+    this.corridorView = new CorridorView(this, uiInteractionService);
     this.autoLayoutService = new AutoLayoutService(
       this.nodeService,
       this.uiInteractionService,

@@ -204,6 +204,101 @@ describe("virtual trainrun-section routing", () => {
     expect(layout.height).toBe(NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT);
   });
 
+  it("orders elbow ports using the normal node crossing rules", () => {
+    const cases = [
+      {previous: new Vec2D(0, 80), next: new Vec2D(160, 320)},
+      {previous: new Vec2D(160, 0), next: new Vec2D(320, 80)},
+    ];
+    cases.forEach(({previous, next}) => {
+      const layout = CorridorRouter.layoutVirtualNode(
+        drawNode,
+        [1, 2, 3].map((id) => ({
+          sectionId: id,
+          trainrunId: id,
+          previousPosition: previous,
+          nextPosition: next,
+        })),
+      );
+      const first = layout.portIndicesBySectionId.get(1);
+      const last = layout.portIndicesBySectionId.get(3);
+      expect(first.incomingPortIndex - last.incomingPortIndex).toBe(
+        last.outgoingPortIndex - first.outgoingPortIndex,
+      );
+      expect(Math.abs(first.incomingPortIndex - last.incomingPortIndex)).toBe(2);
+    });
+  });
+
+  it("groups ports by neighboring side for a same-side turn", () => {
+    const layout = CorridorRouter.layoutVirtualNode(
+      drawNode,
+      [1, 2, 3].map((id) => ({
+        sectionId: id,
+        trainrunId: id,
+        previousPosition: new Vec2D(60, 400),
+        nextPosition: new Vec2D(260, 400),
+      })),
+    );
+    const ports = [1, 2, 3].map((id) => layout.portIndicesBySectionId.get(id));
+    expect(ports.every((port) => port.incomingAlignment === PortAlignment.Bottom)).toBe(true);
+    expect(ports.every((port) => port.outgoingAlignment === PortAlignment.Bottom)).toBe(true);
+    expect(ports.map((port) => port.incomingPortIndex)).toEqual([0, 1, 2]);
+    expect(ports.map((port) => port.outgoingPortIndex)).toEqual([5, 4, 3]);
+  });
+
+  it("preserves the sorted bundle between consecutive DrawNodes", () => {
+    const firstPosition = new Vec2D(200, 200);
+    const secondPosition = new Vec2D(400, 200);
+    const ids = [1, 2, 3];
+    const first = CorridorRouter.layoutVirtualNode(
+      firstPosition,
+      ids.map((id) => ({
+        sectionId: id,
+        trainrunId: id,
+        previousPosition: new Vec2D(200, 0),
+        nextPosition: secondPosition,
+      })),
+    );
+    const firstOutgoing = new Map(
+      ids.map((id) => [id, first.portIndicesBySectionId.get(id).outgoingPortIndex]),
+    );
+    const second = CorridorRouter.layoutVirtualNode(
+      secondPosition,
+      ids.map((id) => ({
+        sectionId: id,
+        trainrunId: id,
+        previousPosition: firstPosition,
+        nextPosition: new Vec2D(400, 400),
+      })),
+      {position: firstPosition, portIndicesBySectionId: firstOutgoing},
+    );
+    ids.forEach((id) => {
+      expect(second.portIndicesBySectionId.get(id).incomingPortIndex).toBe(firstOutgoing.get(id));
+    });
+  });
+
+  it("reassigns both virtual ports when a DrawNode is moved around its neighbors", () => {
+    const previousPosition = new Vec2D(0, 0);
+    const nextPosition = new Vec2D(300, 0);
+    const cases = [
+      {position: new Vec2D(150, 200), incoming: PortAlignment.Top, outgoing: PortAlignment.Top},
+      {
+        position: new Vec2D(150, -200),
+        incoming: PortAlignment.Bottom,
+        outgoing: PortAlignment.Bottom,
+      },
+      {position: new Vec2D(150, 0), incoming: PortAlignment.Left, outgoing: PortAlignment.Right},
+      {position: new Vec2D(-200, 0), incoming: PortAlignment.Right, outgoing: PortAlignment.Right},
+    ];
+    cases.forEach(({position, incoming, outgoing}) => {
+      const layout = CorridorRouter.layoutVirtualNode(position, [
+        {sectionId: 1, trainrunId: 1, previousPosition, nextPosition},
+      ]);
+      const ports = layout.portIndicesBySectionId.get(1);
+      expect(ports.incomingAlignment).toBe(incoming);
+      expect(ports.outgoingAlignment).toBe(outgoing);
+    });
+  });
+
   it("connects bottom virtual ports at the DrawNode boundary", () => {
     const height = 3 * NODE_PIN_SPAN;
     const route = CorridorRouter.routeThroughVirtualNodesWithParts(

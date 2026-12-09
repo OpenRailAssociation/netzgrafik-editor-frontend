@@ -9,6 +9,11 @@ import {TrainrunSection} from "../../models/trainrunsection.model";
 import {Vec2D} from "../../utils/vec2D";
 import {OrthogonalTrainrunSectionRouter} from "./trainrunsection.orthogonal";
 import {
+  reorderNodePorts,
+  type PortOrderingNeighbor,
+  type PortOrderingPort,
+} from "./port-ordering.algo";
+import {
   SimpleTrainrunSectionRouter,
   TrainrunSectionRoutingNode,
   TrainrunSectionRoutingPort,
@@ -172,51 +177,105 @@ export class CorridorRouter {
     return {path, linkPaths, transitionPaths};
   }
 
-  static layoutVirtualNode(position: Vec2D, passages: VirtualNodePassage[]): VirtualNodeLayout {
-    const requestsByAlignment = new Map<
-      PortAlignment,
-      Array<{sectionId: number; trainrunId: number; role: "incoming" | "outgoing"}>
-    >();
+  static layoutVirtualNode(
+    position: Vec2D,
+    passages: VirtualNodePassage[],
+    orderedNeighbor?: {position: Vec2D; portIndicesBySectionId: ReadonlyMap<number, number>},
+  ): VirtualNodeLayout {
+    const ports: PortOrderingPort[] = [];
+    const transitions: Array<{
+      getPortId1(): number;
+      getPortId2(): number;
+      getOppositePort(portId: number): number;
+    }> = [];
+    const neighbors = new Map<string, PortOrderingNeighbor>();
     const portIndicesBySectionId = new Map<number, VirtualNodePortIndices>();
 
     passages.forEach((passage) => {
       const incomingAlignment = this.getPortAlignment(position, passage.previousPosition);
       const outgoingAlignment = this.getPortAlignment(position, passage.nextPosition);
-      const addRequest = (alignment: PortAlignment, role: "incoming" | "outgoing") => {
-        const requests = requestsByAlignment.get(alignment) ?? [];
-        requests.push({sectionId: passage.sectionId, trainrunId: passage.trainrunId, role});
-        requestsByAlignment.set(alignment, requests);
-      };
-      addRequest(incomingAlignment, "incoming");
-      addRequest(outgoingAlignment, "outgoing");
-      portIndicesBySectionId.set(passage.sectionId, {
+      const indices: VirtualNodePortIndices = {
         incomingAlignment,
         outgoingAlignment,
         incomingPortIndex: -1,
         outgoingPortIndex: -1,
+      };
+      portIndicesBySectionId.set(passage.sectionId, indices);
+      const addPort = (
+        alignment: PortAlignment,
+        neighborPosition: Vec2D,
+        role: "incoming" | "outgoing",
+      ) => {
+        const key = `${neighborPosition.getX()},${neighborPosition.getY()}`;
+        let neighbor = neighbors.get(key);
+        if (!neighbor) {
+          const neighborId = neighbors.size + 1;
+          neighbor = {
+            getId: () => neighborId,
+            getPositionX: () => neighborPosition.getX(),
+            getPositionY: () => neighborPosition.getY(),
+            getPorts: () =>
+              orderedNeighbor && Vec2D.equal(neighborPosition, orderedNeighbor.position)
+                ? [...orderedNeighbor.portIndicesBySectionId].map(([sectionId, index]) => ({
+                    getTrainrunSectionId: () => sectionId,
+                    getPositionIndex: () => index,
+                  }))
+                : [],
+          };
+          neighbors.set(key, neighbor);
+        }
+        const id = ports.length;
+        ports.push({
+          getId: () => id,
+          getPositionAlignment: () => alignment,
+          getPositionIndex: () =>
+            role === "incoming" ? indices.incomingPortIndex : indices.outgoingPortIndex,
+          setPositionIndex: (index) => {
+            if (role === "incoming") {
+              indices.incomingPortIndex = index;
+            } else {
+              indices.outgoingPortIndex = index;
+            }
+          },
+          getTrainrunSectionId: () => passage.sectionId,
+          getTrainrunSection: () => ({getTrainrunId: () => passage.trainrunId}),
+          getOppositeNode: () => neighbor,
+        });
+        return id;
+      };
+      const incomingId = addPort(incomingAlignment, passage.previousPosition, "incoming");
+      const outgoingId = addPort(outgoingAlignment, passage.nextPosition, "outgoing");
+      transitions.push({
+        getPortId1: () => incomingId,
+        getPortId2: () => outgoingId,
+        getOppositePort: (id) => (id === incomingId ? outgoingId : incomingId),
       });
     });
 
+    const neighborKey = orderedNeighbor
+      ? `${orderedNeighbor.position.getX()},${orderedNeighbor.position.getY()}`
+      : null;
+    const orderedNeighborId = neighborKey ? neighbors.get(neighborKey)?.getId() : undefined;
+    reorderNodePorts(
+      {
+        getId: () => 0,
+        getPorts: () => ports,
+        getPort: (id) => {
+          const port = ports[id];
+          if (!port) {
+            throw new Error(`Missing virtual-node port ${id}`);
+          }
+          return port;
+        },
+        getTransitions: () => transitions,
+      },
+      orderedNeighborId === undefined ? new Set() : new Set([orderedNeighborId]),
+    );
+
     const portCounts = new Map<PortAlignment, number>();
-    requestsByAlignment.forEach((requests, alignment) => {
-      requests.sort(
-        (first, second) =>
-          first.trainrunId - second.trainrunId ||
-          first.sectionId - second.sectionId ||
-          (first.role === "incoming" ? 0 : 1) - (second.role === "incoming" ? 0 : 1),
-      );
-      portCounts.set(alignment, requests.length);
-      requests.forEach((request, positionIndex) => {
-        const ports = portIndicesBySectionId.get(request.sectionId);
-        if (!ports) {
-          throw new Error(`Missing virtual-node ports for trainrun section ${request.sectionId}`);
-        }
-        if (request.role === "incoming") {
-          ports.incomingPortIndex = positionIndex;
-        } else {
-          ports.outgoingPortIndex = positionIndex;
-        }
-      });
+    ports.forEach((port) => {
+      const alignment = port.getPositionAlignment();
+      portCounts.set(alignment, (portCounts.get(alignment) ?? 0) + 1);
     });
 
     const {width, height} = this.getVirtualNodeSize(portCounts);

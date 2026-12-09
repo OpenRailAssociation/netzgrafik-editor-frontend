@@ -66,6 +66,10 @@ export function createCorridorBandPath(
   return path;
 }
 
+export function createCorridorBundlePath(routes: Vec2D[][], laneWidth: number): string {
+  return routes.map((route) => createCorridorBandPath(route, laneWidth, laneWidth)).join("");
+}
+
 export function buildCorridorPaths(
   graph: Map<number, Set<number>>,
   endNodeIds: Set<number>,
