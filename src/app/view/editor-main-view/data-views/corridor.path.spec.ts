@@ -61,20 +61,7 @@ describe("buildCorridorPaths", () => {
       [3, new Set([2])],
     ]);
 
-    expect(buildCorridorPaths(graph, new Set())).toEqual([[1, 2, 3]]);
-  });
-
-  it("splits the corridor at an intermediate train end", () => {
-    const graph = new Map([
-      [1, new Set([2])],
-      [2, new Set([1, 3])],
-      [3, new Set([2])],
-    ]);
-
-    expect(buildCorridorPaths(graph, new Set([2]))).toEqual([
-      [1, 2],
-      [2, 3],
-    ]);
+    expect(buildCorridorPaths(graph)).toEqual([[1, 2, 3]]);
   });
 
   it("supports networks while representing every node pair with one segment", () => {
@@ -85,7 +72,7 @@ describe("buildCorridorPaths", () => {
       [4, new Set([1, 2])],
     ]);
 
-    const paths = buildCorridorPaths(graph, new Set());
+    const paths = buildCorridorPaths(graph);
     const segmentKeys = paths.flatMap((path) =>
       path.slice(1).map((nodeId, index) => {
         const [first, second] = [path[index], nodeId].sort((a, b) => a - b);
@@ -107,7 +94,7 @@ describe("buildCorridorPaths", () => {
       [6, new Set([5])],
     ]);
 
-    expect(buildCorridorPaths(graph, new Set())).toEqual([
+    expect(buildCorridorPaths(graph)).toEqual([
       [1, 2],
       [2, 3, 4],
       [2, 5, 6],
@@ -122,7 +109,7 @@ describe("buildCorridorPaths", () => {
       [4, new Set([2])],
     ]);
 
-    expect(buildCorridorPaths(graph, new Set())).toEqual([
+    expect(buildCorridorPaths(graph)).toEqual([
       [1, 2],
       [2, 3],
       [2, 4],

@@ -1079,38 +1079,41 @@ export class TrainrunSectionsView {
     arrowType: "DIRECTION" | "SYMMETRY",
   ) {
     const positions = trainrunSection.getPath();
-    const isTargetRightOrBottom = TrainrunsectionHelper.isTargetRightOrBottom(trainrunSection);
-
-    // Use the first segment of the section to determine the direction
-    const xDiff = positions[1].getX() - positions[0].getX();
-    const yDiff = positions[1].getY() - positions[0].getY();
-
-    // Compute angle
-    let angle: number;
-    if (xDiff === 0) {
-      angle = yDiff > 0 && isTargetRightOrBottom ? 90 : -90;
-    } else {
-      angle = xDiff > 0 && isTargetRightOrBottom ? 0 : 180;
+    const beginning = arrowLocation === "BEGINNING";
+    if (arrowType === "SYMMETRY") {
+      const isTargetRightOrBottom = TrainrunsectionHelper.isTargetRightOrBottom(trainrunSection);
+      const xDiff = positions[1].getX() - positions[0].getX();
+      const yDiff = positions[1].getY() - positions[0].getY();
+      const angle =
+        xDiff === 0
+          ? yDiff > 0 && isTargetRightOrBottom
+            ? 90
+            : -90
+          : xDiff > 0 && isTargetRightOrBottom
+            ? 0
+            : 180;
+      const offset = (isTargetRightOrBottom === beginning ? -1 : 1) * 32;
+      const anchor = positions[beginning ? 1 : 2];
+      const x = anchor.getX() + (xDiff === 0 ? 0 : offset);
+      const y = anchor.getY() + (xDiff === 0 ? offset : 0);
+      return `translate(${x},${y}) rotate(${angle})`;
     }
 
-    // Set arrow offset values : positions[1] and positions[2] are
-    // the 2 intermediate points where the sections change direction
-    let arrowOffset: [number, number];
-    if (isTargetRightOrBottom) {
-      arrowOffset = arrowType === "DIRECTION" ? [-44, 20] : [-32, 32];
-    } else {
-      arrowOffset = arrowType === "DIRECTION" ? [44, -20] : [32, -32];
-    }
-    let x, y: number;
-    if (arrowLocation === "BEGINNING") {
-      x = positions[1].getX() + (xDiff === 0 ? 0 : arrowOffset[0]);
-      y = positions[1].getY() + (xDiff === 0 ? arrowOffset[0] : 0);
-    } else {
-      x = positions[2].getX() + (xDiff === 0 ? 0 : arrowOffset[1]);
-      y = positions[2].getY() + (xDiff === 0 ? arrowOffset[1] : 0);
-    }
+    const endpoint = beginning ? positions[0] : positions[positions.length - 1];
+    const route = trainrunSection.getRoutedPath() ?? positions;
+    const candidates = beginning ? route.slice(1) : route.slice(0, -1).reverse();
+    const adjacent = candidates.find((point) => !Vec2D.equal(point, endpoint)) ?? endpoint;
+    const direction = Vec2D.normalize(
+      beginning ? Vec2D.sub(adjacent, endpoint) : Vec2D.sub(endpoint, adjacent),
+    );
+    const angle = (Math.atan2(direction.getY(), direction.getX()) * 180) / Math.PI;
+    const offset = beginning ? -44 : 20;
+    const anchor = positions[beginning ? 1 : 2];
+    const position = Vec2D.equal(anchor, endpoint)
+      ? Vec2D.add(endpoint, Vec2D.scale(direction, beginning ? 20 : -44))
+      : Vec2D.add(anchor, Vec2D.scale(direction, offset));
 
-    return `translate(${x},${y}) rotate(${angle})`;
+    return `translate(${position.getX()},${position.getY()}) rotate(${angle})`;
   }
 
   /**

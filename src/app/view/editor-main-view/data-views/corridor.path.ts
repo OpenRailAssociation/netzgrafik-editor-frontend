@@ -70,11 +70,8 @@ export function createCorridorBundlePath(routes: Vec2D[][], laneWidth: number): 
   return routes.map((route) => createCorridorBandPath(route, laneWidth, laneWidth)).join("");
 }
 
-export function buildCorridorPaths(
-  graph: Map<number, Set<number>>,
-  endNodeIds: Set<number>,
-): number[][] {
-  const isBoundary = (nodeId: number) => graph.get(nodeId)?.size !== 2 || endNodeIds.has(nodeId);
+export function buildCorridorPaths(graph: Map<number, Set<number>>): number[][] {
+  const isBoundary = (nodeId: number) => graph.get(nodeId)?.size !== 2;
   const visitedEdges = new Set<string>();
   const paths: number[][] = [];
   const edgeKey = (firstNodeId: number, secondNodeId: number) =>
@@ -154,6 +151,7 @@ export function corridorPathToSegments(corridor: CorridorDto): CorridorDto[] {
           sourcePosition: {...normalizedPoints[0].position},
           targetPosition: {...normalizedPoints[normalizedPoints.length - 1].position},
           drawNodes: normalizedPoints.slice(1, -1).map((point) => ({...point.position})),
+          ...(corridor.manual === undefined ? {} : {manual: corridor.manual}),
         });
       }
     }

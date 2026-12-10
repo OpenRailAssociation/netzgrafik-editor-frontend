@@ -333,6 +333,7 @@ export interface CorridorSegmentDto {
   sourcePosition: PointDto;
   targetPosition: PointDto;
   drawNodes: PointDto[];
+  manual?: boolean;
 }
 
 export interface CorridorDto extends CorridorSegmentDto {

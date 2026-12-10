@@ -20,6 +20,7 @@ import {Node} from "../../models/node.model";
 import {ConnectionDto, PortDto} from "../../data-structures/technical.data.structures";
 import {NoteService} from "./note.service";
 import {Note} from "../../models/note.model";
+import {corridorPathToSegments} from "../../view/editor-main-view/data-views/corridor.path";
 
 @Injectable({
   providedIn: "root",
@@ -48,6 +49,7 @@ export class CopyService implements OnDestroy {
     this.filterTrainrunSection(copiedNetzgrafik);
     this.filterNote(copiedNetzgrafik);
     this.filterMultiSelected(copiedNetzgrafik);
+    this.filterCorridors(copiedNetzgrafik);
     this.removeEmptyTrainruns(copiedNetzgrafik);
     this.removeConnections(copiedNetzgrafik);
     this.saveCopiedDataToLocalStorage(copiedNetzgrafik);
@@ -158,6 +160,24 @@ export class CopyService implements OnDestroy {
     );
   }
 
+  private filterCorridors(copiedNetzgrafik: NetzgrafikDto) {
+    if (!copiedNetzgrafik.topology) {
+      return;
+    }
+    const nodeIds = new Set(copiedNetzgrafik.nodes.map((node) => node.id));
+    const existingNodeIds = new Set(this.nodeService.getNodes().map((node) => node.getId()));
+    const allNodesCopied = [...existingNodeIds].every((id) => nodeIds.has(id));
+    copiedNetzgrafik.topology.corridors = copiedNetzgrafik.topology.corridors
+      .flatMap((corridor) => corridorPathToSegments(corridor))
+      .filter((corridor) => {
+        const endpoints = [corridor.sourceNodeId, corridor.targetNodeId];
+        return (
+          endpoints.every((id) => nodeIds.has(id) || !existingNodeIds.has(id)) &&
+          (allNodesCopied || endpoints.some((id) => nodeIds.has(id)))
+        );
+      });
+  }
+
   private removeConnections(copiedNetzgrafik: NetzgrafikDto) {
     copiedNetzgrafik.nodes.forEach((n: NodeDto) => {
       n.connections = n.connections.filter((c: ConnectionDto) => {
@@ -181,6 +201,7 @@ export class CopyService implements OnDestroy {
       this.undoService.pushCurrentVersion(true);
       this.dataService.insertCopyNetzgrafikDto(netzgrafik);
       this.nodeService.unselectAllNodes();
+      this.undoService.recordCurrentVersion();
     }
   }
 

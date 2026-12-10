@@ -429,6 +429,25 @@ export class EditorKeyEvents {
     return false;
   }
 
+  handleCorridorCopyShortcut(event: KeyboardEvent): boolean {
+    if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
+      return false;
+    }
+    switch (event.code) {
+      case "KeyA":
+        this.onSelectAll();
+        return true;
+      case "KeyC":
+        this.onCopyAllVisibleElementsToCopyCache();
+        return true;
+      case "KeyV":
+        this.onInsertAllVisibleElementsFromCopyCache();
+        return true;
+      default:
+        return false;
+    }
+  }
+
   private onInsertAllVisibleElementsFromCopyCache(): boolean {
     if (!this.trainrunSectionPreviewLineView.getVariantIsWritable()) {
       return true;
@@ -718,7 +737,8 @@ export class EditorKeyEvents {
   private onSelectAll(): boolean {
     if (
       this.uiInteractionService.getEditorMode() === EditorMode.MultiNodeMoving ||
-      this.uiInteractionService.getEditorMode() === EditorMode.NetzgrafikEditing
+      this.uiInteractionService.getEditorMode() === EditorMode.NetzgrafikEditing ||
+      this.uiInteractionService.getEditorMode() === EditorMode.CorridorEditing
     ) {
       this.uiInteractionService.setEditorMode(EditorMode.MultiNodeMoving);
       this.noteService.getNotes().forEach((n: Note) => {

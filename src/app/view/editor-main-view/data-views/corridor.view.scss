@@ -10,15 +10,51 @@
 }
 
 ::ng-deep path.corridor-band.selected,
+::ng-deep path.corridor-node-band.selected {
+  opacity: 0.75;
+}
+
 ::ng-deep path.corridor-band.hover,
-::ng-deep path.corridor-node-band.selected,
 ::ng-deep path.corridor-node-band.hover {
   opacity: 1;
+}
+
+::ng-deep g.corridor-drawnode.hover rect.corridor-drawnode-area {
+  stroke: $COLOR_Edit;
+  stroke-width: 6px;
+  stroke-opacity: 1;
 }
 
 ::ng-deep path.corridor-hit-area:hover {
   fill: $COLOR_Edit;
   fill-opacity: 0.25;
+}
+
+::ng-deep path.corridor-band.dragging {
+  fill: $COLOR_GRAYEDOUT;
+  opacity: 1;
+}
+
+::ng-deep g.corridor-trainrun.dragging path,
+::ng-deep g.corridor-drawnode.dragging path {
+  stroke: $COLOR_GRAYEDOUT;
+  opacity: 1;
+}
+
+::ng-deep g.corridor-trainrun.dragging text {
+  fill: $COLOR_GRAYEDOUT;
+  stroke: $COLOR_GRAYEDOUT;
+  opacity: 1;
+}
+
+::ng-deep g.corridor-drawnode.dragging rect.corridor-drawnode-area {
+  fill: $COLOR_GRAYEDOUT;
+  fill-opacity: 1;
+  stroke: none;
+}
+
+::ng-deep path.corridor-hit-area.dragging:hover {
+  fill: transparent;
 }
 
 ::ng-deep polygon.corridor-transition-pin.hover {
@@ -27,7 +63,7 @@
   stroke-width: 2.5px;
 }
 
-::ng-deep circle.corridor-endpoint-hit-area {
+::ng-deep rect.corridor-endpoint-hit-area {
   cursor: grab;
 }
 

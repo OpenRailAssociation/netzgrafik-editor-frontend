@@ -258,6 +258,73 @@ describe("Transitions-View", () => {
     );
   });
 
+  it("uses pasted corridor geometry for routing on the final section update", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const node = nodeService.getNodeFromId(1);
+    const transition = node.getTransitions().find((item) => item.getId() === 0);
+    const port = node.getPort(transition.getPortId1());
+    dataService.setTopologyData({
+      corridors: [
+        {
+          sourceNodeId: 0,
+          targetNodeId: 1,
+          sourcePosition: {x: 32, y: 32},
+          targetPosition: {x: 320, y: 32},
+          drawNodes: [{x: 350, y: 300}],
+        },
+      ],
+    });
+    copyService.copyCurrentVisibleNetzgrafik();
+    dataService.setTopologyData({corridors: []});
+    const subscription = trainrunSectionService.trainrunSections.subscribe((sections) => {
+      editorView.corridorView.prepareRouting(sections);
+    });
+    expect(editorView.corridorView.getRoutingPort(node, port)).toBe(port);
+    dataService.setTopologyData({corridors: []});
+
+    copyService.insertCopiedNetzgrafik();
+
+    expect(editorView.corridorView.getRoutingPort(node, port)).not.toBe(port);
+    subscription.unsubscribe();
+  });
+
+  it("uses a single existing corridor for multiple train sections on JSON load", () => {
+    const netzgrafik = NetzgrafikUnitTesting.getUnitTestNetzgrafik();
+    netzgrafik.topology = {
+      corridors: [
+        {
+          sourceNodeId: 0,
+          targetNodeId: 1,
+          sourcePosition: {x: 32, y: 32},
+          targetPosition: {x: 320, y: 32},
+          drawNodes: [{x: 350, y: 300}],
+        },
+      ],
+    };
+    dataService.loadNetzgrafikDto(netzgrafik);
+
+    editorView.corridorView.prepareRouting(trainrunSectionService.getTrainrunSections());
+
+    const matching = dataService
+      .getTopologyData()
+      .corridors.filter((corridor) =>
+        [corridor.sourceNodeId, corridor.targetNodeId]
+          .sort((a, b) => a - b)
+          .every((id, i) => id === i),
+      );
+    expect(matching.length).toBe(1);
+    expect(matching[0].drawNodes).toEqual([{x: 350, y: 300}]);
+    const sections = trainrunSectionService
+      .getTrainrunSections()
+      .filter((section) =>
+        [section.getSourceNodeId(), section.getTargetNodeId()]
+          .sort((a, b) => a - b)
+          .every((id, i) => id === i),
+      );
+    expect(sections.length).toBeGreaterThan(1);
+    expect(sections.every((section) => section.getRoutedPath() !== null)).toBeTrue();
+  });
+
   it("shows trainrun transitions in corridor mode only within a connected corridor group", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const transition = nodeService.getNodeFromId(1).getTransitions()[0];
