@@ -25,6 +25,14 @@ export enum LeftAndRightElement {
 export class TrainrunsectionHelper {
   constructor(private trainrunService: TrainrunService) {}
 
+  static getMinimumTravelTime(precision: number): number {
+    return 1.0 / Math.pow(10, precision);
+  }
+
+  static enforceMinimumTravelTime(travelTime: number, precision: number): number {
+    return Math.max(TrainrunsectionHelper.getMinimumTravelTime(precision), travelTime);
+  }
+
   static getSymmetricTime(time: number) {
     return time === 0 ? 0 : 60 - time;
   }
@@ -51,14 +59,14 @@ export class TrainrunsectionHelper {
     precision = TrainrunSectionService.TIME_PRECISION,
   ): number {
     if (isRightNodeNonStopTransit) {
-      return Math.max(
+      return TrainrunsectionHelper.enforceMinimumTravelTime(
         MathUtils.round(trsTravelTime * travelTimeFactor, precision),
-        1.0 / Math.pow(10, precision),
+        precision,
       );
     } else {
-      return Math.max(
+      return TrainrunsectionHelper.enforceMinimumTravelTime(
         MathUtils.round(totalTravelTime - summedTravelTime, precision),
-        1.0 / Math.pow(10, precision),
+        precision,
       );
     }
   }

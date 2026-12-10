@@ -1,5 +1,6 @@
 import {TrainrunSection} from "../../models/trainrunsection.model";
 import {MathUtils} from "../../utils/math";
+import {TrainrunsectionHelper} from "./trainrunsection.helper";
 
 export class TrainrunSectionValidator {
   static validateOneSection(trainrunSection: TrainrunSection) {
@@ -95,7 +96,7 @@ export class TrainrunSectionValidator {
   }
 
   static validateTravelTime(trainrunSection: TrainrunSection, timeDisplayPrecision: number = 1) {
-    const minimumTravelTime = 1 / Math.pow(10, timeDisplayPrecision);
+    const minimumTravelTime = TrainrunsectionHelper.getMinimumTravelTime(timeDisplayPrecision);
     if (trainrunSection.getTravelTime() < minimumTravelTime) {
       trainrunSection.setTravelTimeWarning(
         $localize`:@@app.services.util.trainrunsection-validator.travel-time-less-than-1.title:Travel Time less than ${minimumTravelTime}:minimumTravelTime:`,
@@ -110,8 +111,8 @@ export class TrainrunSectionValidator {
     trainrunSection: TrainrunSection,
     timeDisplayPrecision: number = 1,
   ) {
-    const minimumTravelTime = 1 / Math.pow(10, timeDisplayPrecision);
-    if (trainrunSection.getBackwardTravelTime() < 1) {
+    const minimumTravelTime = TrainrunsectionHelper.getMinimumTravelTime(timeDisplayPrecision);
+    if (trainrunSection.getBackwardTravelTime() < minimumTravelTime) {
       trainrunSection.setBackwardTravelTimeWarning(
         $localize`:@@app.services.util.trainrunsection-validator.travel-time-less-than-1.title:Travel Time less than ${minimumTravelTime}:minimumTravelTime:`,
         $localize`:@@app.services.util.trainrunsection-validator.travel-time-less-than-1.description:Travel time must be greater than or equal to ${minimumTravelTime}:minimumTravelTime:`,

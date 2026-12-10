@@ -124,6 +124,15 @@ describe("TrainrunSection Model Test", () => {
     expect(ts.hasTravelTimeWarning()).toBe(false);
   });
 
+  it("validates backward travel time using the configured precision minimum", () => {
+    const ts = new TrainrunSection();
+    ts.setBackwardTravelTime(0.5);
+    expect(ts.hasBackwardTravelTimeWarning()).toBe(false);
+
+    ts.setBackwardTravelTime(0.05);
+    expect(ts.hasBackwardTravelTimeWarning()).toBe(true);
+  });
+
   it("set...Warning", () => {
     const ts = new TrainrunSection();
     ts.setTargetDepartureWarning("A", "B");
