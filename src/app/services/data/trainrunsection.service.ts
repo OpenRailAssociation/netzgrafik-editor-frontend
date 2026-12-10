@@ -1271,41 +1271,12 @@ export class TrainrunSectionService implements OnDestroy {
   }
 
   checkMissingTransitionsAfterDeletion(trainrun: Trainrun) {
-    const trainrunSections = this.getAllTrainrunSectionsForTrainrun(trainrun.getId());
-    trainrunSections.forEach((ts) => {
-      const sourceNode = ts.getSourceNode();
-      const targetNode = ts.getTargetNode();
-
-      const srcPortsWithoutTransitions = sourceNode
-        .getPorts()
-        .filter(
-          (port) =>
-            port.getTrainrunSection().getTrainrunId() === trainrun.getId() &&
-            sourceNode.getTransitionFromPortId(port.getId()) === undefined,
-        );
-      const trgPortsWithoutTransitions = targetNode
-        .getPorts()
-        .filter(
-          (port) =>
-            port.getTrainrunSection().getTrainrunId() === trainrun.getId() &&
-            targetNode.getTransitionFromPortId(port.getId()) === undefined,
-        );
-
-      if (srcPortsWithoutTransitions.length > 1) {
-        this.nodeService.addTransitionToNodes(
-          sourceNode.getId(),
-          targetNode.getId(),
-          srcPortsWithoutTransitions[0].getTrainrunSection(),
-        );
-      }
-
-      if (trgPortsWithoutTransitions.length > 1) {
-        this.nodeService.addTransitionToNodes(
-          sourceNode.getId(),
-          targetNode.getId(),
-          trgPortsWithoutTransitions[0].getTrainrunSection(),
-        );
-      }
+    this.getAllTrainrunSectionsForTrainrun(trainrun.getId()).forEach((ts) => {
+      this.nodeService.repairMissingTransitionsAtNodes(
+        ts.getSourceNode(),
+        ts.getTargetNode(),
+        trainrun,
+      );
     });
   }
 
