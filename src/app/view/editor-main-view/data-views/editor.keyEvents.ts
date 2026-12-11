@@ -29,6 +29,7 @@ import {Vec2D} from "../../../utils/vec2D";
 import {TrainrunSectionViewObject} from "./trainrunSectionViewObject";
 import {NoteViewObject} from "./noteViewObject";
 import {NodeViewObject} from "./nodeViewObject";
+import type {CorridorView} from "./corridor.view";
 
 export class EditorKeyEvents {
   private editorMode: EditorMode;
@@ -46,6 +47,7 @@ export class EditorKeyEvents {
     private trainrunSectionPreviewLineView: TrainrunSectionPreviewLineView,
     private positionTransformationService: PositionTransformationService,
     private autoLayoutService: AutoLayoutService,
+    private corridorView: CorridorView,
   ) {
     this.activateMousekeyDownHandler(EditorMode.NetzgrafikEditing);
   }
@@ -251,6 +253,12 @@ export class EditorKeyEvents {
 
   private insertStopNodes(groupedSections: Map<string, TrainrunSection[]>): Node[] {
     const addedNodes: Node[] = [];
+    const nodeInsertions: Array<{
+      node: Node;
+      sections: TrainrunSection[];
+      sourceNodeId: number;
+      targetNodeId: number;
+    }> = [];
 
     for (const sections of groupedSections.values()) {
       const anchor = sections[0];
@@ -259,7 +267,23 @@ export class EditorKeyEvents {
       const {x, y} = this.calculateAveragePosition(sections, anchor);
       const node = this.nodeService.addNodeWithPosition(x, y);
       addedNodes.push(node);
+      nodeInsertions.push({
+        node,
+        sections,
+        sourceNodeId: anchor.getSourceNodeId(),
+        targetNodeId: anchor.getTargetNodeId(),
+      });
+    }
 
+    this.corridorView.insertNodesIntoCorridors(
+      nodeInsertions.map(({node, sourceNodeId, targetNodeId}) => ({
+        node,
+        sourceNodeId,
+        targetNodeId,
+      })),
+    );
+
+    nodeInsertions.forEach(({node, sections}) => {
       sections.forEach((ts) => {
         ts.setNumberOfStops(ts.getNumberOfStops() + 1);
         this.trainrunSectionService.replaceIntermediateStopWithNode(
@@ -270,7 +294,7 @@ export class EditorKeyEvents {
       });
 
       this.trainrunSectionService.unselectAllTrainrunSections();
-    }
+    });
 
     return addedNodes;
   }
@@ -403,6 +427,25 @@ export class EditorKeyEvents {
   private onCopyAllVisibleElementsToCopyCache(): boolean {
     this.copyService.copyCurrentVisibleNetzgrafik();
     return false;
+  }
+
+  handleCorridorCopyShortcut(event: KeyboardEvent): boolean {
+    if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
+      return false;
+    }
+    switch (event.code) {
+      case "KeyA":
+        this.onSelectAll();
+        return true;
+      case "KeyC":
+        this.onCopyAllVisibleElementsToCopyCache();
+        return true;
+      case "KeyV":
+        this.onInsertAllVisibleElementsFromCopyCache();
+        return true;
+      default:
+        return false;
+    }
   }
 
   private onInsertAllVisibleElementsFromCopyCache(): boolean {
@@ -694,7 +737,8 @@ export class EditorKeyEvents {
   private onSelectAll(): boolean {
     if (
       this.uiInteractionService.getEditorMode() === EditorMode.MultiNodeMoving ||
-      this.uiInteractionService.getEditorMode() === EditorMode.NetzgrafikEditing
+      this.uiInteractionService.getEditorMode() === EditorMode.NetzgrafikEditing ||
+      this.uiInteractionService.getEditorMode() === EditorMode.CorridorEditing
     ) {
       this.uiInteractionService.setEditorMode(EditorMode.MultiNodeMoving);
       this.noteService.getNotes().forEach((n: Note) => {

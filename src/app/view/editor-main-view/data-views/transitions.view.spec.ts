@@ -1,3 +1,4 @@
+import * as d3 from "d3";
 import {DataService} from "../../../services/data/data.service";
 import {NodeService} from "../../../services/data/node.service";
 import {ResourceService} from "../../../services/data/resource.service";
@@ -23,6 +24,9 @@ import {LevelOfDetailService} from "../../../services/ui/level.of.detail.service
 import {ViewportCullService} from "../../../services/ui/viewport.cull.service";
 import {PositionTransformationService} from "../../../services/util/position.transformation.service";
 import {AutoLayoutService} from "../../../services/util/auto-layout.service";
+import {TransitionViewObject} from "./transitionViewObject";
+import {SimpleTrainrunSectionRouter} from "../../../services/util/trainrunsection.routing";
+import {ConnectionsViewObject} from "./connectionViewObject";
 
 describe("Transitions-View", () => {
   let dataService: DataService;
@@ -175,6 +179,204 @@ describe("Transitions-View", () => {
   it("transitionsView constructor test", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     new TransitionsView(editorView);
+  });
+
+  it("shows regular transition lines outside corridor mode", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const transition = nodeService
+      .getNodes()
+      .flatMap((node) => node.getTransitions())
+      .find((item) => item.getIsNonStopTransit());
+    if (!transition) {
+      throw new Error("Expected a non-stop transition in the test graph");
+    }
+
+    const svgElement = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    document.body.appendChild(svgElement);
+    const svg = d3.select<SVGSVGElement, undefined>(svgElement);
+    const view = new TransitionsView(editorView);
+    view.setGroup(svg.append("g"));
+    view.createTransitions([transition], null, [], false);
+
+    expect(svg.select("path.corridor-transition-band").empty()).toBe(true);
+    expect(svg.select("path.transition_line").attr("display")).toBeNull();
+    svg.remove();
+  });
+
+  it("routes a real-node transition through the same virtual ports as its DrawNode section", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const node = nodeService.getNodeFromId(1);
+    const transition = node.getTransitions().find((item) => item.getId() === 0);
+    const port1 = node.getPort(transition.getPortId1());
+    const port2 = node.getPort(transition.getPortId2());
+    const originalPorts = node.getPorts().map((port) => port.getDto());
+    dataService.setTopologyData({
+      corridorSegments: [
+        {
+          sourceNodeId: 0,
+          targetNodeId: 1,
+          sourcePosition: {x: 32, y: 32},
+          targetPosition: {x: 320, y: 32},
+          drawNodes: [{x: 350, y: 300}],
+        },
+      ],
+    });
+    editorView.corridorView.prepareRouting(trainrunSectionService.getTrainrunSections());
+    const routingPort1 = editorView.corridorView.getRoutingPort(node, port1);
+    const routingPort2 = editorView.corridorView.getRoutingPort(node, port2);
+    expect(routingPort1).not.toBe(port1);
+    expect(routingPort1.getPositionAlignment()).not.toBe(port1.getPositionAlignment());
+    expect(routingPort2).toBe(port2);
+    const path = new TransitionViewObject(editorView, transition).path;
+    expect(path).toEqual(
+      SimpleTrainrunSectionRouter.routeTransition(node, routingPort1, routingPort2),
+    );
+    const sectionPath = port1.getTrainrunSection().getPath();
+    const sectionEndpoint =
+      port1.getTrainrunSection().getSourceNodeId() === node.getId()
+        ? sectionPath[0]
+        : sectionPath[sectionPath.length - 1];
+    expect(sectionEndpoint).toEqual(
+      SimpleTrainrunSectionRouter.getPortPositionForTrainrunSectionRouting(node, routingPort1),
+    );
+    expect(node.getPorts().map((port) => port.getDto())).toEqual(originalPorts);
+
+    const topology = dataService.getTopologyData();
+    topology.corridorSegments[0].drawNodes = [{x: 100, y: 32}];
+    editorView.corridorView.prepareRouting(trainrunSectionService.getTrainrunSections());
+    const movedPort = editorView.corridorView.getRoutingPort(node, port1);
+    expect(movedPort.getPositionAlignment()).not.toBe(routingPort1.getPositionAlignment());
+    expect(new TransitionViewObject(editorView, transition).path).toEqual(
+      SimpleTrainrunSectionRouter.routeTransition(node, movedPort, port2),
+    );
+
+    dataService.setTopologyData({corridorSegments: []});
+    editorView.corridorView.prepareRouting(trainrunSectionService.getTrainrunSections());
+    expect(editorView.corridorView.getRoutingPort(node, port1)).toBe(port1);
+    expect(new TransitionViewObject(editorView, transition).path).toEqual(
+      SimpleTrainrunSectionRouter.routeTransition(node, port1, port2),
+    );
+  });
+
+  it("uses pasted corridor geometry for routing on the final section update", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const node = nodeService.getNodeFromId(1);
+    const transition = node.getTransitions().find((item) => item.getId() === 0);
+    const port = node.getPort(transition.getPortId1());
+    dataService.setTopologyData({
+      corridorSegments: [
+        {
+          sourceNodeId: 0,
+          targetNodeId: 1,
+          sourcePosition: {x: 32, y: 32},
+          targetPosition: {x: 320, y: 32},
+          drawNodes: [{x: 350, y: 300}],
+        },
+      ],
+    });
+    copyService.copyCurrentVisibleNetzgrafik();
+    dataService.setTopologyData({corridorSegments: []});
+    const subscription = trainrunSectionService.trainrunSections.subscribe((sections) => {
+      editorView.corridorView.prepareRouting(sections);
+    });
+    expect(editorView.corridorView.getRoutingPort(node, port)).toBe(port);
+    dataService.setTopologyData({corridorSegments: []});
+
+    copyService.insertCopiedNetzgrafik();
+
+    expect(editorView.corridorView.getRoutingPort(node, port)).not.toBe(port);
+    subscription.unsubscribe();
+  });
+
+  it("uses a single existing corridor for multiple train sections on JSON load", () => {
+    const netzgrafik = NetzgrafikUnitTesting.getUnitTestNetzgrafik();
+    netzgrafik.topology = {
+      corridors: [
+        {
+          corridorSegments: [
+            {
+              sourceNodeId: 0,
+              targetNodeId: 1,
+              sourcePosition: {x: 32, y: 32},
+              targetPosition: {x: 320, y: 32},
+              drawNodes: [{x: 350, y: 300}],
+            },
+          ],
+        },
+      ],
+    };
+    dataService.loadNetzgrafikDto(netzgrafik);
+
+    editorView.corridorView.prepareRouting(trainrunSectionService.getTrainrunSections());
+
+    const matching = dataService
+      .getTopologyData()
+      .corridorSegments.filter((corridor) =>
+        [corridor.sourceNodeId, corridor.targetNodeId]
+          .sort((a, b) => a - b)
+          .every((id, i) => id === i),
+      );
+    expect(matching.length).toBe(1);
+    expect(matching[0].drawNodes).toEqual([{x: 350, y: 300}]);
+    const sections = trainrunSectionService
+      .getTrainrunSections()
+      .filter((section) =>
+        [section.getSourceNodeId(), section.getTargetNodeId()]
+          .sort((a, b) => a - b)
+          .every((id, i) => id === i),
+      );
+    expect(sections.length).toBeGreaterThan(1);
+    expect(sections.every((section) => section.getRoutedPath() !== null)).toBeTrue();
+  });
+
+  it("shows trainrun transitions in corridor mode only within a connected corridor group", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const transition = nodeService.getNodeFromId(1).getTransitions()[0];
+    const svgElement = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const svg = d3.select<SVGSVGElement, undefined>(svgElement);
+    const view = new TransitionsView(editorView);
+    view.setGroup(svg.append("g"));
+    const connected = spyOn(editorView.corridorView, "isTransitionInCorridor").and.returnValue(
+      true,
+    );
+    view.setCorridorMode(true);
+    view.createTransitions([transition], null, [], false);
+    expect(svg.select("path.transition_line").attr("display")).toBeNull();
+    expect(svg.select("path.transition_line").attr("opacity")).toBe("0.25");
+    expect(svg.select("path.transition_line").style("pointer-events")).toBe("none");
+    connected.and.returnValue(false);
+    view.createTransitions([transition], null, [], false);
+    expect(svg.select("path.transition_line").attr("display")).toBe("none");
+    view.setCorridorMode(false);
+    view.createTransitions([transition], null, [], false);
+    expect(svg.select("path.transition_line").attr("display")).toBeNull();
+    expect(svg.select("path.transition_line").attr("opacity")).toBeNull();
+  });
+
+  it("uses the same DrawNode-aware ports for connections as for trainrun sections", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const node = nodeService.getNodeFromId(2);
+    const connection = node.getConnections()[0];
+    dataService.setTopologyData({
+      corridorSegments: [
+        {
+          sourceNodeId: 1,
+          targetNodeId: 2,
+          sourcePosition: {x: 320, y: 32},
+          targetPosition: {x: 736, y: 64},
+          drawNodes: [{x: 740, y: 400}],
+        },
+      ],
+    });
+    editorView.corridorView.prepareRouting(trainrunSectionService.getTrainrunSections());
+    const port1 = node.getPort(connection.getPortId1());
+    const port2 = node.getPort(connection.getPortId2());
+    const routingPort1 = editorView.corridorView.getRoutingPort(node, port1);
+    const routingPort2 = editorView.corridorView.getRoutingPort(node, port2);
+    expect(routingPort2).not.toBe(port2);
+    expect(new ConnectionsViewObject(editorView, connection, node, true, true).path).toEqual(
+      SimpleTrainrunSectionRouter.routeConnection(node, routingPort1, routingPort2),
+    );
   });
 
   it("TransitionsView.isMuted - 001", () => {

@@ -6,6 +6,7 @@ import {
   ConnectionDto,
   OrderingAlgorithm,
   PathDto,
+  PointDto,
   PortDto,
   SectionRenderingStyle,
   TimeLockDto,
@@ -285,7 +286,10 @@ export interface MetadataDto {
 export interface ResourceDto {
   id: number; // unique identifier
   capacity: number; // maximal train allowed on the resource at time
+  trackCount?: TrackCount;
 }
+
+export type TrackCount = 1 | 2 | 4;
 
 /**
  * Represents the filter settings, which can be stored.
@@ -326,6 +330,43 @@ export interface FilterDataDto {
   filterSettings: FilterSettingDto[];
 }
 
+export interface CorridorSegmentDto {
+  sourceNodeId: number;
+  targetNodeId: number;
+  sourcePosition: PointDto;
+  targetPosition: PointDto;
+  drawNodes: PointDto[];
+  manual?: boolean;
+  resourceId?: number;
+  trainrunSectionIds?: number[];
+}
+
+export interface CorridorPathDto extends CorridorSegmentDto {
+  /** Legacy grouped-path data, also used temporarily for routing. */
+  pathPoints?: CorridorPathPointDto[];
+}
+
+export interface CorridorDto {
+  corridorSegments: CorridorSegmentDto[];
+}
+
+export interface CorridorPathPointDto {
+  position: PointDto;
+  nodeId?: number;
+}
+
+export interface TopologyDto {
+  corridors: CorridorDto[];
+}
+
+export interface CorridorSegmentTopologyDto {
+  corridorSegments: CorridorPathDto[];
+}
+
+export interface LegacyTopologyDto {
+  corridors: CorridorPathDto[];
+}
+
 /**
  * Reprensents the storage of the Netzgrafik - full data.
  */
@@ -339,6 +380,7 @@ export interface NetzgrafikDto {
   labels: LabelDto[]; // list of all labels - DB table (filterable labels)
   labelGroups: LabelGroupDto[]; // list of all label groups - DB table (filterable groups)
   filterData: FilterDataDto; // reference to the filter settings (predefined filters)
+  topology?: TopologyDto;
 }
 
 /**
@@ -361,6 +403,9 @@ export const EMPTY_NETZGRAFIK_DTO: NetzgrafikDto = {
   freeFloatingTexts: [],
   filterData: {
     filterSettings: [],
+  },
+  topology: {
+    corridors: [],
   },
 };
 

@@ -326,6 +326,7 @@ export class NodeService implements OnDestroy {
       }
     });
     this.nodesUpdated();
+    this.trainrunSectionService.trainrunSectionsUpdated();
   }
 
   deleteAllNonVisibleNodes() {
@@ -342,9 +343,11 @@ export class NodeService implements OnDestroy {
         );
         this.filterService.clearDeletetFilterNodeLabels(deletetLabelIds);
         this.nodesStore.nodes = this.nodesStore.nodes.filter((n) => n.getId() !== node.getId());
+        this.dataService?.removeCorridorsForNode(node.getId());
       }
     });
     this.nodesUpdated();
+    this.trainrunSectionService.trainrunSectionsUpdated();
   }
 
   moveSelectedNodes(
@@ -1185,6 +1188,7 @@ export class NodeService implements OnDestroy {
     }
     this.resourceService.deleteResource(node.getResourceId(), enforceUpdate);
     this.nodesStore.nodes = this.nodesStore.nodes.filter((n) => n.getId() !== nodeId);
+    this.dataService?.removeCorridorsForNode(nodeId);
   }
 
   changeNodePositionWithoutUpdate(

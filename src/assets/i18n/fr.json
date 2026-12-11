@@ -180,6 +180,19 @@
       }
     },
     "view": {
+      "editor-main-view": {
+        "corridor": {
+          "track-count-title": "Nombre maximal de voies sur le segment",
+          "delete": {
+            "title": "Supprimer le corridor",
+            "confirm": "Supprimer les segments de corridor sélectionnés et toutes leurs sections de parcours de train ?",
+            "changed": "Le corridor a été modifié. Veuillez réessayer de le supprimer."
+          },
+          "reattach": {
+            "same-node": "Les deux extrémités d'un segment de corridor doivent être des nœuds différents."
+          }
+        }
+      },
       "card-grid": {
         "card": {
           "open": "Ouvrir"

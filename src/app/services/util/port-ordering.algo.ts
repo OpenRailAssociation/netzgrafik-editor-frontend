@@ -1,7 +1,5 @@
 import {Node} from "../../models/node.model";
-import {Port} from "../../models/port.model";
 import {PortAlignment} from "../../data-structures/technical.data.structures";
-import {Transition} from "../../models/transition.model";
 import {countAllCrossings, countCrossingsInNode} from "./port-ordering.crossings";
 import {countAllSeparations} from "./port-ordering.separations";
 import {Candidate, getCandidates} from "./port-ordering.candidates";
@@ -82,6 +80,34 @@ const DEFAULT_CLUTTER_WEIGHTS: ClutterWeights = {
   separationsWithin: 0,
   separationsBetween: 0,
 };
+
+export interface PortOrderingNeighbor {
+  getId(): number;
+  getPositionX(): number;
+  getPositionY(): number;
+  getPorts(): Array<Pick<PortOrderingPort, "getTrainrunSectionId" | "getPositionIndex">>;
+}
+
+export interface PortOrderingPort {
+  getId(): number;
+  getPositionAlignment(): PortAlignment;
+  getPositionIndex(): number;
+  setPositionIndex(index: number): void;
+  getTrainrunSectionId(): number;
+  getTrainrunSection(): {getTrainrunId(): number};
+  getOppositeNode(nodeId: number): PortOrderingNeighbor;
+}
+
+export interface PortOrderingNode {
+  getId(): number;
+  getPorts(): PortOrderingPort[];
+  getPort(id: number): PortOrderingPort;
+  getTransitions(): Array<{
+    getPortId1(): number;
+    getPortId2(): number;
+    getOppositePort(portId: number): number;
+  }>;
+}
 
 /**
  * This function tries to optimize port ordering across all nodes to minimize edge crossings.
@@ -223,7 +249,7 @@ function optimizeComponentPorts(
  * crossing. This lets callers trade within-node crossings for fewer between-node crossings.
  */
 export function reorderNodePorts(
-  node: Node,
+  node: PortOrderingNode,
   orderedNodeIDs = new Set<number>(),
   trainrunScores: Record<number, number> = {},
   betweenFirst = false,
@@ -232,7 +258,7 @@ export function reorderNodePorts(
   const ports = node.getPorts();
 
   // Index all port transitions:
-  const portTransitions = new Map<number, Transition>();
+  const portTransitions = new Map<number, ReturnType<PortOrderingNode["getTransitions"]>[number]>();
   transitions.forEach((t) => {
     portTransitions.set(t.getPortId1(), t);
     portTransitions.set(t.getPortId2(), t);
@@ -258,7 +284,7 @@ export function reorderNodePorts(
     const sidePorts = ports.filter((port) => port.getPositionAlignment() === alignment);
 
     // Within-node discriminators (cases 1 & 2): null when undecided.
-    const withinCmp = (a: Port, b: Port): number | null => {
+    const withinCmp = (a: PortOrderingPort, b: PortOrderingPort): number | null => {
       const aTransition = portTransitions.get(a.getId());
       const bTransition = portTransitions.get(b.getId());
       if (!aTransition || !bTransition) return null;
@@ -286,7 +312,7 @@ export function reorderNodePorts(
     };
 
     // Between-node discriminators (cases 3 & 4a): null when undecided.
-    const betweenCmp = (a: Port, b: Port): number | null => {
+    const betweenCmp = (a: PortOrderingPort, b: PortOrderingPort): number | null => {
       const aOppositeNode = a.getOppositeNode(node.getId());
       const bOppositeNode = b.getOppositeNode(node.getId());
 
@@ -312,7 +338,7 @@ export function reorderNodePorts(
     };
 
     // Case 4b: trainrunScores tie-breaker, always decisive.
-    const tieBreakerCmp = (a: Port, b: Port): number => {
+    const tieBreakerCmp = (a: PortOrderingPort, b: PortOrderingPort): number => {
       const aTransition = portTransitions.get(a.getId());
       const aTrainrunId = a.getTrainrunSection().getTrainrunId();
       const bTrainrunId = b.getTrainrunSection().getTrainrunId();
@@ -339,7 +365,7 @@ export function reorderNodePorts(
 
     // betweenFirst consults between-node cases before within-node ones.
     const orderedCmps = betweenFirst ? [betweenCmp, withinCmp] : [withinCmp, betweenCmp];
-    const compare = (a: Port, b: Port): number => {
+    const compare = (a: PortOrderingPort, b: PortOrderingPort): number => {
       for (const cmp of orderedCmps) {
         const result = cmp(a, b);
         if (result !== null) return result;
@@ -350,7 +376,7 @@ export function reorderNodePorts(
     // Transitions are ordered by geometry, free ends only by a tie-break score. Mixing both scales
     // in a single sort can contradict itself and flip two transitions (which would cross inside the
     // node), so we sort each kind separately, then insert the free end into the ordered transitions.
-    const hasTransition = (p: Port) => portTransitions.has(p.getId());
+    const hasTransition = (p: PortOrderingPort) => portTransitions.has(p.getId());
     const transitionPorts = sidePorts.filter(hasTransition).sort(compare);
     const freeEndPorts = sidePorts.filter((p) => !hasTransition(p)).sort(compare);
 

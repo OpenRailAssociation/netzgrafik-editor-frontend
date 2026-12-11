@@ -173,6 +173,17 @@ export class EditorMainViewComponent implements AfterViewInit, OnDestroy {
   }
 
   bindViewToServices() {
+    this.editorView.bindTopologyData(
+      () => this.dataService.getTopologyData(),
+      (topology) => this.dataService.setTopologyData(topology),
+    );
+    this.editorView.getCorridorTrackCount = (resourceId) =>
+      this.dataService.getCorridorTrackCount(resourceId);
+    this.editorView.setCorridorTrackCounts = (endpoints, count) =>
+      this.dataService.setCorridorTrackCounts(endpoints, count);
+    this.editorView.cloneCorridorResource = (resourceId) =>
+      this.dataService.cloneCorridorResource(resourceId);
+
     this.editorView.bindAddNode((positionX: number, positionY: number) =>
       this.nodeService.addNodeWithPosition(positionX, positionY),
     );
@@ -226,15 +237,15 @@ export class EditorMainViewComponent implements AfterViewInit, OnDestroy {
         );
       },
     );
-    this.editorView.bindDeleteTrainrunSection((trainrunSection: TrainrunSection) =>
-      this.trainrunSectionService.deleteTrainrunSection(trainrunSection.getId()),
+    this.editorView.bindDeleteTrainrunSection((trainrunSection: TrainrunSection, enforceUpdate) =>
+      this.trainrunSectionService.deleteTrainrunSection(trainrunSection.getId(), enforceUpdate),
     );
     this.editorView.bindSetTrainrunSectionAsSelected((trainrunSection: TrainrunSection) => {
       this.trainrunService.setTrainrunAsSelected(trainrunSection.getTrainrun().getId());
       this.trainrunSectionService.setTrainrunSectionAsSelected(trainrunSection.getId());
     });
-    this.editorView.bindUndockTransition((nodeId: number, transitionId: number) =>
-      this.nodeService.undockTransition(nodeId, transitionId),
+    this.editorView.bindUndockTransition((nodeId: number, transitionId: number, enforceUpdate) =>
+      this.nodeService.undockTransition(nodeId, transitionId, enforceUpdate),
     );
     this.editorView.bindSetTrainrunAsSelected((trainrun: Trainrun) =>
       this.trainrunService.setTrainrunAsSelected(trainrun.getId()),
@@ -552,6 +563,7 @@ export class EditorMainViewComponent implements AfterViewInit, OnDestroy {
       .pipe(takeUntil(this.destroyed))
       .subscribe((updatedTrainrunSections) => {
         this.editorView.trainrunSectionsView.displayTrainrunSection(updatedTrainrunSections);
+        this.editorView.corridorView.display(updatedTrainrunSections);
         this.editorView.postDisplayRendering();
       });
 

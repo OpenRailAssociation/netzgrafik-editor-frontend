@@ -60,6 +60,7 @@ export class NodesView {
 
   onNodeDragStart(event: NodeDragEvent, _node: Node) {
     D3Utils.enableFastRenderingUpdate();
+    this.editorView.corridorView.startNodeDrag();
 
     const domObj = D3Utils.getMouseEventCurrentTarget(event.sourceEvent);
     this.dragDomObj = domObj;
@@ -97,6 +98,7 @@ export class NodesView {
     d3.select(domObj).classed(StaticDomTags.TAG_DRAGGING, false);
 
     this.doDrag(event, node.getId(), NODE_POSITION_BASIC_RASTER, true);
+    this.editorView.corridorView.endNodeDrag();
 
     // add the delta mouse position to node's current location/position
     if (this.editorView.editorMode !== EditorMode.MultiNodeMoving) {
@@ -701,6 +703,9 @@ export class NodesView {
 
   onNodeDetailsClicked(event: MouseEvent, node: Node) {
     event.stopPropagation();
+    if (this.editorView.editorMode === EditorMode.CorridorEditing) {
+      return;
+    }
     this.editorView.showNodeInformation(node);
   }
 
@@ -783,6 +788,17 @@ export class NodesView {
       this.editorView.trainrunSectionPreviewLineView.startPreviewLine(event, node.getId());
       return;
     }
+    if (this.editorView.editorMode === EditorMode.CorridorEditing) {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest(`.${StaticDomTags.NODE_HOVER_DRAG_AREA_BACKGROUND_CLASS}`)
+      ) {
+        return;
+      }
+      this.editorView.corridorView.startPreviewLine(event, node);
+      return;
+    }
     if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
       const multiSelected = this.editorView.isNodeSelected(node.getId());
       if (multiSelected) {
@@ -799,11 +815,20 @@ export class NodesView {
 
   onNodeMouseup(event: MouseEvent, endNode: Node) {
     event.stopPropagation();
+    if (
+      this.editorView.editorMode === EditorMode.CorridorEditing &&
+      this.editorView.corridorView.finishPreviewLine(endNode)
+    ) {
+      return;
+    }
     this.handleMouseUpEvent(event, endNode);
   }
 
   onNodeDblClick(node: Node) {
-    if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
+    if (
+      this.editorView.editorMode === EditorMode.MultiNodeMoving ||
+      this.editorView.editorMode === EditorMode.CorridorEditing
+    ) {
       return;
     }
     this.editorView.showNodeInformation(node);
@@ -1032,6 +1057,7 @@ export class NodesView {
 
     this.editorView.moveSelectedNodes(newPosition.getX(), newPosition.getY(), round, dragEnd);
     this.editorView.moveSelectedNotes(newPosition.getX(), newPosition.getY(), round);
+    this.editorView.corridorView.updateMovedNodes();
 
     // update the drag mouse position (previous for next dragging step)
     this.dragPreviousMousePosition = currentMousePosition;

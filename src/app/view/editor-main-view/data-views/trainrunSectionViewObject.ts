@@ -2,6 +2,7 @@ import {TrainrunSection} from "../../../models/trainrunsection.model";
 import {TrainrunSectionText} from "../../../data-structures/technical.data.structures";
 import {EditorView} from "./editor.view";
 import {TrainrunSectionsView} from "./trainrunsections.view";
+import {EditorMode} from "../../editor-menu/editor-mode";
 
 export class TrainrunSectionViewObject {
   readonly key: string;
@@ -149,6 +150,8 @@ export class TrainrunSectionViewObject {
       "_" +
       editorView.isTemporaryDisableFilteringOfItemsInViewEnabled() +
       "_" +
+      (editorView.editorMode === EditorMode.CorridorEditing) +
+      "_" +
       editorView.isFilterShowNonStopTimeEnabled() +
       "_" +
       editorView.checkFilterNonStopNode(d.getSourceNode()) +
@@ -184,7 +187,10 @@ export class TrainrunSectionViewObject {
       key += "_" + editorView.checkFilterNode(data.node);
     });
 
-    d.getPath().forEach((p) => {
+    (d.getRoutedPath() ?? d.getPath()).forEach((p) => {
+      key += p.toString();
+    });
+    d.getRoutedMainSegment()?.forEach((p) => {
       key += p.toString();
     });
     return key;

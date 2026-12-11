@@ -16,6 +16,7 @@ export class ConnectionsView {
   connectionsGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   editorView: EditorView;
   dragDomObj: SVGElement | null = null;
+  private lastConnections: Connection[] | null = null;
 
   constructor(editorView: EditorView) {
     this.editorView = editorView;
@@ -72,6 +73,12 @@ export class ConnectionsView {
   setGroup(connectionsGroup: d3.Selection<SVGGElement, undefined, Element, undefined>) {
     this.connectionsGroup = connectionsGroup;
     this.connectionsGroup.attr("class", "ConnectionsView");
+  }
+
+  refreshRoutes() {
+    if (this.lastConnections && this.connectionsGroup) {
+      this.displayConnections(this.lastConnections);
+    }
   }
 
   displayConnectionFilteredSelectedTrainrun(c: Connection, node: Node): boolean {
@@ -256,6 +263,7 @@ export class ConnectionsView {
   }
 
   displayConnections(inputConnections: Connection[]) {
+    this.lastConnections = inputConnections;
     const connections = inputConnections.filter((c) => this.filterConnectionsToDisplay(c));
 
     const connectionsGroup = this.connectionsGroup

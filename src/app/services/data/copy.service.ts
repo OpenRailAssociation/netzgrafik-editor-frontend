@@ -48,6 +48,7 @@ export class CopyService implements OnDestroy {
     this.filterTrainrunSection(copiedNetzgrafik);
     this.filterNote(copiedNetzgrafik);
     this.filterMultiSelected(copiedNetzgrafik);
+    this.filterCorridors(copiedNetzgrafik);
     this.removeEmptyTrainruns(copiedNetzgrafik);
     this.removeConnections(copiedNetzgrafik);
     this.saveCopiedDataToLocalStorage(copiedNetzgrafik);
@@ -158,6 +159,41 @@ export class CopyService implements OnDestroy {
     );
   }
 
+  private filterCorridors(copiedNetzgrafik: NetzgrafikDto) {
+    if (!copiedNetzgrafik.topology) {
+      return;
+    }
+    const nodeIds = new Set(copiedNetzgrafik.nodes.map((node) => node.id));
+    const sectionIds = new Set(copiedNetzgrafik.trainrunSections.map((section) => section.id));
+    const existingNodeIds = new Set(this.nodeService.getNodes().map((node) => node.getId()));
+    const allNodesCopied = [...existingNodeIds].every((id) => nodeIds.has(id));
+    copiedNetzgrafik.topology.corridors = copiedNetzgrafik.topology.corridors.flatMap(
+      (corridor) => {
+        const groups: typeof copiedNetzgrafik.topology.corridors = [];
+        corridor.corridorSegments.forEach((segment) => {
+          const endpoints = [segment.sourceNodeId, segment.targetNodeId];
+          const include =
+            endpoints.every((id) => nodeIds.has(id) || !existingNodeIds.has(id)) &&
+            (allNodesCopied || endpoints.some((id) => nodeIds.has(id)));
+          if (!include) {
+            groups.push({corridorSegments: []});
+            return;
+          }
+          if (groups.length === 0) groups.push({corridorSegments: []});
+          groups[groups.length - 1].corridorSegments.push({
+            ...segment,
+            ...(segment.trainrunSectionIds === undefined
+              ? {}
+              : {
+                  trainrunSectionIds: segment.trainrunSectionIds.filter((id) => sectionIds.has(id)),
+                }),
+          });
+        });
+        return groups.filter((group) => group.corridorSegments.length > 0);
+      },
+    );
+  }
+
   private removeConnections(copiedNetzgrafik: NetzgrafikDto) {
     copiedNetzgrafik.nodes.forEach((n: NodeDto) => {
       n.connections = n.connections.filter((c: ConnectionDto) => {
@@ -181,6 +217,7 @@ export class CopyService implements OnDestroy {
       this.undoService.pushCurrentVersion(true);
       this.dataService.insertCopyNetzgrafikDto(netzgrafik);
       this.nodeService.unselectAllNodes();
+      this.undoService.recordCurrentVersion();
     }
   }
 

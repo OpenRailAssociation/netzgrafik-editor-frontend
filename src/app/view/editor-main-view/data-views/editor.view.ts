@@ -47,6 +47,11 @@ import {
   TrainrunSectionText,
 } from "../../../data-structures/technical.data.structures";
 import {AutoLayoutService} from "../../../services/util/auto-layout.service";
+import {CorridorView} from "./corridor.view";
+import {
+  CorridorSegmentTopologyDto,
+  TrackCount,
+} from "../../../data-structures/business.data.structures";
 
 export class EditorView implements SVGMouseControllerObserver {
   static svgName = "graphContainer";
@@ -62,6 +67,7 @@ export class EditorView implements SVGMouseControllerObserver {
   trainrunSectionPreviewLineView: TrainrunSectionPreviewLineView;
   multiSelectRenderer: MultiSelectRenderer;
   notesView: NotesView;
+  corridorView: CorridorView;
   isMultiSelectOn = false;
 
   addNode: ((positionX: number, positionY: number) => Node) | null = null;
@@ -77,9 +83,16 @@ export class EditorView implements SVGMouseControllerObserver {
         enforceUpdate?: boolean,
       ) => void)
     | null = null;
-  deleteTrainrunSection: ((trainrunSection: TrainrunSection) => void) | null = null;
-  undockTransition: ((nodeId: number, transitionId: number) => TrainrunSection | undefined) | null =
-    null;
+  deleteTrainrunSection:
+    | ((trainrunSection: TrainrunSection, enforceUpdate?: boolean) => void)
+    | null = null;
+  undockTransition:
+    | ((
+        nodeId: number,
+        transitionId: number,
+        enforceUpdate?: boolean,
+      ) => TrainrunSection | undefined)
+    | null = null;
   addConnectionToNode:
     | ((
         node: Node,
@@ -185,6 +198,15 @@ export class EditorView implements SVGMouseControllerObserver {
   startUndoRecording: (() => void) | null = null;
 
   private elementDragging = false;
+  private getTopologyDataCallback: () => CorridorSegmentTopologyDto = () => ({
+    corridorSegments: [],
+  });
+  private setTopologyDataCallback: (topology: CorridorSegmentTopologyDto) => void = () => {};
+  getCorridorTrackCount: ((resourceId: number) => TrackCount) | null = null;
+  setCorridorTrackCounts:
+    | ((endpoints: Array<{sourceNodeId: number; targetNodeId: number}>, count: TrackCount) => void)
+    | null = null;
+  cloneCorridorResource: ((resourceId: number) => number) | null = null;
 
   constructor(
     controller: EditorMainViewComponent,
@@ -194,7 +216,7 @@ export class EditorView implements SVGMouseControllerObserver {
     private noteService: NoteService,
     private filterService: FilterService,
     private uiInteractionService: UiInteractionService,
-    undoService: UndoService,
+    private readonly undoService: UndoService,
     copyService: CopyService,
     private viewportCullService: ViewportCullService,
     private levelOfDetailService: LevelOfDetailService,
@@ -216,6 +238,7 @@ export class EditorView implements SVGMouseControllerObserver {
     );
     this.multiSelectRenderer = new MultiSelectRenderer();
     this.notesView = new NotesView(this);
+    this.corridorView = new CorridorView(this, uiInteractionService, undoService);
     this.autoLayoutService = new AutoLayoutService(
       this.nodeService,
       this.uiInteractionService,
@@ -236,6 +259,7 @@ export class EditorView implements SVGMouseControllerObserver {
       this.trainrunSectionPreviewLineView,
       this.positionTransformationService,
       this.autoLayoutService,
+      this.corridorView,
     );
   }
 
@@ -245,6 +269,30 @@ export class EditorView implements SVGMouseControllerObserver {
 
   bindAddNode(callback: (positionX: number, positionY: number) => Node) {
     this.addNode = callback;
+  }
+
+  bindTopologyData(
+    getTopologyData: () => CorridorSegmentTopologyDto,
+    setTopologyData: (topology: CorridorSegmentTopologyDto) => void,
+  ) {
+    this.getTopologyDataCallback = getTopologyData;
+    this.setTopologyDataCallback = setTopologyData;
+  }
+
+  getTopologyData(): CorridorSegmentTopologyDto {
+    return this.getTopologyDataCallback();
+  }
+
+  setTopologyData(topology: CorridorSegmentTopologyDto) {
+    this.setTopologyDataCallback(topology);
+  }
+
+  getNodes(): Node[] {
+    return this.nodeService.getNodes();
+  }
+
+  getNodeFromId(nodeId: number): Node {
+    return this.nodeService.getNodeFromId(nodeId);
   }
 
   bindGetNodePathToEnd(callback: (node: Node, trainrunSection: TrainrunSection) => Node[]) {
@@ -268,12 +316,18 @@ export class EditorView implements SVGMouseControllerObserver {
     this.reconnectTrainrunSection = callback;
   }
 
-  bindDeleteTrainrunSection(callback: (trainrunSection: TrainrunSection) => void) {
+  bindDeleteTrainrunSection(
+    callback: (trainrunSection: TrainrunSection, enforceUpdate?: boolean) => void,
+  ) {
     this.deleteTrainrunSection = callback;
   }
 
   bindUndockTransition(
-    callback: (nodeId: number, transitionId: number) => TrainrunSection | undefined,
+    callback: (
+      nodeId: number,
+      transitionId: number,
+      enforceUpdate?: boolean,
+    ) => TrainrunSection | undefined,
   ) {
     this.undockTransition = callback;
   }
@@ -596,17 +650,22 @@ export class EditorView implements SVGMouseControllerObserver {
       this.uiInteractionService.getViewboxProperties(EditorView.svgName),
     );
     this.notesView.setGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
+    this.corridorView.setInteractionGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
     this.nodesView.setGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
     this.transitionsView.setGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
     this.trainrunSectionsView.setGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
+    this.corridorView.setBackgroundGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
     this.connectionsView.setGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
+    this.corridorView.setHandleGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
     TrainrunSectionPreviewLineView.setGroup(this.rootContainer);
     TrainrunSectionPreviewLineView.setConnectionGroup(this.rootContainer);
     MultiSelectRenderer.setGroup(this.rootContainer);
+    this.corridorView.setTrackControlGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
   }
 
   onEarlyReturnFromMousemove(event: MouseEvent): boolean {
-    return this.trainrunSectionPreviewLineView.updatePreviewLine(event);
+    const trainrunPreview = this.trainrunSectionPreviewLineView.updatePreviewLine(event);
+    return this.corridorView.updatePreviewLine(event) || trainrunPreview;
   }
 
   onStartMultiSelect() {
@@ -719,6 +778,7 @@ export class EditorView implements SVGMouseControllerObserver {
   }
 
   onGraphContainerMouseup(event: MouseEvent, mousePosition: Vec2D, onPanning: boolean) {
+    this.corridorView.cancelPreviewLine();
     if (this.isMultiSelectOn) {
       return;
     }
@@ -729,11 +789,19 @@ export class EditorView implements SVGMouseControllerObserver {
       }
       if (
         event.button === 0 &&
+        this.editorMode === EditorMode.CorridorEditing &&
+        d3.select(domObj).attr("id") === EditorView.svgName
+      ) {
+        this.corridorView.clearSelection();
+      }
+      if (
+        event.button === 0 &&
         this.editorMode === EditorMode.TopologyEditing &&
         d3.select(domObj).attr("id") === EditorView.svgName
       ) {
         this.uiInteractionService.setEditorMode(EditorMode.NetzgrafikEditing);
-        this.addNode(mousePosition.getX(), mousePosition.getY());
+        const newNode = this.addNode(mousePosition.getX(), mousePosition.getY());
+        this.corridorView.insertNodeOnCorridor(newNode);
         this.uiInteractionService.showNodeBaseData();
       } else if (this.isAnyTrainSelected()) {
         this.unselectAllTrainruns();
@@ -832,6 +900,9 @@ export class EditorView implements SVGMouseControllerObserver {
       this.unselectAllTrainrunSections();
     }
     this.editorMode = mode;
+    this.corridorView.setActive(mode === EditorMode.CorridorEditing);
+    this.trainrunSectionsView.setCorridorMode(mode === EditorMode.CorridorEditing);
+    this.transitionsView.setCorridorMode(mode === EditorMode.CorridorEditing);
 
     if (
       this.editorMode === EditorMode.NetzgrafikEditing ||
@@ -844,6 +915,19 @@ export class EditorView implements SVGMouseControllerObserver {
     }
     this.changeCursor();
     this.displayEditorMode();
+    this.trainrunSectionService.trainrunSectionsUpdated();
+  }
+
+  refreshTrainrunSections() {
+    this.trainrunSectionService.trainrunSectionsUpdated();
+  }
+
+  refreshAfterCorridorChange() {
+    this.nodeService.nodesUpdated();
+    this.nodeService.connectionsUpdated();
+    this.nodeService.transitionsUpdated();
+    this.trainrunSectionService.trainrunSectionsUpdated();
+    this.undoService.recordCurrentVersion();
   }
 
   postDisplayRendering() {
@@ -888,7 +972,14 @@ export class EditorView implements SVGMouseControllerObserver {
         this.editorMode === EditorMode.TopologyEditing ||
           this.editorMode === EditorMode.NoteEditing,
       );
+      if (this.editorMode === EditorMode.CorridorEditing) {
+        this.corridorView.enablePointerEvents();
+      }
     }
+  }
+
+  isDarkMode(): boolean {
+    return this.uiInteractionService.getActiveTheme().isDark;
   }
 
   private changeCursor() {
