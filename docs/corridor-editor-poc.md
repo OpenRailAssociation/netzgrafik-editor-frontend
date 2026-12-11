@@ -1,5 +1,11 @@
 # Corridor editor POC
 
+The consolidated requirements and integration plan are documented in
+[Corridor-Editor: Anforderungen](./corridor-editor.md) and
+[Corridor-Editor: Umsetzung und Integrationsplan](./corridor-editor-implementation.md).
+The interaction between real nodes, virtual nodes, routing and UI is illustrated in
+[Routing- und UX-Skizzen](./corridor-editor-routing-ux.md).
+
 ## Goal
 
 The corridor editor is a topology-oriented view for shaping shared infrastructure. A corridor segment is one edge between two nodes and may exist without any train using it. Every trainrun section belongs to a segment. Corridor groups are derived from connected segments: in A-B-C, AB and BC remain two stored corridor segments, while degree-two B is folded into one displayed corridor from A to C unless a train starts or ends at B or the track counts differ. With A-B-C and B-D, B has three incident segments (AB, BC, BD), so three separate corridor groups start at B. More generally, each segment at a junction with more than two incident segments starts a separate corridor group, which continues through degree-two nodes to the next boundary. A direct segment between an unordered pair of nodes is unique, while a network can contain many segments and cycles.
@@ -48,10 +54,11 @@ The stored endpoint order determines the order of DrawNodes, not a travel direct
 
 ## JSON schema
 
-Persist corridor topology as direct segments in the optional top-level `topology` object. Each segment stores its endpoint node IDs, endpoint positions, user-drawn geometry points and whether it was manually created or edited:
+Persist corridor topology as direct segments in the optional top-level `topology` object. Each segment stores its endpoint node IDs, endpoint positions, user-drawn geometry points and whether it was manually created or edited. The following is an excerpt, not a complete network DTO:
 
 ```json
 {
+  "resources": [{"id": 55, "capacity": 2, "trackCount": 2}],
   "topology": {
     "corridors": [
       {
@@ -60,7 +67,9 @@ Persist corridor topology as direct segments in the optional top-level `topology
         "sourcePosition": {"x": 100, "y": 120},
         "targetPosition": {"x": 300, "y": 180},
         "drawNodes": [{"x": 220, "y": 40}],
-        "manual": true
+        "manual": true,
+        "resourceId": 55,
+        "trainrunSectionIds": [101, 102]
       }
     ]
   }
