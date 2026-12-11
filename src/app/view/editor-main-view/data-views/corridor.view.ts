@@ -9,6 +9,7 @@ import {
   NODE_MIN_HEIGHT,
   NODE_MIN_WIDTH,
   NODE_PIN_SPAN,
+  NODE_ROUND_EDGE_SIZE,
   NODE_TEXT_AREA_HEIGHT,
 } from "../../rastering/definitions";
 import {EditorMode} from "../../editor-menu/editor-mode";
@@ -39,6 +40,7 @@ import {UiInteractionService} from "../../../services/ui/ui.interaction.service"
 import {ConfirmationDialogParameter} from "../../dialogs/confirmation-dialog/confirmation-dialog.component";
 import {take} from "rxjs/operators";
 import {UndoService} from "../../../services/data/undo.service";
+import {NodeService} from "../../../services/data/node.service";
 
 interface Corridor extends CorridorDto {
   key: string;
@@ -191,6 +193,7 @@ export class CorridorView {
   private activeEndpointDrag: ActiveCorridorEndpointDrag | null = null;
   private activeTransitionPinDrag: ActiveCorridorTransitionPinDrag | null = null;
   private activeDrawNodeCreation: ActiveDrawNodeCreation | null = null;
+  private drawNodeDragStartPosition: Vec2D | null = null;
   private corridorDragStartPoints: Vec2D[] | null = null;
   private interactionWarning: {position: Vec2D; message: string} | null = null;
   private active = false;
@@ -209,7 +212,11 @@ export class CorridorView {
       return;
     }
 
-    if (event.code === "KeyZ" && event.ctrlKey && event.target === document.body) {
+    const undoTarget =
+      event.target === document.body ||
+      (event.target instanceof Element &&
+        !!event.target.closest("sbb-editor-menu, #graphContainer"));
+    if (event.key.toLowerCase() === "z" && event.ctrlKey && undoTarget) {
       event.preventDefault();
       event.stopImmediatePropagation();
       if (this.editorView.trainrunSectionPreviewLineView.getVariantIsWritable()) {
@@ -308,6 +315,7 @@ export class CorridorView {
         corridor.pathNodeIds.splice(creation.pointIndex - 1, 1);
       }
       this.activeDrawNodeCreation = null;
+      this.drawNodeDragStartPosition = null;
       this.interactionWarning = null;
       this.cancelPreviewLine();
     }
@@ -1241,6 +1249,7 @@ export class CorridorView {
                     corridor.pathNodeIds[index] === null &&
                     !Vec2D.equal(point, startPoints[index + 1])
                   ) {
+                    this.snapDrawNodeToRaster(corridor, index + 1);
                     this.markDrawNodeSegmentManual(corridor, index + 1);
                   }
                 });
@@ -1303,6 +1312,7 @@ export class CorridorView {
       .attr("y", (drawNode) => -drawNode.height / 2)
       .attr("width", (drawNode) => drawNode.width)
       .attr("height", (drawNode) => drawNode.height)
+      .attr("rx", NODE_ROUND_EDGE_SIZE)
       .attr("fill", CORRIDOR_COLOR)
       .attr("fill-opacity", 0.65)
       .attr("stroke", "none");
@@ -1343,7 +1353,10 @@ export class CorridorView {
         d3
           .drag<SVGGElement, DrawNode>()
           .container(() => this.interactionGroup.node())
-          .on("start", (event) => event.sourceEvent.stopPropagation())
+          .on("start", (event, drawNode) => {
+            event.sourceEvent.stopPropagation();
+            this.drawNodeDragStartPosition = drawNode.position.copy();
+          })
           .on("drag", (event, drawNode) => {
             const corridor = this.corridors.get(drawNode.corridorKey);
             const point = corridor?.points[drawNode.index];
@@ -1355,15 +1368,36 @@ export class CorridorView {
           })
           .on("end", (event, drawNode) => {
             const corridor = this.corridors.get(drawNode.corridorKey);
+            const startPosition = this.drawNodeDragStartPosition;
+            this.drawNodeDragStartPosition = null;
             if (corridor && this.findNodeContainingPosition(new Vec2D(event.x, event.y))) {
               this.removeDrawNode(corridor, drawNode.index);
               return;
+            }
+            if (
+              corridor &&
+              startPosition &&
+              !Vec2D.equal(corridor.points[drawNode.index], startPosition)
+            ) {
+              this.snapDrawNodeToRaster(corridor, drawNode.index);
+              this.renderCorridors();
             }
             this.persistTopology();
             this.editorView.refreshAfterCorridorChange();
           }),
       );
     this.enablePointerEvents();
+  }
+
+  private snapDrawNodeToRaster(corridor: Corridor, pointIndex: number) {
+    const point = corridor.points[pointIndex];
+    const layout = this.drawNodeLayouts.get(`${corridor.key}:${pointIndex}`);
+    const halfWidth = (layout?.width ?? NODE_MIN_WIDTH) / 2;
+    const halfHeight = (layout?.height ?? NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT) / 2;
+    const aligned = NodeService.alginNodeToRaster(
+      new Vec2D(point.getX() - halfWidth, point.getY() - halfHeight),
+    );
+    point.setData(aligned.getX() + halfWidth, aligned.getY() + halfHeight);
   }
 
   private renderEndpoints(corridors: Corridor[]) {
