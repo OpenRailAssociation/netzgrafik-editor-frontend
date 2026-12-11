@@ -162,6 +162,51 @@ describe("TrainrunSectionService", () => {
     expect(transA_AB2.getId()).toBe(transA_EA2.getId());
   });
 
+  it("preserves the natural terminal of an intact circular trainrun during transition repair", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    trainrunSectionService.deleteAllVisibleTrainrunSections();
+    nodeService.deleteAllVisibleNodes();
+    noteService.deleteAllVisibleNotes();
+    const a = nodeService.addNodeWithPosition(0, 0, "A");
+    const b = nodeService.addNodeWithPosition(0, 1, "B");
+    const c = nodeService.addNodeWithPosition(1, 1, "C");
+    const ab = trainrunSectionService.createTrainrunSection(a.getId(), b.getId());
+    trainrunSectionService.createTrainrunSection(b.getId(), c.getId());
+    trainrunSectionService.createTrainrunSection(c.getId(), a.getId());
+
+    trainrunSectionService.checkMissingTransitionsAfterDeletion(ab.getTrainrun());
+
+    expect(a.getTransitions().length).toBe(0);
+    expect(b.getTransitions().length).toBe(1);
+    expect(c.getTransitions().length).toBe(1);
+  });
+
+  it("repairs the remaining trainrun when deleting a section from two loops sharing a node", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    trainrunSectionService.deleteAllVisibleTrainrunSections();
+    nodeService.deleteAllVisibleNodes();
+    noteService.deleteAllVisibleNotes();
+    const a = nodeService.addNodeWithPosition(0, 0, "A");
+    const b = nodeService.addNodeWithPosition(0, 1, "B");
+    const c = nodeService.addNodeWithPosition(1, 1, "C");
+    const d = nodeService.addNodeWithPosition(0, 2, "D");
+    const e = nodeService.addNodeWithPosition(1, 2, "E");
+    const ab = trainrunSectionService.createTrainrunSection(a.getId(), b.getId());
+    trainrunSectionService.createTrainrunSection(b.getId(), c.getId());
+    const ca = trainrunSectionService.createTrainrunSection(c.getId(), a.getId());
+    const ad = trainrunSectionService.createTrainrunSection(a.getId(), d.getId());
+    trainrunSectionService.createTrainrunSection(d.getId(), e.getId());
+    trainrunSectionService.createTrainrunSection(e.getId(), a.getId());
+
+    trainrunSectionService.deleteTrainrunSection(ab.getId());
+
+    expect(a.getTransitions().length).toBe(1);
+    expect(a.getTransition(ca.getId())).toBeDefined();
+    expect(a.getTransition(ca.getId())).toBe(a.getTransition(ad.getId()));
+    expect(b.getTransitions().length).toBe(0);
+    [c, d, e].forEach((node) => expect(node.getTransitions().length).toBe(1));
+  });
+
   describe("setTimeStructureToTrainrunSections", () => {
     const testCases = [
       {
