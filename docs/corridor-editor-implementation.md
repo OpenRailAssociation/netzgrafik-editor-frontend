@@ -47,6 +47,8 @@ Independent preparation can run in parallel. Decisions are required before the a
 
 Key source files: [DTOs](../src/app/data-structures/business.data.structures.ts), [DataService](../src/app/services/data/data.service.ts), [ResourceService](../src/app/services/data/resource.service.ts), [CorridorView](../src/app/view/editor-main-view/data-views/corridor.view.ts), [path functions](../src/app/view/editor-main-view/data-views/corridor.path.ts), [CorridorRouter](../src/app/services/util/corridor.routing.ts), [TrainrunSectionsView](../src/app/view/editor-main-view/data-views/trainrunsections.view.ts), [CopyService](../src/app/services/data/copy.service.ts) and [UndoService](../src/app/services/data/undo.service.ts).
 
+The targeted TrainrunSection view and corridor-path suites on 11 December 2026 passed 144 of 146 tests. The two remaining known failures concern corridor geometry after moving nodes and corridor undo; the earlier broader baseline above is a different test selection. Formatting, lint, strict-null checking and the standalone demo build passed. A complete visual check with the reported network and export validation remain open.
+
 ## 3. Target architecture
 
 ```mermaid
@@ -134,7 +136,7 @@ flowchart TD
 
 1. Connect the [CorridorRouter](../src/app/services/util/corridor.routing.ts) to existing four-sided geometry, port-ordering and transition rules without persisting business ports on DrawNodes.
 2. Test shared geometry, reverse order and one business Section across multiple visual RoutingLinks.
-3. Check normal and Corridor views separately; Corridor mode shows one name and no travel time.
+3. Check normal and Corridor views separately; the same TrainrunSection view renders names and paths in both modes. Times are hidden and stop semicircles shown in Corridor mode, where semi-transparent bands are drawn above the TrainrunSection view.
 4. Validate #1334 and #1545 independently of existing Corridor dragging; agree candidate states, dimensions and SectionHand with #1147.
 5. Test layout, scaling and exports without turning virtual points into operational points.
 
@@ -166,19 +168,19 @@ Resolve or correctly update each baseline failure, rerun the same targeted suite
 
 ## 5. Proposed updates to #1147
 
-| Issue section              | Proposed update                                                                                                              | Requirements |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| Description / goal         | Define DrawNodes as reusable shared-segment geometry; allow segments without trains.                                         | A2–A4, C1–C3 |
-| Characteristics / lifetime | Replace “only with train / auto-delete” with automatic versus manual lifetime; no business stops or transitions.             | A3–A4, C1    |
-| `BaseNode` / elbows        | Treat inheritance and separate `elbows` JSON as proposals, not a second authoritative store; decide ownership and migration. | B1, F1–F2    |
-| Individual-section actions | Keep section-specific detaching/reattachment open until individual paths are modeled.                                        | A1–A2, E1–E4 |
-| Ports / routing            | Require Node-compatible four-sided routing; check proposed dimensions and SectionHand against the POC.                       | C2           |
-| Candidates / handles       | Validate #1334 and #1545 separately; specify view-specific states and selection.                                             | C4, D6, D8   |
-| Names, times and stops     | Specify normal and Corridor views separately; one name and no travel time in Corridor mode.                                  | D7           |
-| Copy/paste / duplication   | Resolve contradictory issue statements and preserve shared geometry and Resources.                                           | E6           |
-| Delete / undo              | DrawNode deletion changes geometry, not business Sections; require confirmation and complete undo for business deletion.     | C1, E4–E5    |
-| Import/export / layout     | Add migration, reference integrity, roundtrip, exports, auto-layout and scaling.                                             | F1–F4        |
-| Corridor / Resources       | Add segment identity, track counts, group boundaries and merge rejection.                                                    | A5–A6, B1–B6 |
+| Issue section              | Proposed update                                                                                                                         | Requirements |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| Description / goal         | Define DrawNodes as reusable shared-segment geometry; allow segments without trains.                                                    | A2–A4, C1–C3 |
+| Characteristics / lifetime | Replace “only with train / auto-delete” with automatic versus manual lifetime; no business stops or transitions.                        | A3–A4, C1    |
+| `BaseNode` / elbows        | Treat inheritance and separate `elbows` JSON as proposals, not a second authoritative store; decide ownership and migration.            | B1, F1–F2    |
+| Individual-section actions | Keep section-specific detaching/reattachment open until individual paths are modeled.                                                   | A1–A2, E1–E4 |
+| Ports / routing            | Require Node-compatible four-sided routing; check proposed dimensions and SectionHand against the POC.                                  | C2           |
+| Candidates / handles       | Validate #1334 and #1545 separately; specify view-specific states and selection.                                                        | C4, D6, D8   |
+| Names, times and stops     | Reuse the normal TrainrunSection view and filters; hide times, show stop semicircles and disable Section interactions in Corridor mode. | D7           |
+| Copy/paste / duplication   | Resolve contradictory issue statements and preserve shared geometry and Resources.                                                      | E6           |
+| Delete / undo              | DrawNode deletion changes geometry, not business Sections; require confirmation and complete undo for business deletion.                | C1, E4–E5    |
+| Import/export / layout     | Add migration, reference integrity, roundtrip, exports, auto-layout and scaling.                                                        | F1–F4        |
+| Corridor / Resources       | Add segment identity, track counts, group boundaries and merge rejection.                                                               | A5–A6, B1–B6 |
 
 The issue comments suggest `CorridorNode` and an alternative `elbows`/`intermediateElbows` model; these are proposals, not proven POC decisions. Internal OSRD content linked from the issue was not assumed.
 

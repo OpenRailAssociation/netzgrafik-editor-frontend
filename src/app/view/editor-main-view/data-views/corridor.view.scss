@@ -35,14 +35,7 @@
   opacity: 1;
 }
 
-::ng-deep g.corridor-trainrun.dragging path,
 ::ng-deep g.corridor-drawnode.dragging path {
-  stroke: $COLOR_GRAYEDOUT;
-  opacity: 1;
-}
-
-::ng-deep g.corridor-trainrun.dragging text {
-  fill: $COLOR_GRAYEDOUT;
   stroke: $COLOR_GRAYEDOUT;
   opacity: 1;
 }
