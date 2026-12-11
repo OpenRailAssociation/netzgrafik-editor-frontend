@@ -156,16 +156,38 @@ export const topoSort = (graph: Map<Vertex, [Vertex, number][]>): Vertex[] => {
   return res.reverse();
 };
 
-// Given a graph (adjacency list), and vertices in topological order, return the
-// shortest paths (and connections) from a given node to other nodes. Each
-// result entry is [cost, connections, trainrunSectionIds].
-export const computeShortestPaths = (
+export type ODObjective = "totalCost" | "travelTime" | "transfers";
+type ODPath = [totalCost: number, transfers: number, sectionIds: number[], travelTime: number];
+type PathMetrics = [totalCost: number, transfers: number, travelTime: number];
+
+// Compare additive path metrics lexicographically, retaining the existing total-cost tie break.
+const isBetterPath = (
+  cost: number,
+  transfers: number,
+  time: number,
+  previous: PathMetrics,
+  objective: ODObjective,
+): boolean => {
+  const [oldCost, oldTransfers, oldTime] = previous;
+  switch (objective) {
+    case "travelTime":
+      return time < oldTime || (time === oldTime && transfers < oldTransfers);
+    case "transfers":
+      return transfers < oldTransfers || (transfers === oldTransfers && time < oldTime);
+    default:
+      return cost < oldCost || (cost === oldCost && transfers < oldTransfers);
+  }
+};
+
+// Reuse the same feasible graph and track actual path metrics independently of the objective.
+export const computeOptimalPaths = (
   from: number,
   neighbors: Map<Vertex, [Vertex, number][]>,
   vertices: Vertex[],
   tsSuccessor: Map<number, number>,
+  objective: ODObjective,
   sectionExpansion?: Map<number, number[]>,
-): Map<number, [number, number, number[]]> => {
+): Map<number, ODPath> => {
   const tsPredecessor = new Map<number, number>();
   tsSuccessor.forEach((v, k) => {
     tsPredecessor.set(v, k);
@@ -174,15 +196,15 @@ export const computeShortestPaths = (
   const destinations = new Map<number, Vertex>();
   // Maps each vertex to its best predecessor, for path reconstruction.
   const prev = new Map<Vertex, Vertex>();
-  const res = new Map<number, [number, number, number[]]>();
-  const dist = new Map<Vertex, [number, number]>();
+  const res = new Map<number, ODPath>();
+  const dist = new Map<Vertex, PathMetrics>();
   let started = false;
   vertices.forEach((vertex) => {
     // First, look for our start node.
     if (!started) {
       if (from === vertex.nodeId && vertex.isDeparture === true && vertex.time === undefined) {
         started = true;
-        dist.set(vertex, [0, 0]);
+        dist.set(vertex, [0, 0, 0]);
       } else {
         return;
       }
@@ -197,36 +219,40 @@ export const computeShortestPaths = (
       destinations.set(vertex.nodeId, vertex);
     }
     const neighs = neighbors.get(vertex);
-    if (neighs === undefined || dist.get(vertex) === undefined) {
+    const current = dist.get(vertex);
+    if (neighs === undefined || current === undefined) {
       return;
     }
+    const [cost, connections, travelTime] = current;
+    const successor = vertex.trainrunId < 0 ? tsPredecessor : tsSuccessor;
     // The shortest path from the start node to this vertex is a shortest path from the start node to a neighbor
     // plus the weight of the edge connecting the neighbor to this vertex.
     neighs.forEach(([neighbor, weight]) => {
-      const alt = dist.get(vertex)[0] + weight;
       const prevDist = dist.get(neighbor);
-      if (prevDist === undefined || alt <= prevDist[0]) {
-        let connection = 0;
-        let successor = tsSuccessor;
-        if (vertex.trainrunId < 0) {
-          successor = tsPredecessor;
-        }
-        if (
-          vertex.trainrunId !== undefined &&
-          neighbor.trainrunId !== undefined &&
-          (vertex.trainrunId !== neighbor.trainrunId ||
-            (successor.get(vertex.trainrunSectionId) !== neighbor.trainrunSectionId &&
-              vertex.isDeparture === false))
-        ) {
-          connection = 1;
-        }
-        const newConnections = dist.get(vertex)[1] + connection;
-        // We use the connections count as a tiebreaker for paths with equal
-        // cost.
-        if (prevDist === undefined || alt < prevDist[0] || newConnections < prevDist[1]) {
-          dist.set(neighbor, [alt, newConnections]);
-          prev.set(neighbor, vertex);
-        }
+      const nextCost = cost + weight;
+      if (objective === "totalCost" && prevDist !== undefined && nextCost > prevDist[0]) {
+        return;
+      }
+      const connection =
+        vertex.trainrunId !== undefined &&
+        neighbor.trainrunId !== undefined &&
+        (vertex.trainrunId !== neighbor.trainrunId ||
+          (successor.get(vertex.trainrunSectionId) !== neighbor.trainrunSectionId &&
+            vertex.isDeparture === false));
+      const nextConnections = connections + Number(connection);
+      if (objective === "transfers" && prevDist !== undefined && nextConnections > prevDist[1]) {
+        return;
+      }
+      // Convenience edges have no scheduled time and contribute zero duration.
+      const duration =
+        vertex.time === undefined || neighbor.time === undefined ? 0 : neighbor.time - vertex.time;
+      const nextTime = travelTime + duration;
+      if (
+        prevDist === undefined ||
+        isBetterPath(nextCost, nextConnections, nextTime, prevDist, objective)
+      ) {
+        dist.set(neighbor, [nextCost, nextConnections, nextTime]);
+        prev.set(neighbor, vertex);
       }
     });
   });
@@ -236,7 +262,7 @@ export const computeShortestPaths = (
   // we record the section ID whenever we step from an arrival back to a
   // departure.
   destinations.forEach((destVertex, nodeId) => {
-    const [cost, connections] = dist.get(destVertex);
+    const [cost, connections, travelTime] = dist.get(destVertex);
     const tsIds: number[] = [];
     let current = destVertex;
     while (prev.has(current)) {
@@ -255,9 +281,33 @@ export const computeShortestPaths = (
       }
       current = predecessor;
     }
-    res.set(nodeId, [cost, connections, tsIds.reverse()]);
+    res.set(nodeId, [cost, connections, tsIds.reverse(), travelTime]);
   });
   return res;
+};
+
+// Preserve the existing callers' result contract and default optimization.
+export const computeShortestPaths = (
+  from: number,
+  neighbors: Map<Vertex, [Vertex, number][]>,
+  vertices: Vertex[],
+  tsSuccessor: Map<number, number>,
+  sectionExpansion?: Map<number, number[]>,
+): Map<number, [number, number, number[]]> => {
+  const paths = computeOptimalPaths(
+    from,
+    neighbors,
+    vertices,
+    tsSuccessor,
+    "totalCost",
+    sectionExpansion,
+  );
+  return new Map(
+    Array.from(paths, ([nodeId, [cost, connections, sections]]) => [
+      nodeId,
+      [cost, connections, sections],
+    ]),
+  );
 };
 
 const buildSectionEdges = (
