@@ -160,7 +160,11 @@ export class VersionControlService implements OnDestroy {
             .pipe(takeUntil(this.destroyed))
             .subscribe({
               next: (variant) => this.variantSubject.next(variant),
-              error: (error) => console.error("Failed to refresh variant after snapshot", error),
+              error: (error) => {
+                const msg = `Failed to refresh variant after snapshot, ${error}`;
+                console.error(msg);
+                showToast(msg, "error");
+              },
             });
         },
         error: (error) => this.handleSnapshotError(error, newName),
