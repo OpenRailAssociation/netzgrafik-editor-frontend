@@ -11,6 +11,7 @@
   padding-top: 4px; // optical alignment
   border: 1px solid var(--sbb-menu-item-label);
   min-height: 385px;
+  min-height: 500px;
   margin-bottom: 20px;
   background-color: var(--sbb-header-lean-background-color);
 
@@ -35,6 +36,7 @@
     padding: 15px;
     cursor: move;
     width: 630px;
+    overflow-y: auto;
   }
 
   .sbb-tab-group-content {
