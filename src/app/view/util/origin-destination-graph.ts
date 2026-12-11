@@ -32,8 +32,8 @@ export class Edge {
 
 // In addition to edges, return a map of trainrunSection ids to their successor
 // (in the forward direction), so we can check for connections,
-// and a map of section ids to all section ids they cover (for non-stop
-// traversals).
+// and a map of representative section ids to the sections they cover in
+// forward travel order (for non-stop traversals).
 export const buildEdges = (
   nodes: Node[],
   odNodes: Node[],
@@ -248,7 +248,15 @@ export const computeShortestPaths = (
       ) {
         const expanded = sectionExpansion?.get(current.trainrunSectionId);
         if (expanded) {
-          tsIds.push(...expanded);
+          // We are walking backwards from the destination. The expansion is
+          // stored in forward travel order, regardless of the edge direction.
+          if (current.trainrunId < 0) {
+            tsIds.push(...expanded);
+          } else {
+            for (let i = expanded.length - 1; i >= 0; i--) {
+              tsIds.push(expanded[i]);
+            }
+          }
         } else {
           tsIds.push(current.trainrunSectionId);
         }
@@ -350,8 +358,10 @@ const buildSectionEdgesFromIterator = (
         tsId = nonStopV1TsId;
       }
       v1 = new Vertex(nonStopV1Node, true, nonStopV1Time, trainrunId, tsId);
-      // Register all traversed sections for this representative id.
-      sectionExpansion.set(tsId, [...nonStopTsIds, ts.getId()]);
+      // Keep the expansion in forward travel order, just like tsSuccessor.
+      if (!reverseIterator) {
+        sectionExpansion.set(tsId, [...nonStopTsIds, ts.getId()]);
+      }
       nonStopV1Time = -1;
       nonStopTsIds = [];
     }
