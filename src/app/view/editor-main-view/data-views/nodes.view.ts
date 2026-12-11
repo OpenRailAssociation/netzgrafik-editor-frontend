@@ -60,6 +60,7 @@ export class NodesView {
 
   onNodeDragStart(event: NodeDragEvent, _node: Node) {
     D3Utils.enableFastRenderingUpdate();
+    this.editorView.corridorView.startNodeDrag();
 
     const domObj = D3Utils.getMouseEventCurrentTarget(event.sourceEvent);
     this.dragDomObj = domObj;
@@ -97,6 +98,7 @@ export class NodesView {
     d3.select(domObj).classed(StaticDomTags.TAG_DRAGGING, false);
 
     this.doDrag(event, node.getId(), NODE_POSITION_BASIC_RASTER, true);
+    this.editorView.corridorView.endNodeDrag();
 
     // add the delta mouse position to node's current location/position
     if (this.editorView.editorMode !== EditorMode.MultiNodeMoving) {
@@ -1057,6 +1059,7 @@ export class NodesView {
 
     this.editorView.moveSelectedNodes(newPosition.getX(), newPosition.getY(), round, dragEnd);
     this.editorView.moveSelectedNotes(newPosition.getX(), newPosition.getY(), round);
+    this.editorView.corridorView.updateMovedNodes();
 
     // update the drag mouse position (previous for next dragging step)
     this.dragPreviousMousePosition = currentMousePosition;

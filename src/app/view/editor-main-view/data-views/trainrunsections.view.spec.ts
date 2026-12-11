@@ -66,6 +66,7 @@ describe("TrainrunSection-View", () => {
   let loadPerlenketteService: LoadPerlenketteService = null;
   let undoService: UndoService = null;
   let editorView: EditorView = null;
+  let viewportCullService: ViewportCullService;
 
   beforeEach(() => {
     baseDataService = new BaseDataService();
@@ -133,7 +134,7 @@ describe("TrainrunSection-View", () => {
 
     const levelOfDetailService = new LevelOfDetailService(uiInteractionService);
 
-    const viewportCullService = new ViewportCullService(
+    viewportCullService = new ViewportCullService(
       uiInteractionService,
       nodeService,
       noteService,
@@ -193,6 +194,13 @@ describe("TrainrunSection-View", () => {
 
     controller.bindViewToServices();
     editorView = controller.editorView;
+    uiInteractionService.setViewboxProperties(EditorView.svgName, {
+      ...uiInteractionService.getDefaultViewProperties(),
+      panZoomLeft: -10000,
+      panZoomTop: -10000,
+      panZoomWidth: 20000,
+      panZoomHeight: 20000,
+    });
   });
 
   it("keeps node time positions on their endpoint legs while rendering a corridor route", () => {
@@ -350,6 +358,187 @@ describe("TrainrunSection-View", () => {
     expect(editorView.corridorView["getCorridorPath"](corridor)).toBe(
       createCorridorBundlePath(bands[0].routes, NODE_PIN_SPAN),
     );
+  });
+
+  it("culls corridor links by their full bundle and restores all links for export", () => {
+    const view = editorView.corridorView;
+    const corridor = view["createCorridor"](0, 1, new Vec2D(0, 0), new Vec2D(1, 1));
+    const crossing = [new Vec2D(-200, 50), new Vec2D(300, 50)];
+    const outside = [new Vec2D(1000, 1000), new Vec2D(1100, 1000)];
+    const segments = [
+      {key: "crossing", corridorKey: corridor.key, points: crossing, routes: [crossing]},
+      {key: "outside", corridorKey: corridor.key, points: outside, routes: [outside]},
+      {
+        key: "wide-bundle",
+        corridorKey: corridor.key,
+        points: outside,
+        routes: [outside, crossing],
+      },
+    ];
+    view["getCorridorBandSegments"] = () => segments;
+    const viewport = {
+      ...uiInteractionService.getDefaultViewProperties(),
+      panZoomLeft: 0,
+      panZoomTop: 0,
+      panZoomWidth: 100,
+      panZoomHeight: 100,
+    };
+    uiInteractionService.setViewboxProperties(EditorView.svgName, viewport);
+    expect(view["getVisibleCorridorBandSegments"](corridor).map((segment) => segment.key)).toEqual([
+      "crossing",
+      "wide-bundle",
+    ]);
+    expect(view["getCorridorPath"](corridor)).toBe(
+      createCorridorBundlePath(segments[0].routes, NODE_PIN_SPAN) +
+        createCorridorBundlePath(segments[2].routes, NODE_PIN_SPAN),
+    );
+
+    uiInteractionService.setViewboxProperties(EditorView.svgName, {
+      ...viewport,
+      panZoomLeft: 1000,
+      panZoomTop: 1000,
+    });
+    expect(view["getVisibleCorridorBandSegments"](corridor).map((segment) => segment.key)).toEqual([
+      "outside",
+      "wide-bundle",
+    ]);
+    expect(view["getCorridorPath"](corridor)).toBe(
+      createCorridorBundlePath(segments[1].routes, NODE_PIN_SPAN) +
+        createCorridorBundlePath(segments[2].routes, NODE_PIN_SPAN),
+    );
+    viewportCullService.onViewportChangeUpdateRendering(false);
+    expect(view["getVisibleCorridorBandSegments"](corridor)).toEqual(segments);
+  });
+
+  it("stretches horizontal and vertical corridor links separately when moving nodes", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const view = editorView.corridorView;
+    const source = nodeService.getNodeFromId(0);
+    const target = nodeService.getNodeFromId(1);
+    const sourcePosition = view["nodeCenter"](source);
+    nodeService.changeNodePosition(
+      target.getId(),
+      source.getPositionX() + 400,
+      source.getPositionY() + 300,
+      false,
+      false,
+    );
+    const targetPosition = view["nodeCenter"](target);
+    const middleY = (sourcePosition.getY() + targetPosition.getY()) / 2;
+    const first = new Vec2D(sourcePosition.getX(), middleY);
+    const second = new Vec2D(targetPosition.getX(), middleY);
+    dataService.setTopologyData({
+      corridors: [
+        {
+          sourceNodeId: source.getId(),
+          targetNodeId: target.getId(),
+          sourcePosition: sourcePosition.toPointDto(),
+          targetPosition: targetPosition.toPointDto(),
+          drawNodes: [first.toPointDto(), second.toPointDto()],
+          manual: true,
+        },
+      ],
+    });
+    view["currentTrainrunSections"] = [];
+    view["updateCorridors"]([]);
+    const before = structuredClone(dataService.getTopologyData());
+    const sourceX = source.getPositionX();
+    const sourceY = source.getPositionY();
+    const targetX = target.getPositionX();
+    const targetY = target.getPositionY();
+    view.startNodeDrag();
+
+    nodeService.changeNodePosition(source.getId(), sourceX - 80, sourceY, false, false);
+    view.updateMovedNodes();
+    let moved = dataService.getTopologyData().corridors[0].drawNodes;
+    expect(moved[0]).toEqual({x: first.getX() - 80, y: first.getY()});
+    expect(moved[1]).toEqual(second.toPointDto());
+
+    nodeService.changeNodePosition(source.getId(), sourceX, sourceY + 60, false, false);
+    view.updateMovedNodes();
+    moved = dataService.getTopologyData().corridors[0].drawNodes;
+    expect(moved[0].x).toBeCloseTo(first.getX());
+    expect(moved[1].x).toBeCloseTo(second.getX());
+    expect(moved[0].y).toBeCloseTo(first.getY() + 30);
+    expect(moved[1].y).toBeCloseTo(second.getY() + 30);
+
+    nodeService.changeNodePosition(source.getId(), sourceX + 64, sourceY - 32, false, false);
+    nodeService.changeNodePosition(target.getId(), targetX + 64, targetY - 32, false, false);
+    view.updateMovedNodes();
+    moved = dataService.getTopologyData().corridors[0].drawNodes;
+    expect(moved[0].x).toBeCloseTo(first.getX() + 64);
+    expect(moved[0].y).toBeCloseTo(first.getY() - 32);
+    expect(moved[1].x).toBeCloseTo(second.getX() + 64);
+    expect(moved[1].y).toBeCloseTo(second.getY() - 32);
+    view.endNodeDrag();
+    undoService.undo();
+    expect(dataService.getTopologyData()).toEqual(before);
+    expect(nodeService.getNodeFromId(source.getId()).getPositionX()).toBe(sourceX);
+    expect(nodeService.getNodeFromId(target.getId()).getPositionX()).toBe(targetX);
+  });
+
+  it("adjusts both corridor segments when their shared node moves", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const view = editorView.corridorView;
+    const [a, b, c] = [0, 1, 2].map((id) => nodeService.getNodeFromId(id));
+    nodeService.changeNodePosition(
+      b.getId(),
+      a.getPositionX() + 400,
+      a.getPositionY() + 200,
+      false,
+      false,
+    );
+    nodeService.changeNodePosition(
+      c.getId(),
+      a.getPositionX() + 800,
+      a.getPositionY(),
+      false,
+      false,
+    );
+    const [pa, pb, pc] = [a, b, c].map((node) => view["nodeCenter"](node).toPointDto());
+    const first = {x: pa.x, y: pb.y};
+    const second = {x: pb.x, y: pc.y};
+    dataService.setTopologyData({
+      corridors: [
+        {
+          sourceNodeId: a.getId(),
+          targetNodeId: b.getId(),
+          sourcePosition: pa,
+          targetPosition: pb,
+          drawNodes: [first],
+          manual: true,
+        },
+        {
+          sourceNodeId: b.getId(),
+          targetNodeId: c.getId(),
+          sourcePosition: pb,
+          targetPosition: pc,
+          drawNodes: [second],
+          manual: true,
+        },
+      ],
+    });
+    view["currentTrainrunSections"] = [];
+    view["updateCorridors"]([]);
+    view.startNodeDrag();
+    nodeService.changeNodePosition(
+      b.getId(),
+      b.getPositionX() + 40,
+      b.getPositionY() + 60,
+      false,
+      false,
+    );
+    view.updateMovedNodes();
+    const segments = dataService.getTopologyData().corridors;
+    expect(segments.find((segment) => segment.sourceNodeId === a.getId()).drawNodes[0]).toEqual({
+      x: first.x,
+      y: first.y + 60,
+    });
+    expect(segments.find((segment) => segment.sourceNodeId === b.getId()).drawNodes[0]).toEqual({
+      x: second.x + 40,
+      y: second.y,
+    });
+    view.endNodeDrag();
   });
 
   it("removes an automatic corridor only after its last trainrun section is removed", () => {
@@ -1066,6 +1255,117 @@ describe("TrainrunSection-View", () => {
     svgElement.remove();
   });
 
+  it("couples DrawNodes only when their corridor is selected", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const view = editorView.corridorView;
+    const source = nodeService.getNodeFromId(0);
+    const target = nodeService.getNodeFromId(1);
+    nodeService.changeNodePosition(
+      target.getId(),
+      source.getPositionX() + 700,
+      source.getPositionY() + 400,
+      false,
+      false,
+    );
+    const start = view["nodeCenter"](source).toPointDto();
+    const end = view["nodeCenter"](target).toPointDto();
+    const points = [
+      {x: start.x, y: start.y + 200},
+      {x: start.x + 400, y: start.y + 200},
+      {x: start.x + 400, y: end.y},
+    ];
+    dataService.setTopologyData({
+      corridors: [
+        {
+          sourceNodeId: source.getId(),
+          targetNodeId: target.getId(),
+          sourcePosition: start,
+          targetPosition: end,
+          drawNodes: points,
+          manual: true,
+        },
+      ],
+    });
+    view["currentTrainrunSections"] = [];
+    view["updateCorridors"]([]);
+    undoService.recordCurrentVersion();
+    const before = structuredClone(dataService.getTopologyData());
+    const svgElement = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    document.body.appendChild(svgElement);
+    view.setInteractionGroup(
+      d3
+        .select<SVGSVGElement, undefined>(svgElement)
+        .selectAll<SVGGElement, undefined>("g")
+        .data([undefined])
+        .join("g"),
+    );
+    view["renderCorridors"] = () => view["renderDrawNodes"]();
+    view["findNodeContainingPosition"] = () => null;
+    [
+      {selected: false, drop: false},
+      {selected: true, drop: false},
+      {selected: true, drop: true},
+    ].forEach(({selected, drop}) => {
+      view["updateCorridors"]([]);
+      const corridor = view["findCorridorForEdge"](source.getId(), target.getId());
+      view["selectedCorridorKey"] = selected ? corridor.key : null;
+      view["renderDrawNodes"]();
+      const drawNode = svgElement.querySelectorAll("g.corridor-drawnode")[1];
+      drawNode.dispatchEvent(
+        new MouseEvent("mousedown", {
+          bubbles: true,
+          clientX: points[1].x,
+          clientY: points[1].y,
+          button: 0,
+          view: window,
+        }),
+      );
+      window.dispatchEvent(
+        new MouseEvent("mousemove", {
+          bubbles: true,
+          clientX: points[1].x + 40,
+          clientY: points[1].y + 60,
+          buttons: 1,
+          view: window,
+        }),
+      );
+      expect(corridor.points[1].toPointDto()).toEqual({
+        x: points[0].x,
+        y: points[0].y + (selected ? 60 : 0),
+      });
+      expect(corridor.points[2].toPointDto()).toEqual({x: points[1].x + 40, y: points[1].y + 60});
+      expect(corridor.points[3].toPointDto()).toEqual({
+        x: points[2].x + (selected ? 40 : 0),
+        y: points[2].y,
+      });
+      if (drop) {
+        view["findNodeContainingPosition"] = () => nodeService.getNodeFromId(source.getId());
+      }
+      window.dispatchEvent(
+        new MouseEvent("mouseup", {
+          bubbles: true,
+          clientX: points[1].x + 40,
+          clientY: points[1].y + 60,
+          button: 0,
+          view: window,
+        }),
+      );
+      expect(dataService.getTopologyData()).not.toEqual(before);
+      if (drop) {
+        expect(dataService.getTopologyData().corridors[0].drawNodes).toEqual([
+          points[0],
+          points[2],
+        ]);
+      } else if (!selected) {
+        expect(dataService.getTopologyData().corridors[0].drawNodes[0]).toEqual(points[0]);
+        expect(dataService.getTopologyData().corridors[0].drawNodes[2]).toEqual(points[2]);
+      }
+      undoService.undo();
+      expect(dataService.getTopologyData()).toEqual(before);
+    });
+    svgElement.remove();
+  });
+
   it("snaps moved DrawNodes after a shift-drag of the corridor", () => {
     const view = editorView.corridorView;
     const points = [new Vec2D(0, 0), new Vec2D(150, 100), new Vec2D(250, 100), new Vec2D(400, 0)];
@@ -1406,7 +1706,7 @@ describe("TrainrunSection-View", () => {
     expect(nodeService.getNodeFromId(1)).toBeDefined();
   });
 
-  it("restores corridor segments and train sections after undoing a transition reattachment", () => {
+  it("restores corridor segments and train sections after repeated transition reattachment and undo", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     trainrunSectionService.deleteTrainrunSection(2, false);
     const destination = nodeService.addNodeWithPosition(600, 600, "D", "D", [], false);
@@ -1424,13 +1724,14 @@ describe("TrainrunSection-View", () => {
     });
     undoService.recordCurrentVersion();
     const before = structuredClone(dataService.getNetzgrafikDto());
-    const corridor = view["corridors"].get("0:1:2");
-
-    expect(view["reattachPathNode"](corridor, 1, destination)).toBeTrue();
-    undoService.undo();
-
-    expect(dataService.getTopologyData()).toEqual(before.topology);
-    expect(trainrunSectionService.getDtos()).toEqual(before.trainrunSections);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const corridor = view["corridors"].get("0:1:2");
+      const currentDestination = nodeService.getNodeFromId(destination.getId());
+      expect(view["reattachPathNode"](corridor, 1, currentDestination)).toBeTrue();
+      undoService.undo();
+      expect(dataService.getTopologyData()).toEqual(before.topology);
+      expect(trainrunSectionService.getDtos()).toEqual(before.trainrunSections);
+    }
     sectionsSubscription.unsubscribe();
     loadSubscription.unsubscribe();
   });
@@ -1693,6 +1994,29 @@ describe("TrainrunSection-View", () => {
     );
     expect(dataService.getTopologyData()).toEqual(originalTopology);
     window.removeEventListener("keydown", view["onKeyDown"], true);
+  });
+
+  it("removes a newly drawn corridor after repeating a draw and undo", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const view = editorView.corridorView;
+    view["renderCorridors"] = () => {};
+    const sectionsSubscription = trainrunSectionService.trainrunSections.subscribe((sections) => {
+      view["currentTrainrunSections"] = sections;
+      view["updateCorridors"](sections);
+    });
+    const before = structuredClone(dataService.getTopologyData());
+    undoService.recordCurrentVersion();
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(view["findCorridorForEdge"](0, 2)).toBeNull();
+      view["previewStartNodeId"] = 0;
+      view.finishPreviewLine(nodeService.getNodeFromId(2));
+      expect(view["findCorridorForEdge"](0, 2)).not.toBeNull();
+      undoService.undo();
+      expect(dataService.getTopologyData()).toEqual(before);
+      expect(view["findCorridorForEdge"](0, 2)).toBeNull();
+    }
+    sectionsSubscription.unsubscribe();
   });
 
   it("undoes a corridor deletion and all its trainrun sections in one step", () => {

@@ -120,7 +120,7 @@ export class UndoService implements OnDestroy {
       this.undoNetzgrafikIsLoading = true;
       const selectedTrainrun = this.trainrunService.getSelectedTrainrun();
       const filterSetting = this.filterService.getActiveFilterSetting();
-      this.dataService.loadNetzgrafikDto(data);
+      this.dataService.loadNetzgrafikDto(structuredClone(data));
       if (selectedTrainrun) {
         this.trainrunService.setTrainrunAsSelected(selectedTrainrun.getId());
       }

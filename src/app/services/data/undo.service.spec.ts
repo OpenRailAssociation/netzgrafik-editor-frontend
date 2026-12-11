@@ -81,6 +81,36 @@ describe("UndoService", () => {
     expect(loaded === undone).toBe(true);
   });
 
+  it("keeps a restored corridor snapshot unchanged by subsequent edits", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const undoService = new UndoService(dataService, trainrunService, filterService);
+    undoService.reset(0);
+    const originalTopology = structuredClone(dataService.getTopologyData());
+    const changedTopology = {
+      corridors: [
+        {
+          sourceNodeId: 0,
+          targetNodeId: 2,
+          sourcePosition: {x: 0, y: 0},
+          targetPosition: {x: 100, y: 100},
+          drawNodes: [{x: 50, y: 25}],
+          manual: true,
+        },
+      ],
+    };
+
+    dataService.setTopologyData(changedTopology);
+    undoService.recordCurrentVersion();
+    undoService.undo();
+    expect(dataService.getTopologyData()).toEqual(originalTopology);
+
+    dataService.setTopologyData(changedTopology);
+    undoService.recordCurrentVersion();
+    undoService.undo();
+    expect(dataService.getTopologyData()).toEqual(originalTopology);
+    undoService.ngOnDestroy();
+  });
+
   it("UndoService - 002", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const undoService = new UndoService(dataService, trainrunService, filterService);
