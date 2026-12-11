@@ -182,6 +182,7 @@
     "view": {
       "editor-main-view": {
         "corridor": {
+          "track-count-title": "Nombre maximal de voies sur le segment",
           "delete": {
             "title": "Supprimer le corridor",
             "confirm": "Supprimer les segments de corridor sélectionnés et toutes leurs sections de parcours de train ?",

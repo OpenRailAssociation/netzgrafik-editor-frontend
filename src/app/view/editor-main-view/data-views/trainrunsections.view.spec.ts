@@ -379,7 +379,11 @@ describe("TrainrunSection-View", () => {
     const controls = svg.querySelectorAll<SVGGElement>(".corridor-track-control");
     expect(controls.length).toBe(2);
     expect(svg.lastElementChild).toBe(group.node());
-    expect(controls[0].firstElementChild.tagName.toLowerCase()).toBe("rect");
+    controls.forEach((control) => {
+      expect(control.firstElementChild.tagName.toLowerCase()).toBe("title");
+      expect(control.querySelector("title").textContent).toBe("Max tracks on the segment");
+      expect(control.children[1].tagName.toLowerCase()).toBe("rect");
+    });
     const expectControlsClearOfNodes = () => {
       controls.forEach((control) => {
         const transform = control.transform.baseVal.consolidate().matrix;
@@ -417,6 +421,10 @@ describe("TrainrunSection-View", () => {
     points[0].setData(node.getPositionX() + node.getNodeWidth(), node.getPositionY() + 10);
     points[1].setData(points[0].getX() + 200, points[0].getY());
     view["renderTrackControls"]([corridor]);
+    controls.forEach((control) => {
+      expect(control.querySelectorAll("title").length).toBe(1);
+      expect(control.querySelector("title").textContent).toBe("Max tracks on the segment");
+    });
     expect(controls[0].transform.baseVal.consolidate().matrix.f).toBe(
       points[0].getY() - NODE_PIN_SPAN / 2 + 11.25,
     );

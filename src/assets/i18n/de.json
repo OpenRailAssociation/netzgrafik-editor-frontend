@@ -182,6 +182,7 @@
     "view": {
       "editor-main-view": {
         "corridor": {
+          "track-count-title": "Maximale Anzahl Gleise auf dem Segment",
           "delete": {
             "title": "Korridor löschen",
             "confirm": "Sollen die ausgewählten Korridorsegmente und alle zugehörigen Zuglaufabschnitte gelöscht werden?",

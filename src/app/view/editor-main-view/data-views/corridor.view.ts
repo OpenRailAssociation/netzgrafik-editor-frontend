@@ -1411,6 +1411,14 @@ export class CorridorView {
         .attr("rx", 2)
         .attr("pointer-events", "none")
         .lower();
+      group
+        .selectAll<SVGTitleElement, CorridorTrackControl>("title")
+        .data([control])
+        .join("title")
+        .text(
+          $localize`:@@app.view.editor-main-view.corridor.track-count-title:Max tracks on the segment`,
+        )
+        .lower();
       const buttons = group
         .selectAll<SVGTextElement, TrackCount>("text.corridor-track-button")
         .data<TrackCount>([1, 2, 4], (count) => count);

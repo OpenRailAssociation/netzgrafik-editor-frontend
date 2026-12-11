@@ -182,6 +182,7 @@
     "view": {
       "editor-main-view": {
         "corridor": {
+          "track-count-title": "Max tracks on the segment",
           "delete": {
             "title": "Delete corridor",
             "confirm": "Delete the selected corridor segments and all their trainrun sections?",
