@@ -22,6 +22,7 @@ import {
 import {TrafficSide} from "../../data-structures/business.data.structures";
 import {Node} from "../../models/node.model";
 import {Port} from "../../models/port.model";
+import {TrainrunSection} from "../../models/trainrunsection.model";
 
 export class SimpleTrainrunSectionRouter {
   private static trafficSideType: TrafficSide = "leftHand";
@@ -211,6 +212,11 @@ export class SimpleTrainrunSectionRouter {
     const s1 = SimpleTrainrunSectionRouter.getSimpleTrainrunSectionFirstPoint(s, sourcePort);
     const t1 = SimpleTrainrunSectionRouter.getSimpleTrainrunSectionFirstPoint(t, targetPort);
     return [s, s1, t1, t];
+  }
+
+  static getMainSegmentPoints(section: TrainrunSection): [Vec2D, Vec2D] {
+    const [, s1, t1] = section.getPath();
+    return [s1, t1];
   }
 
   static routeTransition(node: Node, port1: Port, port2: Port): Vec2D[] {
