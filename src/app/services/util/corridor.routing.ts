@@ -66,12 +66,6 @@ export interface CorridorEndpointRoutingPorts {
   target: CorridorEndpointRoutingPort;
 }
 
-interface VirtualRoutingNode {
-  geometry: TrainrunSectionRoutingNode;
-  incomingPort: TrainrunSectionRoutingPort;
-  outgoingPort: TrainrunSectionRoutingPort;
-}
-
 export class CorridorRouter {
   static routeSection(
     section: TrainrunSection,
