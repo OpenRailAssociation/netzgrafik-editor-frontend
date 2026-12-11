@@ -1,5 +1,3 @@
-import {LogPublishersService} from "src/app/logger/log.publishers.service";
-import {LogService} from "src/app/logger/log.service";
 import {DataService, DEFAULT_CONNECTION_PENALTY} from "src/app/services/data/data.service";
 import {LabelService} from "src/app/services/data/label.service";
 import {LabelGroupService} from "src/app/services/data/labelgroup.service";
@@ -25,8 +23,6 @@ describe("Origin Destination CSV Test", () => {
   let dataService: DataService = null;
   let resourceService: ResourceService = null;
   let nodeService: NodeService = null;
-  let logService: LogService = null;
-  let logPublishersService: LogPublishersService = null;
   let trainrunService: TrainrunService = null;
   let labelService: LabelService = null;
   let labelGroupService: LabelGroupService = null;
@@ -38,12 +34,10 @@ describe("Origin Destination CSV Test", () => {
 
   beforeEach(() => {
     resourceService = new ResourceService();
-    logPublishersService = new LogPublishersService();
-    logService = new LogService(logPublishersService);
     labelGroupService = new LabelGroupService();
     labelService = new LabelService(labelGroupService);
     filterService = new FilterService(labelService, labelGroupService);
-    trainrunService = new TrainrunService(logService, labelService, filterService);
+    trainrunService = new TrainrunService(labelService, filterService);
     trainrunSectionService = new TrainrunSectionService(trainrunService, filterService);
     nodeService = new NodeService(
       resourceService,

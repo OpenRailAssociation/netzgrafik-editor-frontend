@@ -1,5 +1,6 @@
 import {HashLocationStrategy, LocationStrategy} from "@angular/common";
-import {NgModule, Injector, DoBootstrap} from "@angular/core";
+import {NgModule, Injector, DoBootstrap, inject, provideAppInitializer} from "@angular/core";
+import {NotificationToastService} from "./logger/notification-toast.service";
 import {NgxEditorModule} from "ngx-editor";
 import {BrowserModule} from "@angular/platform-browser";
 import {createCustomElement} from "@angular/elements";
@@ -97,7 +98,6 @@ import {LabelDropListComponent} from "./view/editor-edit-tools-view-component/la
 import {FilterableLabelFilterComponent} from "./view/editor-filter-view/filterable-label-filter/filterable-label-filter.component";
 import {NoteFilterTabComponent} from "./view/dialogs/note-dialog/note-filter-tab/note-filter-tab.component";
 import {NoteEditElementComponent} from "./view/dialogs/note-dialog/note-edit-element.component";
-import {LogNotificationToastComponent} from "./logger/log-notification-toast.component";
 import {StreckengrafikComponent} from "./streckengrafik/components/streckengrafik.component";
 import {TimeSliderComponent} from "./streckengrafik/components/slider/time-slider/time-slider.component";
 import {DrawingBackgroundMouseListenerComponent} from "./streckengrafik/components/util/drawing-background-mouse-listener/drawing-background-mouse-listener.component";
@@ -181,7 +181,6 @@ import {TimeStepperComponent} from "./view/dialogs/trainrun-and-section-dialog/t
     LabelDropListComponent,
     FilterableLabelFilterComponent,
     ActionMenuComponent,
-    LogNotificationToastComponent,
     StreckengrafikComponent,
     OriginDestinationComponent,
     TimelineComponent,
@@ -265,6 +264,9 @@ import {TimeStepperComponent} from "./view/dialogs/trainrun-and-section-dialog/t
     I18nModule,
   ],
   providers: [
+    provideAppInitializer(() => {
+      inject(NotificationToastService);
+    }),
     ...(environment.backendUrl
       ? [{provide: BASE_PATH, useValue: environment.backendUrl}]
       : [{provide: LocationStrategy, useClass: HashLocationStrategy}]),

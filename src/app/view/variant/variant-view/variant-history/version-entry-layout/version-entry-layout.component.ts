@@ -1,5 +1,5 @@
 import {Component, Input, ChangeDetectionStrategy} from "@angular/core";
-import {LogService} from "../../../../../logger/log.service";
+import {logAndShowToast} from "src/app/logger/notification-toast.service";
 
 @Component({
   selector: "sbb-version-entry-layout",
@@ -15,8 +15,6 @@ export class VersionEntryLayoutComponent {
   @Input() titleField: string | UserId;
   @Input() dateField: Date;
   @Input() commentField?: string;
-
-  constructor(private readonly logService: LogService) {}
 
   isInConflictState(): boolean {
     return this.state === "conflict";
@@ -47,7 +45,7 @@ export class VersionEntryLayoutComponent {
     }
     navigator.clipboard.writeText(comment);
     const msg = $localize`:@@app.view.variant.variant-view.variant-history.version-entry-layout.user-id-copied:copied ${comment}:msg:`;
-    this.logService.info(msg);
+    logAndShowToast(msg, "info");
   }
 
   copyUserId() {
@@ -57,7 +55,7 @@ export class VersionEntryLayoutComponent {
     }
     navigator.clipboard.writeText(userId);
     const msg = $localize`:@@app.view.variant.variant-view.variant-history.version-entry-layout.user-id-copied:copied ${userId}:msg:`;
-    this.logService.info(msg);
+    logAndShowToast(msg, "info");
   }
 
   getTitle(): string | undefined {
