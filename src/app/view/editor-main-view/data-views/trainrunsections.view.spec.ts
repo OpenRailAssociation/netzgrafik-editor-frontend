@@ -41,7 +41,10 @@ import {
 import {createCorridorBundlePath} from "./corridor.path";
 import * as d3 from "d3";
 import {ConfirmationDialogParameter} from "../../dialogs/confirmation-dialog/confirmation-dialog.component";
-import {CorridorSegmentTopologyDto} from "../../../data-structures/business.data.structures";
+import {
+  CorridorSegmentTopologyDto,
+  LinePatternRefs,
+} from "../../../data-structures/business.data.structures";
 import {EditorMode} from "../../editor-menu/editor-mode";
 import {D3Utils} from "./d3.utils";
 import {TrainrunSectionTabComponent} from "../../dialogs/trainrun-and-section-dialog/trainrunsection-tab/trainrun-section-tab.component";
@@ -240,20 +243,51 @@ describe("TrainrunSection-View", () => {
     spyOn(section.getTargetNode(), "isNonStop").and.returnValue(false);
     spyOn(section.getSourceNode(), "getTransition").and.returnValue(undefined);
     spyOn(section.getTargetNode(), "getTransition").and.returnValue(undefined);
+    const arrowClick = spyOn(editorView.trainrunSectionsView, "onTrainrunDirectionArrowMouseUp");
 
     view["renderTrainruns"]([corridor]);
-    expect(svgElement.querySelector("text").textContent).toBe(section.getTrainrun().getTitle());
-    expect(svgElement.querySelector("text").getAttribute("display")).toBeNull();
-    expect(svgElement.querySelectorAll(".corridor-trainrun-stop").length).toBe(2);
-    expect(svgElement.querySelectorAll(".corridor-trainrun-arrow").length).toBe(2);
+    expect(svgElement.querySelector("text").textContent).toBe(
+      TrainrunSectionsView.extractTrainrunName(section),
+    );
+    expect(svgElement.querySelector("text").classList.contains("hidden")).toBeFalse();
+    expect(svgElement.querySelectorAll(".edge_line_stop_arcs").length).toBe(2);
+    expect(svgElement.querySelectorAll(".edge_line_arrow:not(.hidden)").length).toBe(2);
+    svgElement.querySelector(".edge_line_arrow").dispatchEvent(new MouseEvent("mouseup"));
+    expect(arrowClick).not.toHaveBeenCalled();
+
+    const normalLabel = d3
+      .select<SVGSVGElement, undefined>(svgElement)
+      .append("g")
+      .datum({key: String(section.getId()), trainrunSection: section});
+    editorView.trainrunSectionsView.createTrainrunSectionElement(
+      normalLabel,
+      editorView.getSelectedTrainrun(),
+      [],
+      TrainrunSectionText.TrainrunSectionName,
+      false,
+    );
+    expect(svgElement.querySelector(".corridor-trainrun-label text").outerHTML).toBe(
+      normalLabel.select<SVGTextElement>("text").node().outerHTML,
+    );
+    normalLabel.remove();
+
+    const backgroundGroup = svgElement.querySelector(".corridor-editor-background");
+    const band = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    backgroundGroup.appendChild(band);
+    section.getTrainrun().setTitle("");
+    view["renderTrainruns"]([corridor]);
+    expect(svgElement.querySelector("text").textContent).toBe(
+      section.getTrainrun().getCategoryShortName(),
+    );
+    expect(backgroundGroup.lastElementChild).toBe(svgElement.querySelector(".corridor-trainrun"));
 
     namesVisible = false;
     arrowsVisible = false;
     sourceNonStop = true;
     view["renderTrainruns"]([corridor]);
-    expect(svgElement.querySelector("text").getAttribute("display")).toBe("none");
-    expect(svgElement.querySelectorAll(".corridor-trainrun-stop").length).toBe(1);
-    expect(svgElement.querySelectorAll(".corridor-trainrun-arrow").length).toBe(0);
+    expect(svgElement.querySelector("text").classList.contains("hidden")).toBeTrue();
+    expect(svgElement.querySelectorAll(".edge_line_stop_arcs").length).toBe(1);
+    expect(svgElement.querySelectorAll(".edge_line_arrow:not(.hidden)").length).toBe(0);
 
     visible = false;
     view["renderTrainruns"]([corridor]);
@@ -296,6 +330,124 @@ describe("TrainrunSection-View", () => {
     view["draggedDrawNodeSegment"] = null;
     view["renderTrainruns"](corridors);
     expect(trains[1].classList.contains("corridor-drawnode-dimmed")).toBeFalse();
+  });
+
+  it("keeps corridor bands bright in special editing without enabling train interaction", () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.id = "graphContainer";
+    document.body.appendChild(svg);
+    const root = d3.select<SVGSVGElement, undefined>(svg);
+    const background = root.append("g");
+    editorView.corridorView.setBackgroundGroup(background);
+    const band = background.append("path").attr("class", "corridor-band corridor-drawnode-dimmed");
+    const train = background.append("path").attr("class", "edge_line");
+    editorView.transitionsView.setGroup(root.append("g"));
+    const nodeBand = editorView.transitionsView.transitionsGroup
+      .append("path")
+      .attr("class", "corridor-node-band")
+      .attr("pointer-events", "none");
+    const other = root.append("path").attr("class", "other");
+
+    try {
+      D3Utils.enableSpecialEditing(false);
+      expect(band.classed("enforce_disable_all_pointer_events")).toBeTrue();
+      expect(nodeBand.classed("enforce_disable_all_pointer_events")).toBeTrue();
+      editorView.corridorView.enablePointerEvents();
+      expect(band.classed("enforce_disable_all_pointer_events")).toBeFalse();
+      expect(nodeBand.classed("enforce_disable_all_pointer_events")).toBeFalse();
+      expect(band.classed("corridor-drawnode-dimmed")).toBeTrue();
+      expect(other.classed("enforce_disable_all_pointer_events")).toBeTrue();
+      expect(getComputedStyle(train.node()).pointerEvents).toBe("none");
+      expect(nodeBand.attr("pointer-events")).toBe("none");
+    } finally {
+      D3Utils.disableSpecialEditing();
+      svg.remove();
+    }
+  });
+
+  it("uses the normal frequency layers and colors on corridor links and DrawNode transitions", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const section = trainrunSectionService.getTrainrunSectionFromId(4);
+    const frequency = spyOn(section, "getFrequencyLinePatternRef").and.returnValue(
+      LinePatternRefs.Freq15,
+    );
+    const view = editorView.corridorView;
+    const points = [new Vec2D(0, 0), new Vec2D(50, 0), new Vec2D(150, 0), new Vec2D(200, 0)];
+    section.setRoutedPath(
+      points,
+      [points[0], points[1], points[2], points[3]],
+      [points[1], points[2]],
+    );
+    const corridor = view["createCorridor"](
+      section.getSourceNodeId(),
+      section.getTargetNodeId(),
+      points[0],
+      points[3],
+    );
+    corridor.points = [points[0], new Vec2D(100, 0), points[3]];
+    corridor.pathNodeIds = [null];
+    corridor.sections = [section];
+    view["corridors"].set(corridor.key, corridor);
+    const link = [points[0], points[1]];
+    const transition = [points[1], points[2]];
+    view["trainrunDisplayPaths"].set(section.getId(), [
+      {key: "link-0", kind: "link", points: link},
+      {key: "transition-0", kind: "transition", points: transition},
+    ]);
+    view["drawNodeLayouts"].set(`${corridor.key}:1`, {
+      position: corridor.points[1],
+      width: 100,
+      height: 50,
+      portIndicesBySectionId: new Map(),
+      transitionPaths: [
+        {key: String(section.getId()), trainrunSection: section, points: transition},
+      ],
+    });
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    document.body.appendChild(svg);
+    const root = d3.select<SVGSVGElement, undefined>(svg);
+    view.setBackgroundGroup(root.append("g"));
+    view.setInteractionGroup(root.append("g"));
+    spyOn(editorView.trainrunSectionsView, "filterTrainrunSectionToDisplay").and.returnValue(true);
+    spyOn(editorView, "doCullCheckPositionsInViewport").and.returnValue(true);
+    spyOn(editorView, "checkFilterNode").and.returnValue(true);
+    spyOn(editorView, "isNodeVisible").and.returnValue(true);
+
+    for (const [pattern, layers] of [
+      [LinePatternRefs.Freq15, ["layer_0", "layer_1", "layer_2", "layer_3"]],
+      [LinePatternRefs.Freq30, ["layer_0", "layer_2", "layer_3"]],
+    ] as const) {
+      frequency.and.returnValue(pattern);
+      view["renderTrainruns"]([corridor]);
+      view["renderDrawNodes"]();
+      const linkPaths = svg.querySelectorAll<SVGPathElement>(".corridor-trainrun-line-parts path");
+      const transitionPaths = svg.querySelectorAll<SVGPathElement>(
+        ".corridor-drawnode-transitions path",
+      );
+      expect(linkPaths.length).toBe(layers.length);
+      expect(transitionPaths.length).toBe(layers.length);
+      layers.forEach((layer, index) => {
+        expect(linkPaths[index].classList.contains(layer)).toBeTrue();
+        expect(transitionPaths[index].className.baseVal).toBe(linkPaths[index].className.baseVal);
+        expect(linkPaths[index].getAttribute("d")).toBe(D3Utils.getPathAsSVGString(link));
+        expect(transitionPaths[index].getAttribute("d")).toBe(
+          D3Utils.getPathAsSVGString(
+            transition.map((point) => Vec2D.sub(point, corridor.points[1])),
+          ),
+        );
+        expect(linkPaths[index].classList.contains("event_disabled")).toBeTrue();
+      });
+      const label = svg.querySelector<SVGTextElement>(".corridor-trainrun-label text");
+      const colorLayer = svg.querySelector<SVGPathElement>(
+        ".corridor-trainrun-line-parts .layer_2",
+      );
+      expect(getComputedStyle(label).fill).toBe(getComputedStyle(colorLayer).stroke);
+      expect(svg.querySelector(".corridor-trainrun").getAttribute("pointer-events")).toBe("none");
+      expect(
+        svg.querySelector(".corridor-drawnode-transitions").getAttribute("pointer-events"),
+      ).toBe("none");
+    }
+    svg.remove();
   });
 
   it("keeps node time positions on their endpoint legs while rendering a corridor route", () => {

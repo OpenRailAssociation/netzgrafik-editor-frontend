@@ -7,9 +7,13 @@ import {
 } from "../../../data-structures/business.data.structures";
 import {Node} from "../../../models/node.model";
 import {TrainrunSection} from "../../../models/trainrunsection.model";
+import {Trainrun} from "../../../models/trainrun.model";
 import {Port} from "../../../models/port.model";
 import {Vec2D} from "../../../utils/vec2D";
-import {PortAlignment} from "../../../data-structures/technical.data.structures";
+import {
+  PortAlignment,
+  TrainrunSectionText,
+} from "../../../data-structures/technical.data.structures";
 import {
   NODE_MIN_HEIGHT,
   NODE_MIN_WIDTH,
@@ -62,17 +66,17 @@ interface DrawNode {
   position: Vec2D;
   width: number;
   height: number;
-  transitionPaths: CorridorDrawNodeTransition[];
+  transitionPaths: CorridorTrainrunPathPart[];
 }
 
-interface CorridorDrawNodeTransition {
+interface CorridorTrainrunPathPart {
   key: string;
-  color: string;
+  trainrunSection: TrainrunSection;
   points: Vec2D[];
 }
 
 interface CorridorDrawNodeLayout extends VirtualNodeLayout {
-  transitionPaths: CorridorDrawNodeTransition[];
+  transitionPaths: CorridorTrainrunPathPart[];
 }
 
 interface CorridorSectionRouteContext {
@@ -307,7 +311,9 @@ export class CorridorView {
   ) {}
 
   setBackgroundGroup(group: d3.Selection<SVGGElement, undefined, Element, undefined>) {
-    this.backgroundGroup = group.attr("class", "corridor-editor-background");
+    this.backgroundGroup = group
+      .attr("class", "corridor-editor-background")
+      .attr("pointer-events", "none");
   }
 
   setInteractionGroup(group: d3.Selection<SVGGElement, undefined, Element, undefined>) {
@@ -420,6 +426,12 @@ export class CorridorView {
   }
 
   enablePointerEvents() {
+    this.backgroundGroup
+      ?.selectAll("*")
+      .classed(StaticDomTags.TAG_ENFORCE_DISABLE_ALL_POINTER_EVENTS, false);
+    this.editorView.transitionsView.transitionsGroup
+      ?.selectAll("path.corridor-node-band")
+      .classed(StaticDomTags.TAG_ENFORCE_DISABLE_ALL_POINTER_EVENTS, false);
     this.interactionGroup
       ?.selectAll("*")
       .classed(StaticDomTags.TAG_ENFORCE_DISABLE_ALL_POINTER_EVENTS, false);
@@ -1599,21 +1611,17 @@ export class CorridorView {
       .selectAll<SVGGElement, TrainrunSection>("g.corridor-trainrun")
       .data(visibleSections, (section) => String(section.getId()));
     join.exit().remove();
-    const enter = join.enter().append("g").attr("class", "corridor-trainrun");
-    enter.append("g").attr("class", "corridor-trainrun-line-parts");
-    enter
-      .append("text")
-      .attr("text-anchor", "middle")
-      .attr("dominant-baseline", "central")
-      .attr("font-size", 9)
-      .attr("font-weight", 600)
-      .attr("paint-order", "stroke")
-      .attr("stroke", "#ffffff")
-      .attr("stroke-width", 2)
-      .attr("stroke-linejoin", "round")
+    const enter = join
+      .enter()
+      .append("g")
+      .attr("class", "corridor-trainrun")
       .attr("pointer-events", "none");
+    enter.append("g").attr("class", "corridor-trainrun-line-parts");
+    enter.append("g").attr("class", "corridor-trainrun-label");
+    enter.append("g").attr("class", "corridor-trainrun-details");
     const merged = enter
       .merge(join)
+      .raise()
       .classed("corridor-drawnode-dimmed", (section) =>
         this.draggedDrawNodeSegment !== null
           ? this.corridorKey(section.getSourceNodeId(), section.getTargetNodeId()) !==
@@ -1631,6 +1639,10 @@ export class CorridorView {
           )
         );
       });
+    const selectedTrainrun = this.editorView.getSelectedTrainrun();
+    const connectedTrainIds = selectedTrainrun
+      ? this.editorView.getConnectedTrainrunIds(selectedTrainrun)
+      : [];
     merged.each((section, index, groups) => {
       const paths = (
         this.trainrunDisplayPaths.get(section.getId()) ?? [
@@ -1640,84 +1652,70 @@ export class CorridorView {
         (path) =>
           path.kind === "link" && this.editorView.doCullCheckPositionsInViewport(path.points),
       );
-      d3.select(groups[index])
-        .select<SVGGElement>("g.corridor-trainrun-line-parts")
-        .selectAll<SVGPathElement, CorridorTrainrunPath>("path.corridor-trainrun-part")
-        .data(paths, (path) => path.key)
-        .join("path")
-        .attr("class", (path) => `corridor-trainrun-part corridor-trainrun-${path.kind}`)
-        .attr("d", (path) => this.linePath(path.points))
-        .attr("fill", "none")
-        .attr("stroke-width", 2)
-        .attr("stroke-linecap", "round")
-        .attr("stroke-linejoin", "round")
-        .attr("stroke", this.getTrainrunColor(section))
-        .attr("opacity", 0.25);
+      this.renderTrainrunPathParts(
+        d3.select(groups[index]).select<SVGGElement>("g.corridor-trainrun-line-parts"),
+        paths.map((path) => ({...path, trainrunSection: section})),
+        selectedTrainrun,
+        connectedTrainIds,
+      );
     });
-    merged
-      .select<SVGTextElement>("text")
-      .attr("x", (section) => this.getTrainrunLabelPosition(section).getX())
-      .attr("y", (section) => this.getTrainrunLabelPosition(section).getY())
-      .attr("fill", (section) => this.getTrainrunColor(section))
-      .attr("display", this.editorView.isFilterTrainrunNameEnabled() ? null : "none")
-      .text((section) => section.getTrainrun().getTitle());
-    merged.each((section, index, groups) => {
-      const stops = [true, false].filter((atSource) => {
-        const node = TrainrunSectionsView.getNode(section, atSource);
-        const transition = node.getTransition(section.getId());
-        return (
-          section.getPath().length >= 4 &&
-          (this.editorView.isTemporaryDisableFilteringOfItemsInViewEnabled() ||
-            this.editorView.checkFilterNode(node)) &&
-          !node.isNonStop(section) &&
-          !transition?.getIsNonStopTransit()
-        );
-      });
-      d3.select(groups[index])
-        .selectAll<SVGPathElement, boolean>("path.corridor-trainrun-stop")
-        .data(stops, (atSource) => String(atSource))
-        .join("path")
-        .attr("class", "corridor-trainrun-stop")
-        .attr("d", (atSource) =>
-          TrainrunSectionsView.createSemicircle(
-            section,
-            TrainrunSectionsView.getPosition(section, atSource),
-          ),
-        )
-        .attr("transform", (atSource) => {
-          const position = TrainrunSectionsView.getPosition(section, atSource);
-          return `translate(${position.getX()},${position.getY()})`;
-        })
-        .attr("fill", this.getTrainrunColor(section))
-        .attr("pointer-events", "none");
+    const labels = merged
+      .select<SVGGElement>("g.corridor-trainrun-label")
+      .datum((section) => ({key: String(section.getId()), trainrunSection: section}));
+    labels.selectAll("*").remove();
+    this.editorView.trainrunSectionsView.createTrainrunSectionElement(
+      labels,
+      selectedTrainrun,
+      connectedTrainIds,
+      TrainrunSectionText.TrainrunSectionName,
+      false,
+    );
+    const details = merged
+      .select<SVGGElement>("g.corridor-trainrun-details")
+      .datum((section) => ({key: String(section.getId()), trainrunSection: section}));
+    details.selectAll("*").remove();
+    const routedDetails = details.filter((d) => d.trainrunSection.getPath().length >= 4);
+    this.editorView.trainrunSectionsView.createDirectionArrows(
+      routedDetails,
+      selectedTrainrun,
+      connectedTrainIds,
+      false,
+    );
+    details.selectAll("path.edge_line_arrow.hidden").remove();
+    [true, false].forEach((atSource) => {
+      this.editorView.trainrunSectionsView.createTrainrunsectionSemicircleAtNode(
+        routedDetails.filter(
+          (d) =>
+            !TrainrunSectionsView.getNode(d.trainrunSection, atSource).isNonStop(d.trainrunSection),
+        ),
+        selectedTrainrun,
+        connectedTrainIds,
+        atSource,
+      );
+    });
+    details.selectAll("path.edge_line_stop_arcs").classed("selected", false);
+  }
 
-      const arrows = (["BEGINNING", "ENDING"] as const).filter((location) => {
-        const node = TrainrunSectionsView.getNode(section, location === "BEGINNING");
-        return (
-          section.getPath().length >= 4 &&
-          !section.getTrainrun().isRoundTrip() &&
-          (this.editorView.isTemporaryDisableFilteringOfItemsInViewEnabled() ||
-            (this.editorView.isFilterDirectionArrowsEnabled() &&
-              this.editorView.checkFilterNode(node))) &&
-          this.editorView.isNodeVisible(node)
-        );
-      });
-      d3.select(groups[index])
-        .selectAll<SVGPathElement, "BEGINNING" | "ENDING">("path.corridor-trainrun-arrow")
-        .data(arrows, (location) => location)
-        .join("path")
-        .attr("class", "corridor-trainrun-arrow")
-        .attr("d", "M-4,-5L2,0L-4,5Z")
-        .attr("transform", (location) =>
-          this.editorView.trainrunSectionsView.translateAndRotateArrow(
-            section,
-            location,
-            "DIRECTION",
-          ),
-        )
-        .attr("fill", this.getTrainrunColor(section))
-        .attr("pointer-events", "none");
-    });
+  private renderTrainrunPathParts<Datum, Parent extends d3.BaseType, ParentDatum>(
+    container: d3.Selection<SVGGElement, Datum, Parent, ParentDatum>,
+    paths: CorridorTrainrunPathPart[],
+    selectedTrainrun: Trainrun,
+    connectedTrainIds: number[],
+  ) {
+    const groups = container
+      .selectAll<SVGGElement, CorridorTrainrunPathPart>("g.corridor-trainrun-part")
+      .data(paths, (path) => path.key)
+      .join("g")
+      .attr("class", "corridor-trainrun-part")
+      .attr("opacity", 0.25);
+    groups.selectAll("*").remove();
+    this.editorView.trainrunSectionsView.make4LayerTrainrunSectionLines(
+      groups,
+      selectedTrainrun,
+      connectedTrainIds,
+      false,
+      (path) => path.points,
+    );
   }
 
   private renderCorridorNodeBands(corridors: Corridor[]) {
@@ -2028,22 +2026,21 @@ export class CorridorView {
       .attr("fill", CORRIDOR_COLOR)
       .attr("fill-opacity", 1)
       .attr("stroke", "none");
-    merged.each((drawNode, index, groups) => {
-      d3.select(groups[index])
-        .select<SVGGElement>("g.corridor-drawnode-transitions")
-        .selectAll<SVGPathElement, CorridorDrawNodeTransition>("path")
-        .data(drawNode.transitionPaths, (path) => path.key)
-        .join("path")
-        .attr("d", (path) =>
-          this.linePath(path.points.map((point) => Vec2D.sub(point, drawNode.position))),
-        )
-        .attr("fill", "none")
-        .attr("stroke", (path) => path.color)
-        .attr("stroke-width", 2)
-        .attr("stroke-linecap", "round")
-        .attr("stroke-linejoin", "round")
-        .attr("opacity", 0.25);
-    });
+    const selectedTrainrun = this.editorView.getSelectedTrainrun();
+    const connectedTrainIds = selectedTrainrun
+      ? this.editorView.getConnectedTrainrunIds(selectedTrainrun)
+      : [];
+    merged.each((drawNode, index, groups) =>
+      this.renderTrainrunPathParts(
+        d3.select(groups[index]).select<SVGGElement>("g.corridor-drawnode-transitions"),
+        drawNode.transitionPaths.map((path) => ({
+          ...path,
+          points: path.points.map((point) => Vec2D.sub(point, drawNode.position)),
+        })),
+        selectedTrainrun,
+        connectedTrainIds,
+      ),
+    );
     merged
       .on("mouseenter", (_, drawNode) => {
         this.hoveredDrawNodeKey = drawNode.key;
@@ -3294,7 +3291,7 @@ export class CorridorView {
         if (this.editorView.trainrunSectionsView.filterTrainrunSectionToDisplay(context.section)) {
           layout.transitionPaths.push({
             key: String(context.section.getId()),
-            color: this.getTrainrunColor(context.section),
+            trainrunSection: context.section,
             points,
           });
         }
@@ -3556,19 +3553,6 @@ export class CorridorView {
       });
     }
     return waypoints;
-  }
-
-  private getTrainrunColor(section: TrainrunSection): string {
-    return `var(--${StaticDomTags.PREFIX_COLOR_VARIABLE}_${section.getTrainrun().getCategoryColorRef()})`;
-  }
-
-  private getTrainrunLabelPosition(section: TrainrunSection): Vec2D {
-    const mainSegment =
-      section.getRoutedMainSegment() ??
-      (this.editorView.getActiveSectionRenderingStyle() === "orthogonal"
-        ? OrthogonalTrainrunSectionRouter.getMainSegment(section)
-        : [section.getPath()[1], section.getPath()[2]]);
-    return Vec2D.scale(Vec2D.add(mainSegment[0], mainSegment[1]), 0.5);
   }
 
   private getTrainrunRoutePath(section: TrainrunSection): Vec2D[] {

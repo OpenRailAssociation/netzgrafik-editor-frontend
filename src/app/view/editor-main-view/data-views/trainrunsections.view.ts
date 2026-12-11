@@ -1133,7 +1133,7 @@ export class TrainrunSectionsView {
     enableEvents = true,
   ) {
     (["BEGINNING", "ENDING"] as const).forEach((arrowLocation) => {
-      groupLinesEnter
+      const arrows = groupLinesEnter
         .filter((d: TrainrunSectionViewObject) => !d.trainrunSection.getTrainrun().isRoundTrip())
         .append(StaticDomTags.EDGE_LINE_ARROW_SVG)
         .attr("d", "M-4,-5L2,0L-4,5Z")
@@ -1174,16 +1174,19 @@ export class TrainrunSectionsView {
         .classed(StaticDomTags.TAG_MUTED, (d: TrainrunSectionViewObject) =>
           TrainrunSectionsView.isMuted(d.trainrunSection, selectedTrainrun, connectedTrainIds),
         )
-        .classed(StaticDomTags.TAG_EVENT_DISABLED, !enableEvents)
-        .on("mouseup", (event: MouseEvent, d: TrainrunSectionViewObject) => {
-          this.onTrainrunDirectionArrowMouseUp(event, d.trainrunSection);
-        })
-        .on("mouseover", (event: MouseEvent, d: TrainrunSectionViewObject) => {
-          this.onTrainrunSectionMouseoverPath(event, d.trainrunSection);
-        })
-        .on("mouseout", (_, d: TrainrunSectionViewObject) => {
-          this.onTrainrunSectionMouseoutPath(d.trainrunSection);
-        });
+        .classed(StaticDomTags.TAG_EVENT_DISABLED, !enableEvents);
+      if (enableEvents) {
+        arrows
+          .on("mouseup", (event: MouseEvent, d: TrainrunSectionViewObject) => {
+            this.onTrainrunDirectionArrowMouseUp(event, d.trainrunSection);
+          })
+          .on("mouseover", (event: MouseEvent, d: TrainrunSectionViewObject) => {
+            this.onTrainrunSectionMouseoverPath(event, d.trainrunSection);
+          })
+          .on("mouseout", (_, d: TrainrunSectionViewObject) => {
+            this.onTrainrunSectionMouseoutPath(d.trainrunSection);
+          });
+      }
     });
   }
 
@@ -1257,13 +1260,14 @@ export class TrainrunSectionsView {
     });
   }
 
-  createTrainrunSection(
-    groupEnter: d3.Selection<SVGGElement, TrainrunSectionViewObject, Element, undefined>,
+  createTrainrunSection<T extends TrainrunSectionViewObject, P extends d3.BaseType, ParentDatum>(
+    groupEnter: d3.Selection<SVGGElement, T, P, ParentDatum>,
     classRef: string,
     levelFreqFilter: LinePatternRefs[],
     selectedTrainrun: Trainrun,
     connectedTrainIds: number[],
     enableEvents = true,
+    pathOverride?: (section: T) => Vec2D[],
   ) {
     const trainrunSectionElements = groupEnter
       .filter((d: TrainrunSectionViewObject) =>
@@ -1284,8 +1288,10 @@ export class TrainrunSectionsView {
       .attr(StaticDomTags.EDGE_LINE_LINE_ID, (d: TrainrunSectionViewObject) =>
         d.trainrunSection.getTrainrun().getId(),
       )
-      .attr("d", (d: TrainrunSectionViewObject) =>
-        D3Utils.getPathAsSVGString(this.transformPath(d.trainrunSection)),
+      .attr("d", (d: T) =>
+        D3Utils.getPathAsSVGString(
+          pathOverride ? pathOverride(d) : this.transformPath(d.trainrunSection),
+        ),
       )
       .classed(StaticDomTags.TAG_SELECTED, (d: TrainrunSectionViewObject) =>
         TrainrunSectionsView.isSectionSelected(d.trainrunSection),
@@ -2672,11 +2678,16 @@ export class TrainrunSectionsView {
     }
   }
 
-  make4LayerTrainrunSectionLines(
-    groupLines: d3.Selection<SVGGElement, TrainrunSectionViewObject, Element, undefined>,
+  make4LayerTrainrunSectionLines<
+    T extends TrainrunSectionViewObject,
+    P extends d3.BaseType,
+    ParentDatum,
+  >(
+    groupLines: d3.Selection<SVGGElement, T, P, ParentDatum>,
     selectedTrainrun: Trainrun,
     connectedTrainIds: number[],
     enableEvents: boolean,
+    pathOverride?: (section: T) => Vec2D[],
   ) {
     this.createTrainrunSection(
       groupLines,
@@ -2685,6 +2696,7 @@ export class TrainrunSectionsView {
       selectedTrainrun,
       connectedTrainIds,
       enableEvents,
+      pathOverride,
     );
     this.createTrainrunSection(
       groupLines,
@@ -2698,6 +2710,7 @@ export class TrainrunSectionsView {
       selectedTrainrun,
       connectedTrainIds,
       enableEvents,
+      pathOverride,
     );
     this.createTrainrunSection(
       groupLines,
@@ -2706,6 +2719,7 @@ export class TrainrunSectionsView {
       selectedTrainrun,
       connectedTrainIds,
       enableEvents,
+      pathOverride,
     );
     this.createTrainrunSection(
       groupLines,
@@ -2714,6 +2728,7 @@ export class TrainrunSectionsView {
       selectedTrainrun,
       connectedTrainIds,
       enableEvents,
+      pathOverride,
     );
   }
 
