@@ -231,15 +231,15 @@ export class EditorMainViewComponent implements AfterViewInit, OnDestroy {
         );
       },
     );
-    this.editorView.bindDeleteTrainrunSection((trainrunSection: TrainrunSection) =>
-      this.trainrunSectionService.deleteTrainrunSection(trainrunSection.getId()),
+    this.editorView.bindDeleteTrainrunSection((trainrunSection: TrainrunSection, enforceUpdate) =>
+      this.trainrunSectionService.deleteTrainrunSection(trainrunSection.getId(), enforceUpdate),
     );
     this.editorView.bindSetTrainrunSectionAsSelected((trainrunSection: TrainrunSection) => {
       this.trainrunService.setTrainrunAsSelected(trainrunSection.getTrainrun().getId());
       this.trainrunSectionService.setTrainrunSectionAsSelected(trainrunSection.getId());
     });
-    this.editorView.bindUndockTransition((nodeId: number, transitionId: number) =>
-      this.nodeService.undockTransition(nodeId, transitionId),
+    this.editorView.bindUndockTransition((nodeId: number, transitionId: number, enforceUpdate) =>
+      this.nodeService.undockTransition(nodeId, transitionId, enforceUpdate),
     );
     this.editorView.bindSetTrainrunAsSelected((trainrun: Trainrun) =>
       this.trainrunService.setTrainrunAsSelected(trainrun.getId()),

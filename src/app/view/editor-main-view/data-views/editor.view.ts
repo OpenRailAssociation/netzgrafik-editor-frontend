@@ -80,9 +80,16 @@ export class EditorView implements SVGMouseControllerObserver {
         enforceUpdate?: boolean,
       ) => void)
     | null = null;
-  deleteTrainrunSection: ((trainrunSection: TrainrunSection) => void) | null = null;
-  undockTransition: ((nodeId: number, transitionId: number) => TrainrunSection | undefined) | null =
-    null;
+  deleteTrainrunSection:
+    | ((trainrunSection: TrainrunSection, enforceUpdate?: boolean) => void)
+    | null = null;
+  undockTransition:
+    | ((
+        nodeId: number,
+        transitionId: number,
+        enforceUpdate?: boolean,
+      ) => TrainrunSection | undefined)
+    | null = null;
   addConnectionToNode:
     | ((
         node: Node,
@@ -299,12 +306,18 @@ export class EditorView implements SVGMouseControllerObserver {
     this.reconnectTrainrunSection = callback;
   }
 
-  bindDeleteTrainrunSection(callback: (trainrunSection: TrainrunSection) => void) {
+  bindDeleteTrainrunSection(
+    callback: (trainrunSection: TrainrunSection, enforceUpdate?: boolean) => void,
+  ) {
     this.deleteTrainrunSection = callback;
   }
 
   bindUndockTransition(
-    callback: (nodeId: number, transitionId: number) => TrainrunSection | undefined,
+    callback: (
+      nodeId: number,
+      transitionId: number,
+      enforceUpdate?: boolean,
+    ) => TrainrunSection | undefined,
   ) {
     this.undockTransition = callback;
   }

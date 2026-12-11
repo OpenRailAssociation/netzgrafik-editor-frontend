@@ -64,6 +64,19 @@ describe("buildCorridorPaths", () => {
     expect(buildCorridorPaths(graph)).toEqual([[1, 2, 3]]);
   });
 
+  it("splits degree-two paths at a train start or end", () => {
+    const graph = new Map([
+      [1, new Set([2])],
+      [2, new Set([1, 3])],
+      [3, new Set([2])],
+    ]);
+
+    expect(buildCorridorPaths(graph, new Set([2]))).toEqual([
+      [1, 2],
+      [2, 3],
+    ]);
+  });
+
   it("supports networks while representing every node pair with one segment", () => {
     const graph = new Map([
       [1, new Set([2, 3, 4])],

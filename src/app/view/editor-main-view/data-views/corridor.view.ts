@@ -156,6 +156,7 @@ interface CorridorNodeBand {
   key: string;
   corridorKey: string;
   path: string;
+  route: Vec2D[];
 }
 
 const CORRIDOR_COLOR = "#d3e1ec";
@@ -633,8 +634,16 @@ export class CorridorView {
     });
 
     const segmentGeometry = this.getStoredSegmentGeometry(storedCorridors);
+    const endNodeIds = new Set<number>();
+    trainrunSections.forEach((section) => {
+      [section.getSourceNode(), section.getTargetNode()].forEach((node) => {
+        if (node.isEndNode(section)) {
+          endNodeIds.add(node.getId());
+        }
+      });
+    });
     const nextCorridors = new Map<string, Corridor>();
-    buildCorridorPaths(graph).forEach((nodeIds) => {
+    buildCorridorPaths(graph, endNodeIds).forEach((nodeIds) => {
       const pathPoints: CorridorPathPointDto[] = [];
       let sourcePosition: {x: number; y: number} | null = null;
       let targetPosition: {x: number; y: number} | null = null;
@@ -1090,6 +1099,7 @@ export class CorridorView {
           key: `${corridor.key}:${nodeId}`,
           corridorKey: corridor.key,
           path: createCorridorBandPath(route, source.width, target.width),
+          route,
         },
       ];
     });
@@ -1605,34 +1615,48 @@ export class CorridorView {
   private renderTransitionPins(corridors: Corridor[]) {
     const pins = corridors
       .filter((corridor) => corridor.key === this.selectedCorridorKey)
-      .flatMap((corridor) =>
-        corridor.pathNodeIds.flatMap((nodeId, index) => {
+      .flatMap((corridor) => {
+        const bands = new Map(this.getCorridorNodeBands(corridor).map((band) => [band.key, band]));
+        return corridor.pathNodeIds.flatMap((nodeId, index) => {
           if (nodeId === null || !this.hasNode(nodeId)) {
             return [];
           }
-          const node = this.editorView.getNodeFromId(nodeId);
-          if (!node.isNonStopNode()) {
-            return [];
+          const band = bands.get(`${corridor.key}:${nodeId}`);
+          if (!band) {
+            throw new Error(`Missing corridor transition at node ${nodeId} in ${corridor.key}`);
           }
-          const from = corridor.points[index];
-          const to = corridor.points[index + 2];
+          const lengths = band.route
+            .slice(1)
+            .map((point, routeIndex) => Vec2D.norm(Vec2D.sub(point, band.route[routeIndex])));
+          const midpoint = lengths.reduce((sum, length) => sum + length, 0) / 2;
+          let distance = 0;
+          let routeIndex = 0;
+          while (routeIndex < lengths.length - 1 && distance + lengths[routeIndex] < midpoint) {
+            distance += lengths[routeIndex++];
+          }
+          const from = band.route[routeIndex];
+          const to = band.route[routeIndex + 1];
+          const fraction =
+            lengths[routeIndex] > 0 ? (midpoint - distance) / lengths[routeIndex] : 0;
+          const position = Vec2D.add(from, Vec2D.scale(Vec2D.sub(to, from), fraction));
           return [
             {
               key: `${corridor.key}:${nodeId}`,
               corridorKey: corridor.key,
               nodeId,
               pointIndex: index + 1,
-              position: corridor.points[index + 1],
+              position,
               angle:
                 Math.atan2(to.getY() - from.getY(), to.getX() - from.getX()) * (180 / Math.PI) + 90,
             },
           ];
-        }),
-      );
+        });
+      });
     this.handleGroup
       .selectAll<SVGCircleElement, CorridorTransitionPin>("circle.corridor-transition-pin-hit-area")
       .data(pins, (pin) => pin.key)
       .join("circle")
+      .raise()
       .attr("class", "corridor-transition-pin-hit-area")
       .attr("cx", (pin) => pin.position.getX())
       .attr("cy", (pin) => pin.position.getY())
@@ -1650,12 +1674,8 @@ export class CorridorView {
           .selectAll<SVGPolygonElement, CorridorTransitionPin>("polygon.corridor-transition-pin")
           .classed("hover", false);
       })
-      .on("click", (event: MouseEvent, pin) => {
+      .on("click", (event: MouseEvent) => {
         event.stopPropagation();
-        const corridor = this.corridors.get(pin.corridorKey);
-        if (corridor) {
-          this.toggleCorridorSelection(corridor);
-        }
       })
       .call(
         d3
@@ -1728,6 +1748,7 @@ export class CorridorView {
       .selectAll<SVGPolygonElement, CorridorTransitionPin>("polygon.corridor-transition-pin")
       .data(pins, (pin) => pin.key)
       .join("polygon")
+      .raise()
       .attr("class", "corridor-transition-pin")
       .attr("points", CORRIDOR_TRANSITION_HEXAGON_POINTS)
       .attr(
@@ -1843,7 +1864,9 @@ export class CorridorView {
     }
 
     const pointer = new Vec2D(event.x, event.y);
-    const target = this.findNearestNode(pointer, CORRIDOR_PIN_SNAP_RADIUS);
+    const target =
+      this.findNodeContainingPosition(pointer) ??
+      this.findNearestNode(pointer, CORRIDOR_PIN_SNAP_RADIUS);
     if (target) {
       if (!this.reattachPathNode(corridor, pin.pointIndex, target) && startPosition) {
         corridor.points[pin.pointIndex].setData(startPosition.getX(), startPosition.getY());
@@ -1854,8 +1877,133 @@ export class CorridorView {
         corridor.points[pin.pointIndex].setData(startPosition.getX(), startPosition.getY());
       }
       this.renderCorridors();
-      this.deleteCorridor(corridor);
+      this.mergePathNode(corridor, pin.pointIndex);
     }
+  }
+
+  private mergePathNode(corridor: Corridor, pointIndex: number) {
+    const nodeId = this.getNodeIdAtPathIndex(corridor, pointIndex);
+    const previousIndex = this.findPreviousNodePointIndex(corridor, pointIndex - 1);
+    const nextIndex = this.findNextNodePointIndex(corridor, pointIndex + 1);
+    const previousNodeId = this.getNodeIdAtPathIndex(corridor, previousIndex);
+    const nextNodeId = this.getNodeIdAtPathIndex(corridor, nextIndex);
+    if (nodeId === null || previousNodeId === null || nextNodeId === null) {
+      return;
+    }
+    if (previousNodeId === nextNodeId) {
+      this.showInteractionWarning(
+        corridor.points[pointIndex],
+        $localize`:@@app.view.editor-main-view.corridor.reattach.same-node:Both ends of a corridor segment must be different nodes.`,
+      );
+      return;
+    }
+
+    const oldKeys = new Set([
+      this.corridorKey(previousNodeId, nodeId),
+      this.corridorKey(nodeId, nextNodeId),
+    ]);
+    const node = this.editorView.getNodeFromId(nodeId);
+    const sections = this.currentTrainrunSections.filter((section) =>
+      oldKeys.has(this.corridorKey(section.getSourceNodeId(), section.getTargetNodeId())),
+    );
+    const transitions = node.getTransitions().filter((transition) => {
+      const first = node.getPort(transition.getPortId1()).getTrainrunSection();
+      const second = node.getPort(transition.getPortId2()).getTrainrunSection();
+      return (
+        sections.includes(first) &&
+        sections.includes(second) &&
+        this.corridorKey(first.getSourceNodeId(), first.getTargetNodeId()) !==
+          this.corridorKey(second.getSourceNodeId(), second.getTargetNodeId())
+      );
+    });
+    const connectedSections = new Set(
+      transitions.flatMap((transition) => [
+        node.getPort(transition.getPortId1()).getTrainrunSection(),
+        node.getPort(transition.getPortId2()).getTrainrunSection(),
+      ]),
+    );
+    const unconnectedSections = sections.filter((section) => !connectedSections.has(section));
+    const merge = () => {
+      const currentSections = this.currentTrainrunSections.filter((section) =>
+        oldKeys.has(this.corridorKey(section.getSourceNodeId(), section.getTargetNodeId())),
+      );
+      if (
+        currentSections.length !== sections.length ||
+        currentSections.some((section) => !sections.includes(section)) ||
+        transitions.some((transition) => !node.getTransitions().includes(transition))
+      ) {
+        this.showInteractionWarning(
+          corridor.points[pointIndex],
+          $localize`:@@app.view.editor-main-view.corridor.delete.changed:The corridor changed. Please try deleting it again.`,
+        );
+        return;
+      }
+      if (transitions.length && !this.editorView.undockTransition) {
+        throw new Error("Transition undocking callback is not bound");
+      }
+      if (unconnectedSections.length && !this.editorView.deleteTrainrunSection) {
+        throw new Error("Trainrun section deletion callback is not bound");
+      }
+
+      const drawNodes = corridor.points
+        .slice(previousIndex + 1, nextIndex)
+        .filter((_, index) => previousIndex + 1 + index !== pointIndex)
+        .map((point) => point.toPointDto());
+      const reversed = previousNodeId > nextNodeId;
+      const mergedKey = this.corridorKey(previousNodeId, nextNodeId);
+      const stored = this.editorView.getTopologyData().corridors.flatMap(corridorPathToSegments);
+      const existing = stored.find(
+        (segment) => this.corridorKey(segment.sourceNodeId, segment.targetNodeId) === mergedKey,
+      );
+      const merged: CorridorDto = existing
+        ? {...existing, manual: true}
+        : {
+            sourceNodeId: reversed ? nextNodeId : previousNodeId,
+            targetNodeId: reversed ? previousNodeId : nextNodeId,
+            sourcePosition: corridor.points[reversed ? nextIndex : previousIndex].toPointDto(),
+            targetPosition: corridor.points[reversed ? previousIndex : nextIndex].toPointDto(),
+            drawNodes: reversed ? drawNodes.reverse() : drawNodes,
+            manual: true,
+          };
+      transitions.forEach((transition) => {
+        if (!this.editorView.undockTransition!(nodeId, transition.getId(), false)) {
+          throw new Error(`Could not undock corridor transition ${transition.getId()}`);
+        }
+      });
+      unconnectedSections.forEach((section) =>
+        this.editorView.deleteTrainrunSection!(section, false),
+      );
+      this.editorView.setTopologyData({
+        corridors: [
+          ...stored.filter(
+            (segment) =>
+              !oldKeys.has(this.corridorKey(segment.sourceNodeId, segment.targetNodeId)) &&
+              this.corridorKey(segment.sourceNodeId, segment.targetNodeId) !== mergedKey,
+          ),
+          merged,
+        ],
+      });
+      this.selectedCorridorKey = null;
+      this.interactionWarning = null;
+      this.editorView.refreshAfterCorridorChange();
+      this.renderCorridors();
+    };
+    if (!unconnectedSections.length) {
+      merge();
+      return;
+    }
+    const parameter = new ConfirmationDialogParameter(
+      $localize`:@@app.view.editor-main-view.corridor.merge.title:Merge corridor`,
+      $localize`:@@app.view.editor-main-view.corridor.merge.confirm:Some trainrun sections start or end at this node and cannot be merged. Delete those sections and merge the corridor?`,
+    );
+    this.uiInteractionService
+      .showConfirmationDiagramDialog(parameter)
+      .pipe(take(1))
+      .subscribe((confirmed) => {
+        if (confirmed) {
+          merge();
+        }
+      });
   }
 
   private reattachPathNode(corridor: Corridor, pointIndex: number, node: Node): boolean {
@@ -1871,11 +2019,33 @@ export class CorridorView {
     }
 
     const pathNodeIds = this.getCorridorNodeIds(corridor);
-    if (pathNodeIds.some((nodeId, index) => index !== pointIndex && nodeId === node.getId())) {
+    if (pathNodeIds.includes(node.getId())) {
+      return false;
+    }
+    const movingSections = corridor.sections.filter(
+      (section) =>
+        section.getSourceNodeId() === oldNodeId || section.getTargetNodeId() === oldNodeId,
+    );
+    const movingTrainrunIds = new Set(movingSections.map((section) => section.getTrainrunId()));
+    if (
+      node
+        .getConnectedTrainrunSections()
+        .some((section) => movingTrainrunIds.has(section.getTrainrunId()))
+    ) {
+      this.showInteractionWarning(
+        corridor.points[pointIndex],
+        $localize`:@@app.view.editor-main-view.corridor.reattach.train-already-present:A train using this corridor already passes through the target node.`,
+      );
       return false;
     }
     const previousIndex = this.findPreviousNodePointIndex(corridor, pointIndex - 1);
     const nextIndex = this.findNextNodePointIndex(corridor, pointIndex + 1);
+    const oldNode = this.editorView.getNodeFromId(oldNodeId);
+    const transitionStates = oldNode.getTransitions().map((transition) => ({
+      first: oldNode.getPort(transition.getPortId1()).getTrainrunSection(),
+      second: oldNode.getPort(transition.getPortId2()).getTrainrunSection(),
+      nonStop: transition.getIsNonStopTransit(),
+    }));
     for (const neighborIndex of [previousIndex, nextIndex]) {
       const neighbor = this.getNodeIdAtPathIndex(corridor, neighborIndex);
       if (neighbor !== null && neighbor !== oldNodeId) {
@@ -1884,25 +2054,20 @@ export class CorridorView {
       }
     }
 
-    corridor.sections
-      .filter(
-        (section) =>
-          section.getSourceNodeId() === oldNodeId || section.getTargetNodeId() === oldNodeId,
-      )
-      .forEach((section) => {
-        const sourceNode =
-          section.getSourceNodeId() === oldNodeId
-            ? node
-            : this.editorView.getNodeFromId(section.getSourceNodeId());
-        const targetNode =
-          section.getTargetNodeId() === oldNodeId
-            ? node
-            : this.editorView.getNodeFromId(section.getTargetNodeId());
-        if (!this.editorView.reconnectTrainrunSection) {
-          throw new Error("Trainrun reconnection callback is not bound");
-        }
-        this.editorView.reconnectTrainrunSection(sourceNode, targetNode, section, false);
-      });
+    movingSections.forEach((section) => {
+      const sourceNode =
+        section.getSourceNodeId() === oldNodeId
+          ? node
+          : this.editorView.getNodeFromId(section.getSourceNodeId());
+      const targetNode =
+        section.getTargetNodeId() === oldNodeId
+          ? node
+          : this.editorView.getNodeFromId(section.getTargetNodeId());
+      if (!this.editorView.reconnectTrainrunSection) {
+        throw new Error("Trainrun reconnection callback is not bound");
+      }
+      this.editorView.reconnectTrainrunSection(sourceNode, targetNode, section, false);
+    });
 
     if (pointIndex === 0) {
       corridor.sourceNodeId = node.getId();
@@ -1927,6 +2092,22 @@ export class CorridorView {
     }
     this.interactionWarning = null;
     this.persistTopology();
+    transitionStates.forEach(({first, second, nonStop}) => {
+      if (!corridor.sections.includes(first) || !corridor.sections.includes(second)) {
+        return;
+      }
+      const transition = node.getTransition(first.getId());
+      if (
+        transition &&
+        node.getTransition(second.getId()) === transition &&
+        transition.getIsNonStopTransit() !== nonStop
+      ) {
+        if (!this.editorView.toggleNonStop) {
+          throw new Error("Transition toggle callback is not bound");
+        }
+        this.editorView.toggleNonStop(node, transition);
+      }
+    });
     this.editorView.refreshAfterCorridorChange();
     return true;
   }
