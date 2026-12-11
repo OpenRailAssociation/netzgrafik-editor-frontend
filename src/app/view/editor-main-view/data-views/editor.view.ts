@@ -48,7 +48,7 @@ import {
 } from "../../../data-structures/technical.data.structures";
 import {AutoLayoutService} from "../../../services/util/auto-layout.service";
 import {CorridorView} from "./corridor.view";
-import {TopologyDto} from "../../../data-structures/business.data.structures";
+import {TopologyDto, TrackCount} from "../../../data-structures/business.data.structures";
 
 export class EditorView implements SVGMouseControllerObserver {
   static svgName = "graphContainer";
@@ -197,6 +197,11 @@ export class EditorView implements SVGMouseControllerObserver {
   private elementDragging = false;
   private getTopologyDataCallback: () => TopologyDto = () => ({corridors: []});
   private setTopologyDataCallback: (topology: TopologyDto) => void = () => {};
+  getCorridorTrackCount: ((resourceId: number) => TrackCount) | null = null;
+  setCorridorTrackCount:
+    | ((sourceNodeId: number, targetNodeId: number, count: TrackCount) => void)
+    | null = null;
+  cloneCorridorResource: ((resourceId: number) => number) | null = null;
 
   constructor(
     controller: EditorMainViewComponent,
@@ -650,6 +655,7 @@ export class EditorView implements SVGMouseControllerObserver {
     TrainrunSectionPreviewLineView.setGroup(this.rootContainer);
     TrainrunSectionPreviewLineView.setConnectionGroup(this.rootContainer);
     MultiSelectRenderer.setGroup(this.rootContainer);
+    this.corridorView.setTrackControlGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
   }
 
   onEarlyReturnFromMousemove(event: MouseEvent): boolean {

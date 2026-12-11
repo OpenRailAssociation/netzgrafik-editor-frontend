@@ -177,6 +177,12 @@ export class EditorMainViewComponent implements AfterViewInit, OnDestroy {
       () => this.dataService.getTopologyData(),
       (topology) => this.dataService.setTopologyData(topology),
     );
+    this.editorView.getCorridorTrackCount = (resourceId) =>
+      this.dataService.getCorridorTrackCount(resourceId);
+    this.editorView.setCorridorTrackCount = (sourceNodeId, targetNodeId, count) =>
+      this.dataService.setCorridorTrackCount(sourceNodeId, targetNodeId, count);
+    this.editorView.cloneCorridorResource = (resourceId) =>
+      this.dataService.cloneCorridorResource(resourceId);
 
     this.editorView.bindAddNode((positionX: number, positionY: number) =>
       this.nodeService.addNodeWithPosition(positionX, positionY),

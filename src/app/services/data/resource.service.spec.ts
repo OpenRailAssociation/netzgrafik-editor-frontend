@@ -115,6 +115,44 @@ describe("ResourceService", () => {
     expect(allNodeResourceIds.length).toBe(resourceService.getResources().length);
   });
 
+  it("creates independent two-track resources and assigns every section to a corridor segment", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const dto = dataService.getNetzgrafikDto();
+    const resourceIds = dto.topology.corridors.map((segment) => segment.resourceId);
+    expect(new Set(resourceIds).size).toBe(resourceIds.length);
+    dto.topology.corridors.forEach((segment) => {
+      expect(dto.resources.find((resource) => resource.id === segment.resourceId)?.trackCount).toBe(
+        2,
+      );
+      expect(segment.trainrunSectionIds).toEqual(
+        dto.trainrunSections
+          .filter(
+            (section) =>
+              (section.sourceNodeId === segment.sourceNodeId &&
+                section.targetNodeId === segment.targetNodeId) ||
+              (section.sourceNodeId === segment.targetNodeId &&
+                section.targetNodeId === segment.sourceNodeId),
+          )
+          .map((section) => section.id)
+          .sort((a, b) => a - b),
+      );
+    });
+    expect(
+      dto.topology.corridors.flatMap((segment) => segment.trainrunSectionIds).sort((a, b) => a - b),
+    ).toEqual(dto.trainrunSections.map((section) => section.id).sort((a, b) => a - b));
+  });
+
+  it("persists a changed track count without changing another corridor segment", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const [first, second] = dataService.getTopologyData().corridors;
+    dataService.setCorridorTrackCount(first.sourceNodeId, first.targetNodeId, 4);
+    const dto = dataService.getNetzgrafikDto();
+    expect(dto.resources.find((resource) => resource.id === first.resourceId)?.trackCount).toBe(4);
+    expect(dto.resources.find((resource) => resource.id === second.resourceId)?.trackCount).toBe(2);
+    dataService.loadNetzgrafikDto(dto);
+    expect(dataService.getCorridorTrackCount(first.resourceId)).toBe(4);
+  });
+
   it("test - data.service.ensureAllResourcesLinkedToNetzgrafikObjects", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const res001 = resourceService.createAndGetResource();

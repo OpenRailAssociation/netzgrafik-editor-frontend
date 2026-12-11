@@ -155,6 +155,10 @@ export function corridorPathToSegments(corridor: CorridorDto): CorridorDto[] {
           targetPosition: {...normalizedPoints[normalizedPoints.length - 1].position},
           drawNodes: normalizedPoints.slice(1, -1).map((point) => ({...point.position})),
           ...(corridor.manual === undefined ? {} : {manual: corridor.manual}),
+          ...(corridor.resourceId === undefined ? {} : {resourceId: corridor.resourceId}),
+          ...(corridor.trainrunSectionIds === undefined
+            ? {}
+            : {trainrunSectionIds: [...corridor.trainrunSectionIds]}),
         });
       }
     }

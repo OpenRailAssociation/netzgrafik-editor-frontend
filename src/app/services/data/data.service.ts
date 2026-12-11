@@ -10,6 +10,8 @@ import {
   TrainrunTimeCategory,
   TrafficSide,
   AnalyticsSettingsDto,
+  ResourceDto,
+  TrackCount,
 } from "../../data-structures/business.data.structures";
 import {NetzgrafikDefault} from "../../sample-netzgrafik/netzgrafik.default";
 import {NodeService} from "./node.service";
@@ -107,6 +109,7 @@ export class DataService implements OnDestroy {
     this.netzgrafikColoringService.setNetzgrafikColors(
       this.netzgrafikDtoStore.netzgrafikDto.metadata.netzgrafikColors,
     );
+    this.synchronizeCorridorTopology(this.getTopologyData(), true);
     const metadata = this.netzgrafikDtoStore.netzgrafikDto.metadata;
     if (metadata.orderingAlgorithm !== undefined) {
       this.nodeService.setOrderingAlgorithm(metadata.orderingAlgorithm);
@@ -130,7 +133,7 @@ export class DataService implements OnDestroy {
   insertCopyNetzgrafikDto(netzgrafikDto: NetzgrafikDto, enforceUpdate = true) {
     this.nodeService.unselectAllNodes();
     const nodeMap = this.nodeService.mergeNodes(netzgrafikDto.nodes);
-    this.mergeTopologyData(netzgrafikDto.topology, nodeMap);
+    this.mergeTopologyData(netzgrafikDto.topology, nodeMap, netzgrafikDto.resources);
     const trainrunMap = this.trainrunService.createNewTrainrunsFromDtoList(netzgrafikDto.trainruns);
     const trainrunSectionMap = this.trainrunSectionService.createNewTrainrunSectionsFromDtoList(
       netzgrafikDto.trainrunSections,
@@ -155,7 +158,7 @@ export class DataService implements OnDestroy {
   mergeNetzgrafikDto(netzgrafikDto: NetzgrafikDto) {
     this.nodeService.unselectAllNodes();
     const nodeMap = this.nodeService.mergeNodes(netzgrafikDto.nodes);
-    this.mergeTopologyData(netzgrafikDto.topology, nodeMap);
+    this.mergeTopologyData(netzgrafikDto.topology, nodeMap, netzgrafikDto.resources);
     const trainrunMap = this.trainrunService.mergeTrainruns(netzgrafikDto.trainruns);
     this.trainrunSectionService.mergeTrainrunSections(
       netzgrafikDto.trainrunSections,
@@ -202,6 +205,7 @@ export class DataService implements OnDestroy {
   }
 
   getNetzgrafikDto(): NetzgrafikDto {
+    this.synchronizeCorridorTopology(this.getTopologyData(), true);
     const previous = this.netzgrafikDtoStore.netzgrafikDto.metadata;
     const metadata: MetadataDto = {
       trainrunCategories: previous.trainrunCategories,
@@ -234,10 +238,121 @@ export class DataService implements OnDestroy {
   }
 
   setTopologyData(topology: TopologyDto) {
-    this.netzgrafikDtoStore.netzgrafikDto.topology = topology;
+    this.synchronizeCorridorTopology(topology, false);
   }
 
-  private mergeTopologyData(topology: TopologyDto | undefined, nodeMap: Map<number, number>) {
+  private synchronizeCorridorTopology(topology: TopologyDto, includeMissing: boolean) {
+    const key = (source: number, target: number) =>
+      `${Math.min(source, target)}:${Math.max(source, target)}`;
+    const previous = new Map(
+      (this.netzgrafikDtoStore.netzgrafikDto.topology?.corridors ?? [])
+        .flatMap(corridorPathToSegments)
+        .map((segment) => [key(segment.sourceNodeId, segment.targetNodeId), segment]),
+    );
+    const sections = new Map<string, number[]>();
+    this.trainrunSectionService.getTrainrunSections().forEach((section) => {
+      const sectionKey = key(section.getSourceNodeId(), section.getTargetNodeId());
+      const ids = sections.get(sectionKey) ?? [];
+      ids.push(section.getId());
+      sections.set(sectionKey, ids);
+    });
+    const segments = topology.corridors.flatMap((corridor) => {
+      const parts = corridorPathToSegments(corridor);
+      if (parts.length <= 1 || corridor.resourceId === undefined) return parts;
+      const trackCount = this.getCorridorTrackCount(corridor.resourceId);
+      return parts.map((part, index) =>
+        index === 0
+          ? part
+          : {...part, resourceId: this.resourceService.createTrackResource(trackCount).getId()},
+      );
+    });
+    const segmentKeys = new Set(
+      segments.map((segment) => key(segment.sourceNodeId, segment.targetNodeId)),
+    );
+    if (includeMissing) {
+      this.trainrunSectionService.getTrainrunSections().forEach((section) => {
+        const source = section.getSourceNodeId();
+        const target = section.getTargetNodeId();
+        const sectionKey = key(source, target);
+        if (segmentKeys.has(sectionKey)) return;
+        const sourceNode = this.nodeService.getNodeFromId(source);
+        const targetNode = this.nodeService.getNodeFromId(target);
+        if (!sourceNode || !targetNode) {
+          throw new Error(`Missing node for corridor segment ${sectionKey}`);
+        }
+        const segment: CorridorDto = {
+          sourceNodeId: source,
+          targetNodeId: target,
+          sourcePosition: {
+            x: sourceNode.getPositionX() + sourceNode.getNodeWidth() / 2,
+            y: sourceNode.getPositionY() + sourceNode.getNodeHeight() / 2,
+          },
+          targetPosition: {
+            x: targetNode.getPositionX() + targetNode.getNodeWidth() / 2,
+            y: targetNode.getPositionY() + targetNode.getNodeHeight() / 2,
+          },
+          drawNodes: [],
+        };
+        segments.push(...corridorPathToSegments(segment));
+        segmentKeys.add(sectionKey);
+      });
+    }
+    const usedResourceIds = new Set<number>();
+    const corridors = segments.map((segment) => {
+      const segmentKey = key(segment.sourceNodeId, segment.targetNodeId);
+      const resourceId =
+        segment.resourceId ??
+        previous.get(segmentKey)?.resourceId ??
+        this.resourceService.createTrackResource().getId();
+      const resource = this.resourceService.getResource(resourceId);
+      if (!resource || resource.getTrackCount() === undefined || usedResourceIds.has(resourceId)) {
+        throw new Error(`Invalid track resource ${resourceId} for corridor segment ${segmentKey}`);
+      }
+      usedResourceIds.add(resourceId);
+      return {
+        ...segment,
+        resourceId,
+        trainrunSectionIds: [...(sections.get(segmentKey) ?? [])].sort((a, b) => a - b),
+      };
+    });
+    this.netzgrafikDtoStore.netzgrafikDto.topology = {corridors};
+  }
+
+  getCorridorTrackCount(resourceId: number): TrackCount {
+    const resource = this.resourceService.getResource(resourceId);
+    const count = resource?.getTrackCount();
+    if (count === undefined) {
+      throw new Error(`Missing track resource ${resourceId}`);
+    }
+    return count;
+  }
+
+  setCorridorTrackCount(sourceNodeId: number, targetNodeId: number, trackCount: TrackCount) {
+    const segment = this.getTopologyData().corridors.find(
+      (corridor) =>
+        (corridor.sourceNodeId === sourceNodeId && corridor.targetNodeId === targetNodeId) ||
+        (corridor.sourceNodeId === targetNodeId && corridor.targetNodeId === sourceNodeId),
+    );
+    if (!segment || segment.resourceId === undefined) {
+      throw new Error(`Missing corridor segment ${sourceNodeId}:${targetNodeId}`);
+    }
+    const resource = this.resourceService.getResource(segment.resourceId);
+    if (!resource || resource.getTrackCount() === undefined) {
+      throw new Error(`Missing track resource ${segment.resourceId}`);
+    }
+    resource.setTrackCount(trackCount);
+    segment.manual = true;
+  }
+
+  cloneCorridorResource(resourceId: number): number {
+    return this.resourceService.createTrackResource(this.getCorridorTrackCount(resourceId)).getId();
+  }
+
+  private mergeTopologyData(
+    topology: TopologyDto | undefined,
+    nodeMap: Map<number, number>,
+    resources: ResourceDto[] = [],
+  ) {
     if (!topology) {
       return;
     }
@@ -284,11 +399,22 @@ export class DataService implements OnDestroy {
       };
     });
     const merged = new Map<string, CorridorDto>();
-    [...existing, ...mappedCorridors].flatMap(corridorPathToSegments).forEach((corridor) => {
+    existing.flatMap(corridorPathToSegments).forEach((corridor) => {
+      merged.set(corridorKey(corridor), corridor);
+    });
+    mappedCorridors.flatMap(corridorPathToSegments).forEach((corridor) => {
       const key = corridorKey(corridor);
       const previous = merged.get(key);
       if (!previous) {
-        merged.set(key, corridor);
+        const source =
+          corridor.resourceId === undefined
+            ? undefined
+            : resources.find((resource) => resource.id === corridor.resourceId);
+        if (corridor.resourceId !== undefined && source?.trackCount === undefined) {
+          throw new Error(`Missing imported track resource ${corridor.resourceId}`);
+        }
+        const resource = this.resourceService.createTrackResource(source?.trackCount ?? 2);
+        merged.set(key, {...corridor, resourceId: resource.getId(), trainrunSectionIds: []});
       } else if (corridor.manual && !previous.manual) {
         merged.set(key, {...previous, manual: true});
       }
@@ -434,6 +560,9 @@ export class DataService implements OnDestroy {
     // collect all resource (attached to node)
     this.nodeService.getNodes().forEach((n) => {
       resIds.push(n.getResourceId());
+    });
+    this.getTopologyData().corridors.forEach((segment) => {
+      if (segment.resourceId !== undefined) resIds.push(segment.resourceId);
     });
     // clean / fix resource objects which have no attechment.
     this.resourceService.clearUnlinkedResources(resIds);

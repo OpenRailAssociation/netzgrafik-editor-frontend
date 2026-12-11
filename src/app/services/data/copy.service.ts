@@ -165,6 +165,7 @@ export class CopyService implements OnDestroy {
       return;
     }
     const nodeIds = new Set(copiedNetzgrafik.nodes.map((node) => node.id));
+    const sectionIds = new Set(copiedNetzgrafik.trainrunSections.map((section) => section.id));
     const existingNodeIds = new Set(this.nodeService.getNodes().map((node) => node.getId()));
     const allNodesCopied = [...existingNodeIds].every((id) => nodeIds.has(id));
     copiedNetzgrafik.topology.corridors = copiedNetzgrafik.topology.corridors
@@ -175,7 +176,13 @@ export class CopyService implements OnDestroy {
           endpoints.every((id) => nodeIds.has(id) || !existingNodeIds.has(id)) &&
           (allNodesCopied || endpoints.some((id) => nodeIds.has(id)))
         );
-      });
+      })
+      .map((corridor) => ({
+        ...corridor,
+        ...(corridor.trainrunSectionIds === undefined
+          ? {}
+          : {trainrunSectionIds: corridor.trainrunSectionIds.filter((id) => sectionIds.has(id))}),
+      }));
   }
 
   private removeConnections(copiedNetzgrafik: NetzgrafikDto) {

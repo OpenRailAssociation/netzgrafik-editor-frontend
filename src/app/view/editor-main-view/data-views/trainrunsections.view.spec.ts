@@ -360,6 +360,169 @@ describe("TrainrunSection-View", () => {
     );
   });
 
+  it("shows synchronized track controls at both ends, aligned with the corridor", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const view = editorView.corridorView;
+    const corridor = view["createCorridor"](0, 1, new Vec2D(0, 0), new Vec2D(200, 0));
+    corridor.sections = [trainrunSectionService.getTrainrunSectionFromId(0)];
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const group = d3.select<SVGSVGElement, undefined>(svg).append("g");
+    view.setTrackControlGroup(group);
+    d3.select<SVGSVGElement, undefined>(svg).append("g").attr("class", "other-layer");
+    const points = [new Vec2D(0, 0), new Vec2D(200, 0)];
+    view["getCorridorBandSegments"] = () => [
+      {key: "0:1:0", corridorKey: corridor.key, points, routes: [points]},
+    ];
+    const change = jasmine.createSpy("changeTrackCount");
+    view["changeTrackCount"] = change;
+    view["renderTrackControls"]([corridor]);
+    const controls = svg.querySelectorAll<SVGGElement>(".corridor-track-control");
+    expect(controls.length).toBe(2);
+    expect(svg.lastElementChild).toBe(group.node());
+    expect(controls[0].firstElementChild.tagName.toLowerCase()).toBe("rect");
+    const expectControlsClearOfNodes = () => {
+      controls.forEach((control) => {
+        const transform = control.transform.baseVal.consolidate().matrix;
+        const background = control.querySelector<SVGRectElement>(".corridor-track-background");
+        const left = transform.e + background.x.baseVal.value;
+        const top = transform.f + background.y.baseVal.value;
+        const right = left + background.width.baseVal.value;
+        const bottom = top + background.height.baseVal.value;
+        expect(
+          Math.max(background.width.baseVal.value, background.height.baseVal.value),
+        ).toBeLessThanOrEqual(64);
+        editorView.getNodes().forEach((node) => {
+          expect(
+            right <= node.getPositionX() ||
+              left >= node.getPositionX() + node.getNodeWidth() ||
+              bottom <= node.getPositionY() ||
+              top >= node.getPositionY() + node.getNodeHeight(),
+          ).toBeTrue();
+        });
+      });
+    };
+    expectControlsClearOfNodes();
+    expect(controls[0].querySelectorAll(".corridor-track-button").length).toBe(3);
+    expect(controls[1].querySelector('[aria-pressed="true"]').textContent).toBe("2");
+    const horizontalButtons =
+      controls[0].querySelectorAll<SVGTextElement>(".corridor-track-button");
+    expect(horizontalButtons[0].getAttribute("y")).toBe(horizontalButtons[1].getAttribute("y"));
+    horizontalButtons[2].dispatchEvent(new MouseEvent("click", {bubbles: true}));
+    expect(change).toHaveBeenCalledWith(
+      jasmine.objectContaining({sourceNodeId: 0, targetNodeId: 1}),
+      4,
+    );
+
+    const node = editorView.getNodeFromId(0);
+    points[0].setData(node.getPositionX() + node.getNodeWidth(), node.getPositionY() + 10);
+    points[1].setData(points[0].getX() + 200, points[0].getY());
+    view["renderTrackControls"]([corridor]);
+    expect(controls[0].transform.baseVal.consolidate().matrix.f).toBe(node.getPositionY() + 11.25);
+
+    points[0].setData(
+      node.getPositionX() + node.getNodeWidth() / 2,
+      node.getPositionY() + node.getNodeHeight(),
+    );
+    points[1].setData(points[0].getX(), points[0].getY() + 200);
+    view["renderTrackControls"]([corridor]);
+    expectControlsClearOfNodes();
+    const verticalButtons = controls[0].querySelectorAll<SVGTextElement>(".corridor-track-button");
+    expect(verticalButtons[0].getAttribute("x")).toBe(verticalButtons[1].getAttribute("x"));
+    expect(verticalButtons[0].getAttribute("y")).not.toBe(verticalButtons[1].getAttribute("y"));
+    expect(controls[0].transform.baseVal.consolidate().matrix.e).toBe(
+      points[0].getX() - NODE_PIN_SPAN / 2 + 11.25,
+    );
+
+    corridor.sections = [];
+    points[0].setData(
+      node.getPositionX() + node.getNodeWidth(),
+      node.getPositionY() + node.getNodeHeight() / 2,
+    );
+    points[1].setData(points[0].getX() + 200, points[0].getY() + 100);
+    view["renderTrackControls"]([corridor]);
+    const matrix = controls[0].transform.baseVal.consolidate().matrix;
+    expect(Math.atan2(matrix.b, matrix.a)).toBeCloseTo(Math.atan2(100, 200));
+    expect((matrix.e - points[0].getX()) * 100).toBeCloseTo((matrix.f - points[0].getY()) * 200);
+  });
+
+  it("splits corridor groups where adjacent segments have different track counts", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const segments = dataService
+      .getTopologyData()
+      .corridors.filter(
+        (segment) =>
+          (segment.sourceNodeId === 0 && segment.targetNodeId === 1) ||
+          (segment.sourceNodeId === 1 && segment.targetNodeId === 2),
+      );
+    expect(segments.length).toBe(2);
+    dataService.setTopologyData({
+      corridors: segments.map((segment) => ({...segment, manual: true})),
+    });
+    const view = editorView.corridorView;
+    view["updateCorridors"]([]);
+    expect([...view["corridors"].values()].map((corridor) => corridor.key)).toEqual(["0:1:2"]);
+    dataService.setCorridorTrackCount(1, 2, 4);
+    view["updateCorridors"]([]);
+    expect([...view["corridors"].values()].map((corridor) => corridor.key).sort()).toEqual([
+      "0:1",
+      "1:2",
+    ]);
+  });
+
+  it("keeps track controls for segments sharing a node side separately clickable", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const view = editorView.corridorView;
+    const node = editorView.getNodeFromId(1);
+    const shared = new Vec2D(node.getPositionX(), node.getPositionY() + 10);
+    const firstPoints = [new Vec2D(shared.getX() - 200, shared.getY()), shared];
+    const secondPoints = [shared, new Vec2D(shared.getX() - 200, shared.getY() + 40)];
+    const first = view["createCorridor"](0, 1, firstPoints[0], firstPoints[1]);
+    const second = view["createCorridor"](1, 2, secondPoints[0], secondPoints[1]);
+    first.sections = [trainrunSectionService.getTrainrunSectionFromId(0)];
+    second.sections = [trainrunSectionService.getTrainrunSectionFromId(1)];
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    view.setTrackControlGroup(d3.select<SVGSVGElement, undefined>(svg).append("g"));
+    view["getCorridorBandSegments"] = (corridor) =>
+      corridor === first
+        ? [{key: "0:1:0", corridorKey: first.key, points: firstPoints, routes: [firstPoints]}]
+        : [{key: "1:2:0", corridorKey: second.key, points: secondPoints, routes: [secondPoints]}];
+    const change = jasmine.createSpy("changeTrackCount");
+    view["changeTrackCount"] = change;
+    view["renderTrackControls"]([first, second]);
+    const controls = [...svg.querySelectorAll<SVGGElement>(".corridor-track-control")];
+    const atNode = (key: string) =>
+      controls.find(
+        (element) => d3.select<SVGGElement, {key: string}>(element).datum().key === key,
+      );
+    const firstControl = atNode("0:1:1");
+    const secondControl = atNode("1:2:0");
+    expect(firstControl).toBeDefined();
+    expect(secondControl).toBeDefined();
+    const firstBox = firstControl.transform.baseVal.consolidate().matrix;
+    const secondBox = secondControl.transform.baseVal.consolidate().matrix;
+    const secondHalfWidth = 32 * Math.abs(secondBox.a) + 11.25 * Math.abs(secondBox.c);
+    const secondHalfHeight = 32 * Math.abs(secondBox.b) + 11.25 * Math.abs(secondBox.d);
+    expect(
+      Math.abs(firstBox.e - secondBox.e) >= 32 + secondHalfWidth ||
+        Math.abs(firstBox.f - secondBox.f) >= 11.25 + secondHalfHeight,
+    ).toBeTrue();
+    expect(secondBox.b).toBe(0);
+    firstControl
+      .querySelectorAll<SVGTextElement>(".corridor-track-button")[0]
+      .dispatchEvent(new MouseEvent("click"));
+    secondControl
+      .querySelectorAll<SVGTextElement>(".corridor-track-button")[2]
+      .dispatchEvent(new MouseEvent("click"));
+    expect(change).toHaveBeenCalledWith(
+      jasmine.objectContaining({sourceNodeId: 0, targetNodeId: 1}),
+      1,
+    );
+    expect(change).toHaveBeenCalledWith(
+      jasmine.objectContaining({sourceNodeId: 1, targetNodeId: 2}),
+      4,
+    );
+  });
+
   it("culls corridor links by their full bundle and restores all links for export", () => {
     const view = editorView.corridorView;
     const corridor = view["createCorridor"](0, 1, new Vec2D(0, 0), new Vec2D(1, 1));
@@ -1883,7 +2046,10 @@ describe("TrainrunSection-View", () => {
     let topology: TopologyDto = {corridors: []};
     editorView.bindTopologyData(
       () => topology,
-      (next) => (topology = next),
+      (next) => {
+        dataService.setTopologyData(next);
+        topology = dataService.getTopologyData();
+      },
     );
     view["currentTrainrunSections"] = trainrunSectionService.getTrainrunSections();
     view["updateCorridors"](view["currentTrainrunSections"]);

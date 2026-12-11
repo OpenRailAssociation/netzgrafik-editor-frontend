@@ -3,6 +3,7 @@ import {
   CorridorDto,
   CorridorPathPointDto,
   TopologyDto,
+  TrackCount,
 } from "../../../data-structures/business.data.structures";
 import {Node} from "../../../models/node.model";
 import {TrainrunSection} from "../../../models/trainrunsection.model";
@@ -166,7 +167,26 @@ interface CorridorNodeBand {
   width: number;
 }
 
+interface CorridorTrackControl {
+  key: string;
+  sourceNodeId: number;
+  targetNodeId: number;
+  position: Vec2D;
+  vertical: boolean;
+  angle: number;
+  direction: Vec2D;
+  alignWithLine: boolean;
+  halfWidth: number;
+  halfHeight: number;
+  trackCount: TrackCount;
+}
+
 const CORRIDOR_COLOR = "#d3e1ec";
+const CORRIDOR_TRACK_COLORS: Record<TrackCount, string> = {
+  1: "#f4d7d7",
+  2: "#e5e7e9",
+  4: "#f7efc9",
+};
 const CORRIDOR_PIN_SNAP_RADIUS = NODE_PIN_SPAN * 1.25;
 const CORRIDOR_PIN_RADIUS = 5;
 const CORRIDOR_PIN_HIT_RADIUS = 12;
@@ -182,8 +202,10 @@ export class CorridorView {
   private backgroundGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   private interactionGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   private handleGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
+  private trackControlGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   private corridors = new Map<string, Corridor>();
   private manualCorridorEdges = new Set<string>();
+  private pendingSegmentResources = new Map<string, number>();
   private trainrunDisplayPaths = new Map<number, CorridorTrainrunPath[]>();
   private endpointRoutingPorts = new Map<string, TrainrunSectionRoutingPort>();
   private drawNodeLayouts = new Map<string, CorridorDrawNodeLayout>();
@@ -290,6 +312,10 @@ export class CorridorView {
     this.handleGroup = group.attr("class", "corridor-editor-handles");
   }
 
+  setTrackControlGroup(group: d3.Selection<SVGGElement, undefined, Element, undefined>) {
+    this.trackControlGroup = group.attr("class", "corridor-editor-track-controls");
+  }
+
   clearSelection() {
     if (!this.selectedCorridorKey && !this.selectedDrawNodeKey) {
       return;
@@ -336,12 +362,14 @@ export class CorridorView {
       this.backgroundGroup.attr("display", "none");
       this.interactionGroup.attr("display", "none");
       this.handleGroup.attr("display", "none");
+      this.trackControlGroup.attr("display", "none");
       return;
     }
 
     this.backgroundGroup.attr("display", null);
     this.interactionGroup.attr("display", null);
     this.handleGroup.attr("display", null);
+    this.trackControlGroup.attr("display", null);
     this.renderCorridors();
   }
 
@@ -583,6 +611,33 @@ export class CorridorView {
     const target = this.getNodeIdAtPathIndex(corridor, targetIndex);
     if (source !== null && target !== null) {
       const oldKey = this.corridorKey(source, target);
+      const existing = new Map(
+        this.editorView
+          .getTopologyData()
+          .corridors.map((segment) => [
+            this.corridorKey(segment.sourceNodeId, segment.targetNodeId),
+            segment.resourceId,
+          ]),
+      );
+      const resourceId = this.pendingSegmentResources.get(oldKey) ?? existing.get(oldKey);
+      const leftKey = this.corridorKey(source, node.getId());
+      const rightKey = this.corridorKey(node.getId(), target);
+      const leftResource = this.pendingSegmentResources.get(leftKey) ?? existing.get(leftKey);
+      const rightResource = this.pendingSegmentResources.get(rightKey) ?? existing.get(rightKey);
+      if (resourceId !== undefined) {
+        if (!this.editorView.cloneCorridorResource) {
+          throw new Error("Corridor resource cloning callback is not bound");
+        }
+        this.pendingSegmentResources.delete(oldKey);
+        this.pendingSegmentResources.set(leftKey, leftResource ?? resourceId);
+        this.pendingSegmentResources.set(
+          rightKey,
+          rightResource ??
+            (leftResource === undefined
+              ? this.editorView.cloneCorridorResource(resourceId)
+              : resourceId),
+        );
+      }
       if (this.manualCorridorEdges.delete(oldKey)) {
         this.manualCorridorEdges.add(this.corridorKey(source, node.getId()));
         this.manualCorridorEdges.add(this.corridorKey(node.getId(), target));
@@ -681,6 +736,20 @@ export class CorridorView {
           endNodeIds.add(node.getId());
         }
       });
+    });
+    const storedByEdge = new Map(
+      storedCorridors.map((segment) => [
+        this.corridorKey(segment.sourceNodeId, segment.targetNodeId),
+        segment,
+      ]),
+    );
+    graph.forEach((neighbors, nodeId) => {
+      if (neighbors.size !== 2) return;
+      const counts = [...neighbors].map((neighbor) => {
+        const key = this.corridorKey(nodeId, neighbor);
+        return storedByEdge.has(key) ? this.getSegmentTrackCount(key) : 2;
+      });
+      if (counts[0] !== counts[1]) endNodeIds.add(nodeId);
     });
     const nextCorridors = new Map<string, Corridor>();
     buildCorridorPaths(graph, endNodeIds).forEach((nodeIds) => {
@@ -845,10 +914,13 @@ export class CorridorView {
       corridorPathToSegments(this.toDto(corridor)).forEach((segment) => {
         const key = this.corridorKey(segment.sourceNodeId, segment.targetNodeId);
         if (!segments.has(key)) {
-          segments.set(
-            key,
-            this.manualCorridorEdges.has(key) ? {...segment, manual: true} : segment,
-          );
+          segments.set(key, {
+            ...segment,
+            ...(this.manualCorridorEdges.has(key) ? {manual: true} : {}),
+            ...(this.pendingSegmentResources.has(key)
+              ? {resourceId: this.pendingSegmentResources.get(key)}
+              : {}),
+          });
         }
       });
     });
@@ -857,6 +929,7 @@ export class CorridorView {
         first.sourceNodeId - second.sourceNodeId || first.targetNodeId - second.targetNodeId,
     );
     this.editorView.setTopologyData({corridors});
+    this.pendingSegmentResources.clear();
   }
 
   private toDto(corridor: Corridor): CorridorDto {
@@ -1074,7 +1147,10 @@ export class CorridorView {
         .join("path")
         .attr("class", "corridor-band")
         .attr("d", (segment) => createCorridorBundlePath(segment.routes, NODE_PIN_SPAN))
-        .attr("fill", CORRIDOR_COLOR)
+        .attr("fill", (segment) => {
+          const edgeKey = segment.key.slice(0, segment.key.lastIndexOf(":"));
+          return CORRIDOR_TRACK_COLORS[this.getSegmentTrackCount(edgeKey)];
+        })
         .attr("stroke", "none")
         .attr("opacity", 0.65)
         .classed("selected", selected)
@@ -1088,9 +1164,302 @@ export class CorridorView {
     this.renderDrawNodes();
     this.renderEndpoints(corridors);
     this.renderTransitionPins(corridors);
+    this.renderTrackControls(corridors);
     this.renderPreviewLine();
     this.renderInteractionWarning();
     this.enablePointerEvents();
+  }
+
+  private getSegmentTrackCount(edgeKey: string): TrackCount {
+    const segment = this.editorView
+      .getTopologyData()
+      .corridors.find((item) => this.corridorKey(item.sourceNodeId, item.targetNodeId) === edgeKey);
+    if (segment?.resourceId === undefined || !this.editorView.getCorridorTrackCount) {
+      throw new Error(`Missing track resource for corridor segment ${edgeKey}`);
+    }
+    return this.editorView.getCorridorTrackCount(segment.resourceId);
+  }
+
+  private renderTrackControls(corridors: Corridor[]) {
+    const controls: CorridorTrackControl[] = corridors.flatMap((corridor) => {
+      const bands = this.getCorridorBandSegments(corridor);
+      const nodeIds = this.getCorridorNodeIds(corridor);
+      return nodeIds.slice(1).flatMap((targetNodeId, index) => {
+        const sourceNodeId = nodeIds[index];
+        const key = this.corridorKey(sourceNodeId, targetNodeId);
+        const empty =
+          this.getCorridorSectionsForEdge(corridor, sourceNodeId, targetNodeId).length === 0;
+        const edgeBands = bands.filter((item) => item.key.startsWith(`${key}:`));
+        if (!edgeBands.length || edgeBands.some((band) => band.points.length < 2)) {
+          throw new Error(`Missing routing geometry for corridor segment ${key}`);
+        }
+        return [edgeBands[0], edgeBands[edgeBands.length - 1]].map((band, side) => {
+          const points = side === 0 ? band.points : [...band.points].reverse();
+          const alignWithLine = empty;
+          const direction = Vec2D.sub(points[1], points[0]);
+          const directionIsVertical = Math.abs(direction.getY()) > Math.abs(direction.getX());
+          const vertical = !alignWithLine && directionIsVertical;
+          let angle = alignWithLine
+            ? (Math.atan2(direction.getY(), direction.getX()) * 180) / Math.PI
+            : 0;
+          if (angle > 90) angle -= 180;
+          if (angle < -90) angle += 180;
+          const edgePosition = Vec2D.add(
+            points[0],
+            Vec2D.scale(Vec2D.normalize(direction), Math.min(38, Vec2D.norm(direction) / 2)),
+          );
+          const offsets = band.routes.map((route) => {
+            const endpoint = side === 0 ? route[0] : route[route.length - 1];
+            return directionIsVertical
+              ? endpoint.getX() - points[0].getX()
+              : endpoint.getY() - points[0].getY();
+          });
+          const minimum = Math.min(0, ...offsets) - NODE_PIN_SPAN / 2;
+          const maximum = Math.max(0, ...offsets) + NODE_PIN_SPAN / 2;
+          const offset = alignWithLine
+            ? 0
+            : maximum - minimum < 22.5
+              ? (minimum + maximum) / 2
+              : minimum + 11.25;
+          let position = Vec2D.add(
+            edgePosition,
+            directionIsVertical ? new Vec2D(offset, 0) : new Vec2D(0, offset),
+          );
+          const radians = (angle * Math.PI) / 180;
+          const halfWidth = alignWithLine
+            ? 32 * Math.abs(Math.cos(radians)) + 11.25 * Math.abs(Math.sin(radians))
+            : vertical
+              ? 11.25
+              : 32;
+          const halfHeight = alignWithLine
+            ? 32 * Math.abs(Math.sin(radians)) + 11.25 * Math.abs(Math.cos(radians))
+            : vertical
+              ? 32
+              : 11.25;
+          const nodeId = side === 0 ? sourceNodeId : targetNodeId;
+          if (this.hasNode(nodeId)) {
+            const node = this.editorView.getNodeFromId(nodeId);
+            if (alignWithLine && Vec2D.norm(direction) > 0) {
+              const unit = Vec2D.normalize(direction);
+              const left = node.getPositionX() - halfWidth - 4;
+              const right = node.getPositionX() + node.getNodeWidth() + halfWidth + 4;
+              const top = node.getPositionY() - halfHeight - 4;
+              const bottom = node.getPositionY() + node.getNodeHeight() + halfHeight + 4;
+              if (
+                position.getX() > left &&
+                position.getX() < right &&
+                position.getY() > top &&
+                position.getY() < bottom
+              ) {
+                const exitX =
+                  unit.getX() > 0
+                    ? (right - position.getX()) / unit.getX()
+                    : unit.getX() < 0
+                      ? (left - position.getX()) / unit.getX()
+                      : Infinity;
+                const exitY =
+                  unit.getY() > 0
+                    ? (bottom - position.getY()) / unit.getY()
+                    : unit.getY() < 0
+                      ? (top - position.getY()) / unit.getY()
+                      : Infinity;
+                position = Vec2D.add(position, Vec2D.scale(unit, Math.min(exitX, exitY) + 0.001));
+              }
+            } else if (!alignWithLine && !vertical) {
+              position.setY(node.getPositionY() + halfHeight);
+            }
+            if (!alignWithLine && vertical) {
+              position.setY(
+                direction.getY() >= 0
+                  ? Math.max(
+                      position.getY(),
+                      node.getPositionY() + node.getNodeHeight() + halfHeight + 4,
+                    )
+                  : Math.min(position.getY(), node.getPositionY() - halfHeight - 4),
+              );
+            } else if (!alignWithLine) {
+              position.setX(
+                direction.getX() >= 0
+                  ? Math.max(
+                      position.getX(),
+                      node.getPositionX() + node.getNodeWidth() + halfWidth + 4,
+                    )
+                  : Math.min(position.getX(), node.getPositionX() - halfWidth - 4),
+              );
+            }
+          }
+          const nodes = this.editorView.getNodes();
+          let overlappingNode: Node | undefined;
+          while (
+            (overlappingNode = nodes.find(
+              (node) =>
+                position.getX() + halfWidth + 4 > node.getPositionX() &&
+                position.getX() - halfWidth - 4 < node.getPositionX() + node.getNodeWidth() &&
+                position.getY() + halfHeight + 4 > node.getPositionY() &&
+                position.getY() - halfHeight - 4 < node.getPositionY() + node.getNodeHeight(),
+            ))
+          ) {
+            position = directionIsVertical
+              ? new Vec2D(overlappingNode.getPositionX() - halfWidth - 4, position.getY())
+              : new Vec2D(position.getX(), overlappingNode.getPositionY() - halfHeight - 4);
+          }
+          return {
+            key: `${key}:${side}`,
+            sourceNodeId,
+            targetNodeId,
+            position,
+            vertical,
+            angle,
+            direction,
+            alignWithLine,
+            halfWidth,
+            halfHeight,
+            trackCount: this.getSegmentTrackCount(key),
+          };
+        });
+      });
+    });
+    const placed: CorridorTrackControl[] = [];
+    controls.forEach((control) => {
+      const obstacles = [
+        ...this.editorView.getNodes().map((node) => ({
+          left: node.getPositionX() - control.halfWidth - 4,
+          right: node.getPositionX() + node.getNodeWidth() + control.halfWidth + 4,
+          top: node.getPositionY() - control.halfHeight - 4,
+          bottom: node.getPositionY() + node.getNodeHeight() + control.halfHeight + 4,
+        })),
+        ...placed.map((other) => ({
+          left: other.position.getX() - other.halfWidth - control.halfWidth - 2,
+          right: other.position.getX() + other.halfWidth + control.halfWidth + 2,
+          top: other.position.getY() - other.halfHeight - control.halfHeight - 2,
+          bottom: other.position.getY() + other.halfHeight + control.halfHeight + 2,
+        })),
+      ];
+      const overlaps = (position: Vec2D) =>
+        obstacles.find(
+          (obstacle) =>
+            position.getX() > obstacle.left &&
+            position.getX() < obstacle.right &&
+            position.getY() > obstacle.top &&
+            position.getY() < obstacle.bottom,
+        );
+      if (overlaps(control.position)) {
+        const vector =
+          control.alignWithLine && Vec2D.norm(control.direction) > 0
+            ? Vec2D.normalize(control.direction)
+            : control.vertical
+              ? new Vec2D(1, 0)
+              : new Vec2D(0, 1);
+        const findFreePosition = (sign: number) => {
+          const direction = Vec2D.scale(vector, sign);
+          let position = control.position;
+          let obstacle: (typeof obstacles)[number] | undefined;
+          while ((obstacle = overlaps(position))) {
+            const exitX =
+              direction.getX() > 0
+                ? (obstacle.right - position.getX()) / direction.getX()
+                : direction.getX() < 0
+                  ? (obstacle.left - position.getX()) / direction.getX()
+                  : Infinity;
+            const exitY =
+              direction.getY() > 0
+                ? (obstacle.bottom - position.getY()) / direction.getY()
+                : direction.getY() < 0
+                  ? (obstacle.top - position.getY()) / direction.getY()
+                  : Infinity;
+            position = Vec2D.add(position, Vec2D.scale(direction, Math.min(exitX, exitY) + 0.001));
+          }
+          return position;
+        };
+        const forward = findFreePosition(1);
+        const backward = findFreePosition(-1);
+        const forwardDistance = Vec2D.norm(Vec2D.sub(forward, control.position));
+        const backwardDistance = Vec2D.norm(Vec2D.sub(backward, control.position));
+        const preferred = control.vertical ? control.direction.getX() : control.direction.getY();
+        control.position =
+          forwardDistance < backwardDistance ||
+          (forwardDistance === backwardDistance && preferred >= 0)
+            ? forward
+            : backward;
+      }
+      placed.push(control);
+    });
+    const visible = controls.filter((control) =>
+      this.editorView.doCullCheckPositionsInViewport([control.position], 40),
+    );
+    const join = this.trackControlGroup
+      .selectAll<SVGGElement, CorridorTrackControl>("g.corridor-track-control")
+      .data(visible, (control) => control.key);
+    join.exit().remove();
+    const enter = join.enter().append("g").attr("class", "corridor-track-control");
+    const merged = enter
+      .merge(join)
+      .attr(
+        "transform",
+        (control) =>
+          `translate(${control.position.getX()},${control.position.getY()}) rotate(${control.angle})`,
+      );
+    merged.each((control, index, groups) => {
+      const group = d3.select(groups[index]);
+      group
+        .selectAll<SVGRectElement, CorridorTrackControl>("rect.corridor-track-background")
+        .data([control])
+        .join("rect")
+        .attr("class", "corridor-track-background")
+        .attr("x", control.vertical ? -11.25 : -32)
+        .attr("y", control.vertical ? -32 : -11.25)
+        .attr("width", control.vertical ? 22.5 : 64)
+        .attr("height", control.vertical ? 64 : 22.5)
+        .attr("rx", 2)
+        .attr("pointer-events", "none")
+        .lower();
+      const buttons = group
+        .selectAll<SVGTextElement, TrackCount>("text.corridor-track-button")
+        .data<TrackCount>([1, 2, 4], (count) => count);
+      buttons
+        .join("text")
+        .attr("class", "corridor-track-button")
+        .attr("x", (_, buttonIndex) => (control.vertical ? 0 : (buttonIndex - 1) * 21))
+        .attr("y", (_, buttonIndex) => (control.vertical ? (buttonIndex - 1) * 21 : 0))
+        .attr("text-anchor", "middle")
+        .attr("dominant-baseline", "central")
+        .attr("role", "button")
+        .attr("tabindex", 0)
+        .attr("aria-pressed", (count) => String(count === control.trackCount))
+        .attr(
+          "aria-label",
+          (count) =>
+            $localize`:@@app.view.editor-main-view.corridor.track-count:Set corridor tracks to ${count}:count:`,
+        )
+        .classed("selected", (count) => count === control.trackCount)
+        .text((count) => String(count))
+        .on("mousedown", (event: MouseEvent) => event.stopPropagation())
+        .on("click", (event: MouseEvent, count) => {
+          event.stopPropagation();
+          this.changeTrackCount(control, count);
+        })
+        .on("keydown", (event: KeyboardEvent, count) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            event.stopPropagation();
+            this.changeTrackCount(control, count);
+          }
+        });
+    });
+    merged.raise();
+    this.trackControlGroup.raise();
+  }
+
+  private changeTrackCount(control: CorridorTrackControl, count: TrackCount) {
+    if (!this.editorView.trainrunSectionPreviewLineView.getVariantIsWritable()) return;
+    if (!this.editorView.setCorridorTrackCount) {
+      throw new Error("Corridor track count callback is not bound");
+    }
+    if (count === control.trackCount) return;
+    this.editorView.setCorridorTrackCount(control.sourceNodeId, control.targetNodeId, count);
+    this.updateCorridors(this.currentTrainrunSections);
+    this.renderCorridors();
+    this.editorView.refreshAfterCorridorChange();
   }
 
   private renderTrainruns(corridors: Corridor[]) {
@@ -2030,6 +2399,23 @@ export class CorridorView {
       return;
     }
     const edgeKey = this.corridorKey(sourceNodeId, targetNodeId);
+    const targetKey = this.corridorKey(fixedNodeId, node.getId());
+    const destination = this.editorView
+      .getTopologyData()
+      .corridors.find(
+        (segment) => this.corridorKey(segment.sourceNodeId, segment.targetNodeId) === targetKey,
+      );
+    if (
+      destination &&
+      this.getSegmentTrackCount(edgeKey) !== this.getSegmentTrackCount(targetKey)
+    ) {
+      this.showInteractionWarning(
+        endpoint.position,
+        $localize`:@@app.view.editor-main-view.corridor.merge.track-count:Corridor segments with different track counts cannot be merged.`,
+      );
+      this.renderCorridors();
+      return;
+    }
     const sections = corridor.sections.filter(
       (section) =>
         this.corridorKey(section.getSourceNodeId(), section.getTargetNodeId()) === edgeKey,
@@ -2037,14 +2423,17 @@ export class CorridorView {
     if (sections.length && !this.editorView.reconnectTrainrunSection) {
       throw new Error("Trainrun reconnection callback is not bound");
     }
-    const segments = this.editorView.getTopologyData().corridors.map((segment) => {
+    const segments = this.editorView.getTopologyData().corridors.flatMap((segment) => {
       if (this.corridorKey(segment.sourceNodeId, segment.targetNodeId) !== edgeKey) {
-        return segment;
+        return [segment];
       }
+      if (destination) return [];
       const position = this.nodeCenter(node).toPointDto();
-      return segment.sourceNodeId === endpoint.nodeId
-        ? {...segment, sourceNodeId: node.getId(), sourcePosition: position, manual: true}
-        : {...segment, targetNodeId: node.getId(), targetPosition: position, manual: true};
+      return [
+        segment.sourceNodeId === endpoint.nodeId
+          ? {...segment, sourceNodeId: node.getId(), sourcePosition: position, manual: true}
+          : {...segment, targetNodeId: node.getId(), targetPosition: position, manual: true},
+      ];
     });
     sections.forEach((section) => {
       const source =
@@ -2115,6 +2504,30 @@ export class CorridorView {
       this.corridorKey(previousNodeId, nodeId),
       this.corridorKey(nodeId, nextNodeId),
     ]);
+    const mergedKey = this.corridorKey(previousNodeId, nextNodeId);
+    const compatibleTrackCounts = () => {
+      const stored = this.editorView.getTopologyData().corridors;
+      const relevant = stored.filter((segment) => {
+        const key = this.corridorKey(segment.sourceNodeId, segment.targetNodeId);
+        return oldKeys.has(key) || key === mergedKey;
+      });
+      return (
+        new Set(
+          relevant.map((segment) =>
+            this.getSegmentTrackCount(this.corridorKey(segment.sourceNodeId, segment.targetNodeId)),
+          ),
+        ).size <= 1
+      );
+    };
+    const warnDifferentTrackCounts = () =>
+      this.showInteractionWarning(
+        corridor.points[pointIndex],
+        $localize`:@@app.view.editor-main-view.corridor.merge.track-count:Corridor segments with different track counts cannot be merged.`,
+      );
+    if (!compatibleTrackCounts()) {
+      warnDifferentTrackCounts();
+      return;
+    }
     const node = this.editorView.getNodeFromId(nodeId);
     const sections = this.currentTrainrunSections.filter((section) =>
       oldKeys.has(this.corridorKey(section.getSourceNodeId(), section.getTargetNodeId())),
@@ -2137,6 +2550,10 @@ export class CorridorView {
     );
     const unconnectedSections = sections.filter((section) => !connectedSections.has(section));
     const merge = () => {
+      if (!compatibleTrackCounts()) {
+        warnDifferentTrackCounts();
+        return;
+      }
       const currentSections = this.currentTrainrunSections.filter((section) =>
         oldKeys.has(this.corridorKey(section.getSourceNodeId(), section.getTargetNodeId())),
       );
@@ -2163,7 +2580,6 @@ export class CorridorView {
         .filter((_, index) => previousIndex + 1 + index !== pointIndex)
         .map((point) => point.toPointDto());
       const reversed = previousNodeId > nextNodeId;
-      const mergedKey = this.corridorKey(previousNodeId, nextNodeId);
       const stored = this.editorView.getTopologyData().corridors.flatMap(corridorPathToSegments);
       const existing = stored.find(
         (segment) => this.corridorKey(segment.sourceNodeId, segment.targetNodeId) === mergedKey,
@@ -2177,6 +2593,9 @@ export class CorridorView {
             targetPosition: corridor.points[reversed ? previousIndex : nextIndex].toPointDto(),
             drawNodes: reversed ? drawNodes.reverse() : drawNodes,
             manual: true,
+            resourceId: stored.find((segment) =>
+              oldKeys.has(this.corridorKey(segment.sourceNodeId, segment.targetNodeId)),
+            )?.resourceId,
           };
       transitions.forEach((transition) => {
         if (!this.editorView.undockTransition!(nodeId, transition.getId(), false)) {
@@ -2253,6 +2672,31 @@ export class CorridorView {
     }
     const previousIndex = this.findPreviousNodePointIndex(corridor, pointIndex - 1);
     const nextIndex = this.findNextNodePointIndex(corridor, pointIndex + 1);
+    const stored = this.editorView.getTopologyData().corridors;
+    const resourceMoves = new Map<string, number>();
+    for (const neighborIndex of [previousIndex, nextIndex]) {
+      const neighbor = this.getNodeIdAtPathIndex(corridor, neighborIndex);
+      if (neighbor === null || neighbor === oldNodeId) continue;
+      const oldKey = this.corridorKey(oldNodeId, neighbor);
+      const newKey = this.corridorKey(node.getId(), neighbor);
+      const oldSegment = stored.find(
+        (segment) => this.corridorKey(segment.sourceNodeId, segment.targetNodeId) === oldKey,
+      );
+      const destination = stored.find(
+        (segment) => this.corridorKey(segment.sourceNodeId, segment.targetNodeId) === newKey,
+      );
+      if (destination && this.getSegmentTrackCount(oldKey) !== this.getSegmentTrackCount(newKey)) {
+        this.showInteractionWarning(
+          corridor.points[pointIndex],
+          $localize`:@@app.view.editor-main-view.corridor.merge.track-count:Corridor segments with different track counts cannot be merged.`,
+        );
+        return false;
+      }
+      if (!destination && oldSegment?.resourceId !== undefined) {
+        resourceMoves.set(newKey, oldSegment.resourceId);
+      }
+    }
+    resourceMoves.forEach((resourceId, key) => this.pendingSegmentResources.set(key, resourceId));
     const oldNode = this.editorView.getNodeFromId(oldNodeId);
     const transitionStates = oldNode.getTransitions().map((transition) => ({
       first: oldNode.getPort(transition.getPortId1()).getTrainrunSection(),

@@ -70,3 +70,27 @@
 ::ng-deep g.corridor-interaction-warning {
   cursor: not-allowed;
 }
+
+::ng-deep rect.corridor-track-background {
+  fill: var(--COLOR_BACKGROUND);
+}
+
+::ng-deep text.corridor-track-button {
+  fill: var(--NODE_TEXT_FOCUS);
+  font-size: 16.25px;
+  cursor: pointer;
+  pointer-events: all;
+  opacity: 0.45;
+}
+
+::ng-deep text.corridor-track-button.selected {
+  font-weight: bold;
+  opacity: 1;
+}
+
+::ng-deep text.corridor-track-button:hover,
+::ng-deep text.corridor-track-button:focus {
+  font-size: 20.3125px;
+  font-weight: bold;
+  opacity: 1;
+}
