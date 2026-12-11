@@ -1265,8 +1265,6 @@ export class CorridorView {
                       : Infinity;
                 position = Vec2D.add(position, Vec2D.scale(unit, Math.min(exitX, exitY) + 0.001));
               }
-            } else if (!alignWithLine && !vertical) {
-              position.setY(node.getPositionY() + halfHeight);
             }
             if (!alignWithLine && vertical) {
               position.setY(
@@ -1377,8 +1375,8 @@ export class CorridorView {
         const backwardDistance = Vec2D.norm(Vec2D.sub(backward, control.position));
         const preferred = control.vertical ? control.direction.getX() : control.direction.getY();
         control.position =
-          forwardDistance < backwardDistance ||
-          (forwardDistance === backwardDistance && preferred >= 0)
+          forwardDistance + 0.01 < backwardDistance ||
+          (Math.abs(forwardDistance - backwardDistance) <= 0.01 && preferred >= 0)
             ? forward
             : backward;
       }

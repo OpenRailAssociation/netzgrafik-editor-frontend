@@ -417,7 +417,9 @@ describe("TrainrunSection-View", () => {
     points[0].setData(node.getPositionX() + node.getNodeWidth(), node.getPositionY() + 10);
     points[1].setData(points[0].getX() + 200, points[0].getY());
     view["renderTrackControls"]([corridor]);
-    expect(controls[0].transform.baseVal.consolidate().matrix.f).toBe(node.getPositionY() + 11.25);
+    expect(controls[0].transform.baseVal.consolidate().matrix.f).toBe(
+      points[0].getY() - NODE_PIN_SPAN / 2 + 11.25,
+    );
 
     points[0].setData(
       node.getPositionX() + node.getNodeWidth() / 2,
@@ -506,6 +508,7 @@ describe("TrainrunSection-View", () => {
       Math.abs(firstBox.e - secondBox.e) >= 32 + secondHalfWidth ||
         Math.abs(firstBox.f - secondBox.f) >= 11.25 + secondHalfHeight,
     ).toBeTrue();
+    expect(secondBox.f).toBeGreaterThan(firstBox.f);
     expect(secondBox.b).toBe(0);
     firstControl
       .querySelectorAll<SVGTextElement>(".corridor-track-button")[0]
