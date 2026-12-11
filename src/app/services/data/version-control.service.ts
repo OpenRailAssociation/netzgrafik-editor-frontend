@@ -15,7 +15,7 @@ import {UndoService} from "./undo.service";
 import {environment} from "../../../environments/environment";
 import {HttpErrorResponse} from "@angular/common/http";
 import {TimeoutError} from "rxjs";
-import {showToast} from "src/app/logger/notification-toast.service";
+import {logAndShowToast} from "src/app/logger/notification-toast.service";
 
 @Injectable({
   providedIn: "root",
@@ -162,8 +162,7 @@ export class VersionControlService implements OnDestroy {
               next: (variant) => this.variantSubject.next(variant),
               error: (error) => {
                 const msg = `Failed to refresh variant after snapshot, ${error}`;
-                console.error(msg);
-                showToast(msg, "error");
+                logAndShowToast(msg, "error");
               },
             });
         },
@@ -192,8 +191,7 @@ export class VersionControlService implements OnDestroy {
         : `HTTP ${error instanceof HttpErrorResponse ? error.status : 0}`,
     );
     const msg = `Snapshot upload failed, ${error}`;
-    console.error(msg);
-    showToast(msg, "error");
+    logAndShowToast(msg, "error");
     this.retryTimer?.unsubscribe();
     this.retryTimer = timer(VersionControlService.RETRY_DELAY_MS)
       .pipe(takeUntil(this.destroyed))

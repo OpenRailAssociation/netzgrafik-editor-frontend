@@ -1,5 +1,5 @@
 import {Component, Input, ChangeDetectionStrategy} from "@angular/core";
-import {showToast} from "src/app/logger/notification-toast.service";
+import {logAndShowToast} from "src/app/logger/notification-toast.service";
 
 @Component({
   selector: "sbb-version-entry-layout",
@@ -45,8 +45,7 @@ export class VersionEntryLayoutComponent {
     }
     navigator.clipboard.writeText(comment);
     const msg = $localize`:@@app.view.variant.variant-view.variant-history.version-entry-layout.user-id-copied:copied ${comment}:msg:`;
-    console.info(msg);
-    showToast(msg, "info");
+    logAndShowToast(msg, "info");
   }
 
   copyUserId() {
@@ -56,8 +55,7 @@ export class VersionEntryLayoutComponent {
     }
     navigator.clipboard.writeText(userId);
     const msg = $localize`:@@app.view.variant.variant-view.variant-history.version-entry-layout.user-id-copied:copied ${userId}:msg:`;
-    console.info(msg);
-    showToast(msg, "info");
+    logAndShowToast(msg, "info");
   }
 
   getTitle(): string | undefined {

@@ -23,7 +23,7 @@ import {NODE_TEXT_AREA_HEIGHT, RASTERING_BASIC_GRID_SIZE} from "../rastering/def
 import {NetzgrafikImportService} from "../../services/data/netzgrafik-import.service";
 import {MathUtils} from "src/app/utils/math";
 import {StaticDomTags} from "../editor-main-view/data-views/static.dom.tags";
-import {showToast} from "src/app/logger/notification-toast.service";
+import {logAndShowToast} from "src/app/logger/notification-toast.service";
 
 interface SvgExportOptions {
   scale?: number;
@@ -158,8 +158,7 @@ export class EditorToolsViewComponent {
       a.remove();
     } catch (error) {
       const msg = $localize`:@@app.view.editor-side-view.editor-tools-view-component.export-png-error:PNG export error`;
-      console.error(msg, error);
-      showToast(`${msg}, ${error}`, "error");
+      logAndShowToast(`${msg}, ${error}`, "error");
     } finally {
       this.levelOfDetailService.enableLevelOfDetailRendering();
     }
@@ -243,8 +242,7 @@ export class EditorToolsViewComponent {
         // legacy base data imported
         // -------------------------
         const msg = $localize`:@@app.view.editor-side-view.editor-tools-view-component.import-basedata-legacy-info:Legacy base data imported - please have a look into the documentation and update your stammdaten files to ensure that future versions still support the data import`;
-        console.info(msg);
-        showToast(msg, "info");
+        logAndShowToast(msg, "info");
       }
     };
     reader.readAsText(file);

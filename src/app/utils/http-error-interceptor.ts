@@ -9,7 +9,7 @@ import {Observable, throwError} from "rxjs";
 import {catchError} from "rxjs/operators";
 import {Router} from "@angular/router";
 import {Injectable} from "@angular/core";
-import {showToast} from "../logger/notification-toast.service";
+import {logAndShowToast} from "../logger/notification-toast.service";
 
 @Injectable()
 export class HttpErrorInterceptor implements HttpInterceptor {
@@ -20,12 +20,10 @@ export class HttpErrorInterceptor implements HttpInterceptor {
       catchError((error: HttpErrorResponse) => {
         if (error.error instanceof ErrorEvent) {
           const msg = `Client failed to make request: ${error.error.message}`;
-          console.error(msg);
-          showToast(msg, "error");
+          logAndShowToast(msg, "error");
         } else {
           const msg = `Backend error: ${error.status}`;
-          console.error(msg);
-          showToast(msg, "error");
+          logAndShowToast(msg, "error");
           if (request.url.includes("/snapshot")) {
             return throwError(() => error);
           }

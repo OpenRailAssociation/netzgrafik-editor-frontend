@@ -4,11 +4,31 @@ import {Subject} from "rxjs";
 
 const toasts = new Subject<{msg: string; type: SbbNotificationType}>();
 
-export function showToast(msg: string, type: SbbNotificationType) {
+function logToConsole(msg: string, type: SbbNotificationType) {
+  switch (type) {
+    case "info-light":
+    case "info":
+      console.info(msg);
+      break;
+    case "error":
+      console.error(msg);
+      break;
+    case "warn":
+      console.warn(msg);
+      break;
+    case "success":
+      console.log(msg);
+      break;
+  }
+}
+
+export function logAndShowToast(msg: string, type: SbbNotificationType) {
+  logToConsole(msg, type);
+
   toasts.next({msg, type});
 }
 
-/** Shows the toasts requested through showToast. */
+/** Shows the toasts requested through logAndShowToast. */
 @Injectable({providedIn: "root"})
 export class NotificationToastService {
   duration = 3000;
