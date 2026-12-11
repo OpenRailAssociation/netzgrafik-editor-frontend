@@ -11,7 +11,7 @@
 
 ::ng-deep path.corridor-band.selected,
 ::ng-deep path.corridor-node-band.selected {
-  opacity: 0.75;
+  opacity: 1;
 }
 
 ::ng-deep path.corridor-band.hover,
@@ -53,6 +53,10 @@
   stroke: none;
 }
 
+::ng-deep .corridor-drawnode-dimmed {
+  opacity: 0.25 !important;
+}
+
 ::ng-deep path.corridor-hit-area.dragging:hover {
   fill: transparent;
 }
@@ -72,11 +76,29 @@
 }
 
 ::ng-deep rect.corridor-track-background {
-  fill: var(--COLOR_BACKGROUND);
+  fill: #ffffff;
+}
+
+::ng-deep g.corridor-track-control:not(.visible):not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+::ng-deep g.corridor-track-control:not(.visible):not(:focus-within) text.corridor-track-button {
+  pointer-events: none;
+}
+
+::ng-deep g.corridor-track-control.drag-suppressed {
+  opacity: 0;
+  pointer-events: none;
+}
+
+::ng-deep g.corridor-track-control.drag-suppressed text.corridor-track-button {
+  pointer-events: none;
 }
 
 ::ng-deep text.corridor-track-button {
-  fill: var(--NODE_TEXT_FOCUS);
+  fill: #222222;
   font-size: 16.25px;
   cursor: pointer;
   pointer-events: all;

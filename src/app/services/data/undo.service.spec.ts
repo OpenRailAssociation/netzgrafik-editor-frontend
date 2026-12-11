@@ -87,7 +87,7 @@ describe("UndoService", () => {
     undoService.reset(0);
     const originalTopology = structuredClone(dataService.getTopologyData());
     const changedTopology = {
-      corridors: [
+      corridorSegments: [
         {
           sourceNodeId: 0,
           targetNodeId: 2,

@@ -48,7 +48,10 @@ import {
 } from "../../../data-structures/technical.data.structures";
 import {AutoLayoutService} from "../../../services/util/auto-layout.service";
 import {CorridorView} from "./corridor.view";
-import {TopologyDto, TrackCount} from "../../../data-structures/business.data.structures";
+import {
+  CorridorSegmentTopologyDto,
+  TrackCount,
+} from "../../../data-structures/business.data.structures";
 
 export class EditorView implements SVGMouseControllerObserver {
   static svgName = "graphContainer";
@@ -195,11 +198,13 @@ export class EditorView implements SVGMouseControllerObserver {
   startUndoRecording: (() => void) | null = null;
 
   private elementDragging = false;
-  private getTopologyDataCallback: () => TopologyDto = () => ({corridors: []});
-  private setTopologyDataCallback: (topology: TopologyDto) => void = () => {};
+  private getTopologyDataCallback: () => CorridorSegmentTopologyDto = () => ({
+    corridorSegments: [],
+  });
+  private setTopologyDataCallback: (topology: CorridorSegmentTopologyDto) => void = () => {};
   getCorridorTrackCount: ((resourceId: number) => TrackCount) | null = null;
-  setCorridorTrackCount:
-    | ((sourceNodeId: number, targetNodeId: number, count: TrackCount) => void)
+  setCorridorTrackCounts:
+    | ((endpoints: Array<{sourceNodeId: number; targetNodeId: number}>, count: TrackCount) => void)
     | null = null;
   cloneCorridorResource: ((resourceId: number) => number) | null = null;
 
@@ -267,18 +272,18 @@ export class EditorView implements SVGMouseControllerObserver {
   }
 
   bindTopologyData(
-    getTopologyData: () => TopologyDto,
-    setTopologyData: (topology: TopologyDto) => void,
+    getTopologyData: () => CorridorSegmentTopologyDto,
+    setTopologyData: (topology: CorridorSegmentTopologyDto) => void,
   ) {
     this.getTopologyDataCallback = getTopologyData;
     this.setTopologyDataCallback = setTopologyData;
   }
 
-  getTopologyData(): TopologyDto {
+  getTopologyData(): CorridorSegmentTopologyDto {
     return this.getTopologyDataCallback();
   }
 
-  setTopologyData(topology: TopologyDto) {
+  setTopologyData(topology: CorridorSegmentTopologyDto) {
     this.setTopologyDataCallback(topology);
   }
 

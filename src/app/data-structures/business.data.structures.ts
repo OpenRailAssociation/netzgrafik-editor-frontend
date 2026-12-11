@@ -341,9 +341,13 @@ export interface CorridorSegmentDto {
   trainrunSectionIds?: number[];
 }
 
-export interface CorridorDto extends CorridorSegmentDto {
-  /** Legacy grouped-path data; new topology records store one direct segment. */
+export interface CorridorPathDto extends CorridorSegmentDto {
+  /** Legacy grouped-path data, also used temporarily for routing. */
   pathPoints?: CorridorPathPointDto[];
+}
+
+export interface CorridorDto {
+  corridorSegments: CorridorSegmentDto[];
 }
 
 export interface CorridorPathPointDto {
@@ -353,6 +357,14 @@ export interface CorridorPathPointDto {
 
 export interface TopologyDto {
   corridors: CorridorDto[];
+}
+
+export interface CorridorSegmentTopologyDto {
+  corridorSegments: CorridorPathDto[];
+}
+
+export interface LegacyTopologyDto {
+  corridors: CorridorPathDto[];
 }
 
 /**

@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="250" viewBox="0 0 1000 250" role="img" aria-labelledby="title description">
-  <title id="title">Corridor-Segment mit Node, DrawNode und zwei Zügen</title>
-  <desc id="description">Zwei Zuglinien teilen sich einen Corridor von Node A über einen virtuellen DrawNode zu Node B. An beiden Enden stehen die Gleiszahl-Buttons, zwei ist aktiv.</desc>
+  <title id="title">Corridor segment with Nodes, DrawNode and two trains</title>
+  <desc id="description">Two trains share a corridor from Node A through a virtual DrawNode to Node B. Track controls are shown at both ends, with two tracks selected.</desc>
   <rect width="1000" height="250" fill="#ffffff"/>
-  <text x="30" y="35" font-family="sans-serif" font-size="21" font-weight="bold" fill="#222222">Ein gemeinsames Segment – zwei TrainrunSections</text>
+  <text x="30" y="35" font-family="sans-serif" font-size="21" font-weight="bold" fill="#222222">One shared segment – two TrainrunSections</text>
   <path d="M140 130 H400 Q470 130 500 100 Q530 70 600 70 H860" fill="none" stroke="#dedede" stroke-width="54" stroke-linejoin="round"/>
   <path d="M140 120 H398 Q462 120 493 91 Q526 60 600 60 H860" fill="none" stroke="#3877a6" stroke-width="3"/>
   <path d="M140 140 H402 Q478 140 507 109 Q536 80 600 80 H860" fill="none" stroke="#c87548" stroke-width="3"/>
@@ -16,10 +16,10 @@
   <text x="198" y="135" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#333333">1  <tspan font-weight="bold">2</tspan>  4</text>
   <rect x="745" y="52" width="86" height="34" rx="6" fill="#ffffff" stroke="#999999"/>
   <text x="788" y="75" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#333333">1  <tspan font-weight="bold">2</tspan>  4</text>
-  <text x="500" y="174" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#333333">D = DrawNode: nur Routinggeometrie, kein Halt</text>
+  <text x="500" y="174" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#333333">D = DrawNode: routing geometry only, not a stop</text>
   <path d="M280 210 h32" stroke="#3877a6" stroke-width="3"/>
   <text x="322" y="215" font-family="sans-serif" font-size="15" fill="#333333">Section S1</text>
   <path d="M470 210 h32" stroke="#c87548" stroke-width="3"/>
   <text x="512" y="215" font-family="sans-serif" font-size="15" fill="#333333">Section S2</text>
-  <text x="700" y="215" font-family="sans-serif" font-size="15" fill="#333333">2 Gleise aktiv</text>
+  <text x="700" y="215" font-family="sans-serif" font-size="15" fill="#333333">2 tracks selected</text>
 </svg>

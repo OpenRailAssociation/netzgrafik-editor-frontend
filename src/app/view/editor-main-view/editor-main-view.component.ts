@@ -179,8 +179,8 @@ export class EditorMainViewComponent implements AfterViewInit, OnDestroy {
     );
     this.editorView.getCorridorTrackCount = (resourceId) =>
       this.dataService.getCorridorTrackCount(resourceId);
-    this.editorView.setCorridorTrackCount = (sourceNodeId, targetNodeId, count) =>
-      this.dataService.setCorridorTrackCount(sourceNodeId, targetNodeId, count);
+    this.editorView.setCorridorTrackCounts = (endpoints, count) =>
+      this.dataService.setCorridorTrackCounts(endpoints, count);
     this.editorView.cloneCorridorResource = (resourceId) =>
       this.dataService.cloneCorridorResource(resourceId);
 

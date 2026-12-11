@@ -1,155 +1,112 @@
-# Corridor-Editor: Routing und natürliche Bedienung
+# Corridor editor: routing and interaction sketches
 
-> Leseskizzen zum Zielbild; keine pixelgenauen Screenshots und keine Aussage, dass alle Fälle bereits fehlerfrei implementiert sind.
-> [Anforderungen und Datenmodell](./corridor-editor.md) · [Umsetzung und Stories](./corridor-editor-implementation.md) · [POC](./corridor-editor-poc.md)
+> These diagrams illustrate the target, not pixel-perfect screenshots or proof of implementation.
+> [Overview](./corridor-editor-overview.md) · [Requirements](./corridor-editor.md) · [Roadmap](./corridor-editor-implementation.md) · [POC](./corridor-editor-poc.md)
 
-## 1. Das gemeinsame Bild
+## Shared geometry
 
-Ein echter **Node** ist ein Betriebspunkt. Ein **DrawNode** formt nur die gemeinsame Linie. Der Router behandelt beide beim Durchqueren visuell wie Knoten mit vier Seiten – ohne aus dem DrawNode einen Betriebspunkt oder einen Halt zu machen.
+A real **Node** is an operational point. A **DrawNode** shapes only the shared route. Both use four-sided routing, but a DrawNode is not an operational point or a stop.
 
-![Schematische Darstellung zweier Zuglinien über denselben DrawNode und Corridor](./corridor-editor-routing-ux.svg)
+![Schematic of two train routes sharing a DrawNode and CorridorSegment](./corridor-editor-routing-ux.svg)
 
 ```text
-  Betrieb und gespeicherte Zuordnung:
-
-  Node A  ───────────── TrainrunSection S1 ──────────────  Node B
-  Node A  ───────────── TrainrunSection S2 ──────────────  Node B
-           beide benutzen dasselbe Corridor-Segment A–B
-
-  Gemeinsame gespeicherte Geometrie:
-
-  [Node A] ═══════ ◇ D1 ═══════ ◇ D2 ═══════ [Node B]
-                   DrawNodes: nur Geometrie
-
-  Abgeleitete Darstellung – jede Section bleibt eine Section:
-
-  [A] ── S1 ─────╮   ╭──────╮   ╭────────── [B]
-                 ╰◇D1╯      ╰◇D2╯
-  [A] ── S2 ─────╯   ╰──────╯   ╰────────── [B]
+Business data:  Node A ─── TrainrunSection S1 ─── Node B
+                Node A ─── TrainrunSection S2 ─── Node B
+                              same segment
+Geometry:      [Node A] ═════ ◇ D1 ═════ ◇ D2 ═════ [Node B]
 ```
 
-Die Linien sind symbolisch und nicht als Vorgabe für konkrete Kreuzungen oder Abstände zu verstehen. Ein Segment darf auch **keinen Zug** enthalten. Die gespeicherte Punktreihenfolge folgt der gespeicherten Reihenfolge der Endpunkte, nicht der Fahrtrichtung. Eine Section in Gegenrichtung durchläuft dieselben Punkte in umgekehrter Reihenfolge.
+The drawing is symbolic, not a prescribed crossing or spacing. A segment may contain **no trains**. Stored DrawNode order follows stored endpoints, not travel direction; a train in the opposite direction traverses the points in reverse.
 
-## 2. Wer ist wofür zuständig?
+| Component       | Business responsibility                                                                    | Drawing responsibility                                                      |
+| --------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Real Node       | Operational point with saved ports, business transitions and optional stops.               | Segment and Section endpoint; routing respects the visible connection side. |
+| CorridorSegment | Undirected Node pair with shared geometry, Section assignments and its own track Resource. | Ordered intermediate points; multiple trains share the route.               |
+| DrawNode        | Geometry point within a segment, not a business Node.                                      | Four-sided virtual routing node with temporary ports and transitions.       |
+| TrainrunSection | Business section between real Nodes, including train and time data.                        | One continuous visual path assembled from routed segment points.            |
+| Section router  | Existing connection and transition rules.                                                  | Routes links between real/virtual nodes and through DrawNodes.              |
+| Corridor view   | Interaction with the shared path.                                                          | Derives groups, bands, handles, buttons and temporary routing assignments.  |
 
-| Baustein         | Fachliche Verantwortung                                                                                               | Rolle beim Zeichnen                                                                                                            |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Echter Node      | Betriebspunkt mit gespeicherten Ports, fachlichen Transitionen und gegebenenfalls Halten.                             | Endpunkt des Segments und der Section; seine sichtbare Anschlussseite wird beim Routing berücksichtigt.                        |
-| Corridor-Segment | Ein direktes, im POC ungerichtetes Node-Paar mit gemeinsamer Geometrie, Section-Zuordnung und eigener Gleis-Resource. | Liefert die geordnete Folge der Zwischenpunkte; mehrere Züge teilen den Verlauf.                                               |
-| DrawNode         | Geometriepunkt im Segment, kein eigenständiger fachlicher Node.                                                       | Virtueller Routingknoten mit vier Seiten, je nach durchfahrender Section mit virtuellen Ports und Übergängen.                  |
-| TrainrunSection  | Ein fachlicher Zugabschnitt zwischen zwei echten Nodes, einschliesslich seiner bestehenden Zug-/Zeitdaten.            | Erhält aus den Segmentpunkten einen zusammenhängenden visuellen Pfad und wird als **eine** Section dargestellt.                |
-| Section-Router   | Bestehende Routerregeln für eine Verbindung und einen Übergang.                                                       | Routet die Teilstücke zwischen benachbarten echten/virtuellen Knoten und die Übergänge innerhalb der DrawNodes.                |
-| Corridor-Ansicht | Bedienung und Darstellung des gemeinsamen Wegs.                                                                       | Leitet Gruppen, Band, Griffe, Buttons und temporäre Routingzuordnungen ab; sie soll keine konkurrierende Geometriequelle sein. |
+Virtual ports and transitions are **layout only**: they do not save business Sections or transitions, or change stops or times. Topology edits involving real Nodes still follow business split/merge rules.
 
-Virtuelle Übergänge und Ports entstehen **nur für das Layout**. Sie dürfen keine fachlichen Transitionen oder Sections speichern und weder Halt noch Zugzeit ändern. Bei Topologieaktionen mit echten Nodes gelten weiterhin die fachlichen Split-/Merge-Regeln.
-
-## 3. So entsteht ein durchgehender Zugpfad
+## A continuous train route
 
 ```mermaid
 flowchart TD
-    A["Section und Segment A–B"] --> B["DrawNodes in Fahrtrichtung ordnen"]
-    B --> C["Für jeden DrawNode Ein- und Ausgangsseite sowie Portreihenfolge berechnen"]
-    C --> D["Temporäre Portzuordnung an den echten Endknoten berechnen"]
-    D --> E["Section-Router: Verbindung A → D1"]
-    E --> F["Section-Router: virtueller Übergang durch D1"]
-    F --> G["Weitere Verbindungen und Übergänge bis B"]
-    G --> H["Teilpfade zu einem Section-Pfad zusammensetzen"]
-    H --> I["Linien, Band, Handles und Buttons aus gerouteter Geometrie ableiten"]
+    A["Section and segment A–B"] --> B["Order DrawNodes in travel direction"]
+    B --> C["Calculate entry/exit sides and port ordering"]
+    C --> D["Calculate temporary endpoint port assignments"]
+    D --> E["Route A → D1 and virtual transition through D1"]
+    E --> F["Route remaining links and transitions to B"]
+    F --> G["Combine links into one Section path"]
+    G --> H["Derive lines, bands, handles and buttons"]
 ```
+
+Port order must remain deterministic between adjacent DrawNodes, avoiding arbitrary jumps and unnecessary crossings. Temporary layout assignments must not overwrite saved business ports. At real Nodes, the Section connection and visible business transition use the same temporary assignment.
+
+## Four sides, shared routing
 
 ```text
- [echter A] ── Link 1 ──> [virtueller D1] ── Link 2 ──> [echter B]
-                                  │
-                         virtueller Übergang
-                     Eingang ────┴──── Ausgang
-
- Sichtbares Ergebnis: ein zusammenhängender Pfad pro TrainrunSection.
- Datensatz:          weiterhin genau eine TrainrunSection A–B.
+                  top
+                   ↑
+             ┌───────────┐
+     left  ← │ DrawNode  │ →  right
+             └───────────┘
+                   ↓
+                 bottom
 ```
 
-Die Reihenfolge der Zuglinien muss an benachbarten DrawNodes zusammenpassen. Bei mehreren Sections berücksichtigt die Portsortierung auch die Nachbarseite, damit das Bündel nicht durch willkürliche Neusortierung springt oder unnötig kreuzt. Die konkrete Sortierung muss deterministisch sein; gespeicherte fachliche Portdaten dürfen durch eine temporäre Layoutzuordnung nicht überschrieben werden. An echten Nodes müssen Section-Anschluss und sichtbare fachliche Transition dieselbe temporäre Zuordnung verwenden.
+Entry and exit can use any side; neighboring geometry and router rules determine the choice. Each passing Section has its own virtual entry/exit ports and transition. Port spacing and ordering follow real Nodes, but DrawNodes need no station card or name area. Orthogonal routing adds its usual corners; four-sided routing does not require the entire route to be horizontal or vertical.
 
-## 4. Vier Seiten, eine gemeinsame Routerlogik
+## Interactions
+
+### Shape a shared route
 
 ```text
-                         oben
-                          ↑
-                    ┌───────────┐
-         links  ←   │ DrawNode  │   →  rechts
-                    └───────────┘
-                          ↓
-                         unten
-
-     gerade:                 um die Ecke:
-  ──────► [ D ] ──────►   ──────► [ D ]
-                                   │
-                                   ▼
+  Before                 Add DrawNode              Drag DrawNode
+  [A] ═══════ [B]        [A] ═══ ◇ ═══ [B]        [A] ══╗   ╔══ [B]
+                                                            ╚═◇═╝
 ```
 
-Ein- und Ausgang können links, rechts, oben oder unten liegen; die tatsächliche Wahl ergibt sich aus der Nachbargeometrie und den Routerregeln. Mehrere Züge erhalten pro Durchfahrt eigene virtuelle Ein- und Ausgangsports und einen dazugehörigen virtuellen Übergang. Die Portabstände und die Sortierlogik orientieren sich an echten Nodes; der DrawNode braucht jedoch keinen Namensbereich und keine Stationskarte.
+Drag on or double-click the Corridor to create a geometry point. Dragging updates the bundle live; release snaps to the existing node grid. With the Corridor selected, affected DrawNodes in the segment move together; otherwise only the grabbed point moves. A completed drag is one undo action. Deleting a DrawNode does not delete trains.
 
-Bei aktivem orthogonalem Routing werden die dafür vorgesehenen Ecken zwischen den Anschlüssen ergänzt; ansonsten gelten die bestehenden Routingregeln. Vierseitigkeit bedeutet nicht, dass die gesamte Strecke immer horizontal oder vertikal sein muss. Entscheidend ist, dass DrawNode und echter Node dieselben Routingprinzipien verwenden.
-
-## 5. Bedienung: Was sieht und erlebt die planende Person?
-
-### A. Einen gemeinsamen Weg formen
+### Move or insert a real Node
 
 ```text
-  1. Ausgangslage             2. DrawNode erzeugen        3. DrawNode ziehen
-  [A] ═════════════ [B]      [A] ═════ ◇ ═════ [B]      [A] ═══╗   ╔═══ [B]
-                                                                 ╚═◇═╝
-      Züge teilen die Spur       Punkt ist nur Geometrie     Züge folgen zusammen
+  Move:   [A] ═══ ◇ ═══ [B]  →  [A'] ═══ ◇' ═ [B]
+  Insert: [A] ═══ ◇ ═══ [B]  →  [A] ═ ◇ ═ [X] ═══ [B]
 ```
 
-Auf dem Corridor ziehen oder doppelklicken erzeugt einen Geometriepunkt. Beim Ziehen ist die Wirkung auf das ganze Bündel unmittelbar sichtbar; beim Loslassen rastet der Punkt auf dem bestehenden Knotenraster ein. Ein selektierter Corridor erlaubt gekoppelte Bewegung der betroffenen DrawNodes innerhalb des Segments; sonst bewegt sich nur der gegriffene Punkt. Die Änderung ist eine abgeschlossene Undo-Aktion. Das Entfernen eines DrawNodes entfernt nur den Geometriepunkt, nicht die Züge.
+Node drag adjusts geometry from the gesture's initial state, distributing horizontal and vertical displacement separately. Inserting a real Node is a topology change: split geometry and affected Sections, and copy the track count to independent Resources.
 
-### B. Einen echten Node bewegen oder einfügen
+### Track controls
 
 ```text
-  Node bewegen:                         Node einfügen:
-  [A] ═══ ◇ ═══ [B]                    [A] ═══ ◇ ═══ [B]
-   ↓                                    wird zu
-  [A'] ═══ ◇' ═ [B]                    [A] ═ ◇ ═ [X] ═══ [B]
-  Geometrie passt sich an               zwei Segmente und fachlicher Split
+             Segment A–B: 2 tracks           Segment B–C: 1 track
+  [A]  [1  2  4] ═══ [1  2  4]  [B]  [1  2  4] ═══ [1  2  4]  [C]
 ```
 
-Beim Node-Drag wird die Geometrie aus dem Ausgangszustand der Geste angepasst; horizontaler und vertikaler Bewegungsanteil werden getrennt verteilt. Der Eindruck soll stabil und vorhersehbar sein. Ein echter neuer Node ist dagegen eine bewusste Topologieänderung: Segment und betroffene Sections werden fachlich geteilt, die Gleiszahl auf beide nun unabhängigen Ressourcen übernommen. Das ist etwas anderes als das Einfügen eines DrawNodes.
+Both controls on a segment edit the same Resource. Hover reveals that segment's controls; selection reveals the entire Corridor's controls and applies a change to all its segments. A merged Corridor remains selected. Hide controls during DrawNode drag. On occupied segments controls follow the drawn lane but remain horizontal or vertical; on empty segments they rotate with the line. Foreground placement, contrast and collision avoidance are required; see [D1–D6](./corridor-editor.md#d-display-and-interaction).
 
-### C. Gleiszahl direkt auf dem gezeichneten Segment
+### Handles, reattachment and cancellation
 
-```text
-        Segment A–B: 2 Gleise              Segment B–C: 1 Gleis
-  [A]  [1  2  4] ═════ [1  2  4]  [B]  [1  2  4] ═══ [1  2  4]  [C]
-          2 aktiv          2 aktiv          1 aktiv        1 aktiv
-```
+![Reconstruction of the requested bundle-spanning handle](./corridor-editor-handles.svg)
 
-Beide Button-Gruppen eines Segments bearbeiten dieselbe Resource. Bei **belegten** Segmenten liegen sie auf der tatsächlich gezeichneten Spur und bleiben horizontal bzw. vertikal ausgerichtet – **nicht schräg gedreht**. Bei **zuglosen** Segmenten folgen sie dagegen gedreht der Segmentlinie. Buttons liegen im Vordergrund, verdecken weder Nodes noch einander und sind in Hell-/Dunkelmodus, bei Hover und Selektion lesbar. Die konkrete Darstellung ist in den [Anforderungen D1–D6](./corridor-editor.md#d-anzeige-und-bedienung) festgelegt.
+An endpoint handle affects only its segment; an internal transition handle affects both adjacent segments. The preview and valid target must be clear. Reject invalid targets and incompatible track-count merges **before** mutation. Confirm where Sections cannot be retained. Cancellation and rejected operations leave no partial changes; undo restores geometry, Sections and Resources.
 
-Eine Änderung von 2 auf 1 Gleis kann bei B eine Gruppengrenze erzeugen, ändert aber weder die Zugläufe noch deren fachliche Transitionen. Der Nutzer bearbeitet die Infrastruktur, nicht automatisch den Fahrplan.
+## Edge cases
 
-### D. Umhängen, Entfernen und Abbrechen
+| Situation                                         | Expected behavior                                                             |
+| ------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Reversed endpoints or travel                      | Traverse points in the right order; keep sides and assignment consistent.     |
+| Dense ports or neighboring DrawNodes              | Stable ordering; do not overwrite real Node ports.                            |
+| Segment without trains                            | Keep manually defined geometry editable without creating a train.             |
+| Last DrawNode removed                             | Restore normal routing; do not leave a business Section behind.               |
+| Branch, train start/end or differing track counts | Split groups without changing business trains.                                |
+| Short or dense segment                            | Controls must not obscure Nodes or each other; fallback remains attributable. |
+| Zoom, filters, read-only and export               | Respect filters, prevent read-only edits and fully render exports.            |
+| Escape, undo and save/load                        | Preserve selection/edit semantics and restore geometry and references.        |
 
-```text
-  Endgriff:      [A] ═══ Segment ═══ [B]     →    [A] ═══ Segment ═══ [C]
-  Interner Griff: [A] ═══ [B] ═══ [C]         →    beide angrenzenden Segmente
-                                                    werden gemeinsam bearbeitet
-```
+## Relation to #1147
 
-Ein Endgriff betrifft nur sein Segment; der interne Griff betrifft beide angrenzenden Segmente. Vorschau und gültiges Ziel müssen erkennbar sein. Ungültige Ziele und das Zusammenführen verschiedener Gleiszahlen werden **vor** einer Datenänderung sichtbar zurückgewiesen. Falls Sections nicht erhalten bleiben können, ist die ausdrücklich spezifizierte Bestätigung erforderlich. Abbrechen oder ein abgewiesener Vorgang hinterlässt keine Teiländerung; Undo stellt eine abgeschlossene Aktion samt Geometrie, Sections und Ressourcen wieder her.
-
-## 6. Grenzfälle für ein natürliches Verhalten
-
-| Situation                                                | Erwartung / Prüfung                                                                                                                     |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Gegenrichtung oder vertauschte Endpunkte                 | Punkte in der richtigen Reihenfolge durchlaufen; Zugehörigkeit, Anschlussseiten und Linienverlauf bleiben konsistent.                   |
-| Mehrere Züge, dichte Ports, benachbarte DrawNodes        | Ein-/Ausgänge stabil sortieren; keine willkürlichen Sprünge oder unnötigen Kreuzungen. Andere Ports am echten Node nicht überschreiben. |
-| Segment ohne Zug                                         | Corridor und manuell definierte Geometrie bleiben sichtbar und bearbeitbar; es wird kein künstlicher Zug erzeugt.                       |
-| Letzter DrawNode entfernt                                | Normale Routergeometrie für das Segment verwenden; keine zusätzliche fachliche Section bleibt zurück.                                   |
-| Verzweigung, Zuganfang/-ende, unterschiedliche Gleiszahl | Gruppen jeweils korrekt trennen; gemeinsamer Node und die fachlichen Züge bleiben bestehen.                                             |
-| Kurzes oder dicht belegtes Segment                       | Knoten und Buttons dürfen sich nicht verdecken; eine notwendige Ersatzposition bleibt dem richtigen Segment zuordenbar.                 |
-| Zoom, Filter, Read-only und Export                       | Lesbarkeit und Zuordnung erhalten; Filter respektieren, Änderungen im Read-only-Modus sperren und Export vollständig rendern.           |
-| Escape / Undo / Save-Load                                | Auswahl bzw. Bearbeitung gemäss Editorzustand behandeln; nach Undo und erneutem Laden sind Geometrie und Zuordnungen konsistent.        |
-
-## 7. Beziehung zu Issue #1147
-
-[#1147](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/issues/1147) enthält zusätzliche Ideen für DrawNodes und Section-Interaktionen. Deren individuelle Geometrie und Lebensdauer stimmen nicht überall mit dem gemeinsamen Segmentansatz überein. Vor einer Umsetzung sind die Abweichungen anhand der [#1147-Matrix](./corridor-editor-implementation.md#5-konkrete-überarbeitung-von-1147) zu entscheiden; insbesondere wird hier keine parallele zweite Geometriequelle vorausgesetzt.
+[#1147](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/issues/1147) proposes additional DrawNode and Section interactions. Individual geometry and lifetime do not always match shared segments. Resolve the differences using the [issue matrix](./corridor-editor-implementation.md#5-proposed-updates-to-1147); do not introduce a second geometry source by assumption.

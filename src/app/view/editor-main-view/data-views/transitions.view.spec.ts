@@ -211,7 +211,7 @@ describe("Transitions-View", () => {
     const port2 = node.getPort(transition.getPortId2());
     const originalPorts = node.getPorts().map((port) => port.getDto());
     dataService.setTopologyData({
-      corridors: [
+      corridorSegments: [
         {
           sourceNodeId: 0,
           targetNodeId: 1,
@@ -242,7 +242,7 @@ describe("Transitions-View", () => {
     expect(node.getPorts().map((port) => port.getDto())).toEqual(originalPorts);
 
     const topology = dataService.getTopologyData();
-    topology.corridors[0].drawNodes = [{x: 100, y: 32}];
+    topology.corridorSegments[0].drawNodes = [{x: 100, y: 32}];
     editorView.corridorView.prepareRouting(trainrunSectionService.getTrainrunSections());
     const movedPort = editorView.corridorView.getRoutingPort(node, port1);
     expect(movedPort.getPositionAlignment()).not.toBe(routingPort1.getPositionAlignment());
@@ -250,7 +250,7 @@ describe("Transitions-View", () => {
       SimpleTrainrunSectionRouter.routeTransition(node, movedPort, port2),
     );
 
-    dataService.setTopologyData({corridors: []});
+    dataService.setTopologyData({corridorSegments: []});
     editorView.corridorView.prepareRouting(trainrunSectionService.getTrainrunSections());
     expect(editorView.corridorView.getRoutingPort(node, port1)).toBe(port1);
     expect(new TransitionViewObject(editorView, transition).path).toEqual(
@@ -264,7 +264,7 @@ describe("Transitions-View", () => {
     const transition = node.getTransitions().find((item) => item.getId() === 0);
     const port = node.getPort(transition.getPortId1());
     dataService.setTopologyData({
-      corridors: [
+      corridorSegments: [
         {
           sourceNodeId: 0,
           targetNodeId: 1,
@@ -275,12 +275,12 @@ describe("Transitions-View", () => {
       ],
     });
     copyService.copyCurrentVisibleNetzgrafik();
-    dataService.setTopologyData({corridors: []});
+    dataService.setTopologyData({corridorSegments: []});
     const subscription = trainrunSectionService.trainrunSections.subscribe((sections) => {
       editorView.corridorView.prepareRouting(sections);
     });
     expect(editorView.corridorView.getRoutingPort(node, port)).toBe(port);
-    dataService.setTopologyData({corridors: []});
+    dataService.setTopologyData({corridorSegments: []});
 
     copyService.insertCopiedNetzgrafik();
 
@@ -293,11 +293,15 @@ describe("Transitions-View", () => {
     netzgrafik.topology = {
       corridors: [
         {
-          sourceNodeId: 0,
-          targetNodeId: 1,
-          sourcePosition: {x: 32, y: 32},
-          targetPosition: {x: 320, y: 32},
-          drawNodes: [{x: 350, y: 300}],
+          corridorSegments: [
+            {
+              sourceNodeId: 0,
+              targetNodeId: 1,
+              sourcePosition: {x: 32, y: 32},
+              targetPosition: {x: 320, y: 32},
+              drawNodes: [{x: 350, y: 300}],
+            },
+          ],
         },
       ],
     };
@@ -307,7 +311,7 @@ describe("Transitions-View", () => {
 
     const matching = dataService
       .getTopologyData()
-      .corridors.filter((corridor) =>
+      .corridorSegments.filter((corridor) =>
         [corridor.sourceNodeId, corridor.targetNodeId]
           .sort((a, b) => a - b)
           .every((id, i) => id === i),
@@ -354,7 +358,7 @@ describe("Transitions-View", () => {
     const node = nodeService.getNodeFromId(2);
     const connection = node.getConnections()[0];
     dataService.setTopologyData({
-      corridors: [
+      corridorSegments: [
         {
           sourceNodeId: 1,
           targetNodeId: 2,

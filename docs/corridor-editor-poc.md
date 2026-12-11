@@ -1,10 +1,11 @@
 # Corridor editor POC
 
 The consolidated requirements and integration plan are documented in
-[Corridor-Editor: Anforderungen](./corridor-editor.md) and
-[Corridor-Editor: Umsetzung und Integrationsplan](./corridor-editor-implementation.md).
+[requirements](./corridor-editor.md) and
+[implementation roadmap](./corridor-editor-implementation.md). For a quick visual summary see the
+[overview](./corridor-editor-overview.md).
 The interaction between real nodes, virtual nodes, routing and UI is illustrated in
-[Routing- und UX-Skizzen](./corridor-editor-routing-ux.md).
+[routing and UX sketches](./corridor-editor-routing-ux.md).
 
 ## Goal
 
@@ -30,14 +31,15 @@ The stored endpoint order determines the order of DrawNodes, not a travel direct
 - Draw a corridor using the same dock-to-dock mouse drag gesture used to draw a new trainrun section. An existing direct segment is selected instead of duplicated; a new direct segment is allowed even when another route already connects the same nodes indirectly, so cycles can be drawn. Degree-two nodes are automatically merged into one corridor group unless a train starts or ends there. At a three-way junction, each of its three incident segments starts a separate group; each group continues through degree-two nodes until its next boundary.
 - Networks with branches and cycles are supported. Each direct node pair is represented by at most one segment; distinct connections such as A-B, B-C, B-D, A-D, and C-A can coexist.
 - Create missing segments automatically for trainrun sections. Automatically created segments disappear when their last trainrun section is removed; manually drawn or edited segments remain until explicitly deleted or an endpoint node is deleted. Drawing an existing automatic segment marks it as manual without duplicating it.
-- Color corridor segments light red for one track, light gray for two, and light yellow for four. Reduce the band's opacity when idle; selecting it uses the editor's selection color at 75% opacity, while hovering restores full opacity. Controls at both ends of a segment select its track count and show a localized title explaining the maximum tracks on the segment. On segments without trainrun sections, align the controls with the segment's line.
+- Color corridor segments light red for one track, light gray for two, and light yellow for four. Show bands at full opacity; selection uses the editor's selection color. Controls at both ends of a segment select its track count and show a localized title explaining the maximum tracks on the segment. On segments without trainrun sections, align the controls with the segment's line.
 - Render each corridor link as one filled SVG path covering its actual trainrun routes, with one port-span of width around each route. An empty link uses one port-span. Draw a connecting band inside a real node only when both adjacent links belong to the same corridor group, independently of trainrun transitions.
-- Show attached trainruns in their category color at 25% opacity, with their names only. Do not show timetable or travel-time labels. Respect active trainrun filters.
+- Show attached trainruns in their category color at 25% opacity, with their names and one-way direction arrows when enabled and stop semicircles at real stops. Do not show timetable or travel-time labels. Respect active trainrun filters; non-stop passages have no stop semicircle.
 - Route a trainrun through DrawNodes as separate visual link paths on either side, plus its virtual transition path. Keep a single TrainrunSection in the model and show its name only once.
 - Real-node trainrun transitions use the same DrawNode-aware endpoint port assignments as the routed sections, without changing the saved ports. In corridor view, show those trainrun transitions only where both sections belong to the same corridor group.
 - Keep existing transition buttons visible as references, but disable their trainrun-editing interactions in corridor mode. Corridor starts and ends at a junction do not create transitions; only an actual trainrun transition in that node has a transition button. When a corridor is selected, each direct segment has rounded handles covering the trainrun bundle at both ends, including at internal nodes. Separate handles appear for routes on different sides of a node. Internal pass-through transition pins are hexagons.
 - Clicking a corridor or endpoint pin selects it; clicking it again, pressing Escape, or clicking empty canvas deselects it. Escape removes a selected DrawNode. Draw corridor previews and handle outlines in the theme's edit color. Dragging a segment handle leaves the handles in place and grays out its original segment in the theme's background color while previewing one line; returning to the original node restores the segment. Dropping reattaches only that segment. A white hexagonal transition handle sits at the center of the corridor's path through an internal node and fills with the edit color on hover; it cannot toggle a train stop. Dragging it to another node reattaches both adjacent segments and their trains, while dropping it in empty space merges the adjacent segments and through-train sections without deleting the original node. If an affected train section cannot be merged, confirm before deleting it. A target node already used by an affected train is rejected.
 - Double-click a corridor to add a geometry point. Drag geometry points or the corridor body; attached trainrun routes follow the corridor as a group. After corridor geometry or topology changes, refresh node, connection, transition, and TrainrunSection views so every affected section is rerouted.
+- Keep corridor bands clearly visible. While creating or dragging a DrawNode, mute unrelated segments and their trains, keep the affected segment prominent and restore the normal view at the end.
 - Moving a real node adjusts the affected segments' geometry independently along the horizontal and vertical axes. Displacement is distributed proportionally along links whose dominant direction matches the axis; perpendicular links keep their relative coordinates. If no link matches an axis, displacement is distributed across the points. Router minimum clearance is not enforced by this deformation. Positions are calculated from the start of the drag; undo restores both node positions and corridor geometry. Dragging a DrawNode uses the same coupling within its segment if its corridor is selected; otherwise only that DrawNode moves.
 - Corridor bands, trainrun lines, DrawNodes and handles use the editor's viewport culling, including the full-render mode used for exports.
 - DrawNodes route with the regular node port-span and port-ordering rules, without reserving a station-name area: each trainrun section gets separate incoming and outgoing ports, and source/target sides follow the first/last corridor segment. Neighboring DrawNodes preserve the port order across their shared link. Render them as flat corridor-colored areas with the same rounded outer corners as nodes, without a station card, with an opaque editor-colored outline on hover. DrawNodes remain geometry only: they do not create network topology, trainrun sections, or transitions. Drag on a corridor segment to add a DrawNode, with live routing while dragging; drag the area to reposition it, press Escape to remove the selected point, or drop it inside a real node to remove it. Moved DrawNodes snap to the node-position grid on release. Shift-drag moves all DrawNodes together; double-click remains an alternate way to add one.
@@ -62,21 +64,25 @@ Persist corridor topology as direct segments in the optional top-level `topology
   "topology": {
     "corridors": [
       {
-        "sourceNodeId": 10,
-        "targetNodeId": 15,
-        "sourcePosition": {"x": 100, "y": 120},
-        "targetPosition": {"x": 300, "y": 180},
-        "drawNodes": [{"x": 220, "y": 40}],
-        "manual": true,
-        "resourceId": 55,
-        "trainrunSectionIds": [101, 102]
+        "corridorSegments": [
+          {
+            "sourceNodeId": 10,
+            "targetNodeId": 15,
+            "sourcePosition": {"x": 100, "y": 120},
+            "targetPosition": {"x": 300, "y": 180},
+            "drawNodes": [{"x": 220, "y": 40}],
+            "manual": true,
+            "resourceId": 55,
+            "trainrunSectionIds": [101, 102]
+          }
+        ]
       }
     ]
   }
 }
 ```
 
-Older JSON without `topology` remains valid. Older grouped corridor records with `pathPoints` are expanded into direct segments when read; new writes contain only direct segments. Segments without `manual: true`, including legacy records with no origin marker, are treated as automatic. Runtime corridor groups are derived from the segment graph and trainrun ends, independently of segment origin. Trainrun transitions remain stored on their nodes and are not replaced by corridor geometry; corridor endpoints never synthesize transitions.
+Older JSON without `topology` remains valid. Flat `corridors` and older grouped records with `pathPoints` are expanded into direct segments when read; new writes group direct segments under `corridors[].corridorSegments`. Segments without `manual: true`, including legacy records with no origin marker, are treated as automatic. Runtime corridor groups are derived from the segment graph, trainrun ends and track counts, independently of segment origin. Trainrun transitions remain stored on their nodes and are not replaced by corridor geometry; corridor endpoints never synthesize transitions.
 
 ## POC interaction
 

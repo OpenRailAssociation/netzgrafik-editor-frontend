@@ -118,9 +118,10 @@ describe("ResourceService", () => {
   it("creates independent two-track resources and assigns every section to a corridor segment", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const dto = dataService.getNetzgrafikDto();
-    const resourceIds = dto.topology.corridors.map((segment) => segment.resourceId);
+    const segments = dto.topology.corridors.flatMap((corridor) => corridor.corridorSegments);
+    const resourceIds = segments.map((segment) => segment.resourceId);
     expect(new Set(resourceIds).size).toBe(resourceIds.length);
-    dto.topology.corridors.forEach((segment) => {
+    segments.forEach((segment) => {
       expect(dto.resources.find((resource) => resource.id === segment.resourceId)?.trackCount).toBe(
         2,
       );
@@ -137,20 +138,114 @@ describe("ResourceService", () => {
           .sort((a, b) => a - b),
       );
     });
-    expect(
-      dto.topology.corridors.flatMap((segment) => segment.trainrunSectionIds).sort((a, b) => a - b),
-    ).toEqual(dto.trainrunSections.map((section) => section.id).sort((a, b) => a - b));
+    expect(segments.flatMap((segment) => segment.trainrunSectionIds).sort((a, b) => a - b)).toEqual(
+      dto.trainrunSections.map((section) => section.id).sort((a, b) => a - b),
+    );
   });
 
   it("persists a changed track count without changing another corridor segment", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
-    const [first, second] = dataService.getTopologyData().corridors;
+    const [first, second] = dataService.getTopologyData().corridorSegments;
     dataService.setCorridorTrackCount(first.sourceNodeId, first.targetNodeId, 4);
     const dto = dataService.getNetzgrafikDto();
     expect(dto.resources.find((resource) => resource.id === first.resourceId)?.trackCount).toBe(4);
     expect(dto.resources.find((resource) => resource.id === second.resourceId)?.trackCount).toBe(2);
     dataService.loadNetzgrafikDto(dto);
     expect(dataService.getCorridorTrackCount(first.resourceId)).toBe(4);
+  });
+
+  it("saves connected corridor segments as groups and splits them when track counts differ", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    trainrunSectionService.deleteAllVisibleTrainrunSections();
+    dataService.setTopologyData({
+      corridorSegments: [
+        {
+          sourceNodeId: 0,
+          targetNodeId: 1,
+          sourcePosition: {x: 0, y: 0},
+          targetPosition: {x: 100, y: 0},
+          drawNodes: [{x: 50, y: 20}],
+          manual: true,
+        },
+        {
+          sourceNodeId: 1,
+          targetNodeId: 2,
+          sourcePosition: {x: 100, y: 0},
+          targetPosition: {x: 200, y: 0},
+          drawNodes: [],
+          manual: true,
+        },
+      ],
+    });
+
+    const grouped = dataService.getNetzgrafikDto();
+    expect(grouped.topology.corridors.length).toBe(1);
+    expect(grouped.topology.corridors[0].corridorSegments.length).toBe(2);
+    dataService.loadNetzgrafikDto(grouped);
+    expect(dataService.getNetzgrafikDto().topology).toEqual(grouped.topology);
+
+    dataService.setCorridorTrackCount(1, 2, 4);
+    const split = dataService.getNetzgrafikDto();
+    expect(split.topology.corridors.map((corridor) => corridor.corridorSegments.length)).toEqual([
+      1, 1,
+    ]);
+    expect(
+      split.resources.find(
+        (resource) => resource.id === split.topology.corridors[1].corridorSegments[0].resourceId,
+      )?.trackCount,
+    ).toBe(4);
+  });
+
+  it("migrates a legacy grouped path into independent nested corridor segments", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    trainrunSectionService.deleteAllVisibleTrainrunSections();
+    dataService.setTopologyData({
+      corridorSegments: [
+        {
+          sourceNodeId: 0,
+          targetNodeId: 1,
+          sourcePosition: {x: 0, y: 0},
+          targetPosition: {x: 100, y: 0},
+          drawNodes: [],
+          manual: true,
+        },
+      ],
+    });
+    const dto = dataService.getNetzgrafikDto();
+    const resourceId = dto.topology.corridors[0].corridorSegments[0].resourceId;
+    const legacy = JSON.parse(
+      JSON.stringify({
+        ...dto,
+        topology: {
+          corridors: [
+            {
+              sourceNodeId: 0,
+              targetNodeId: 2,
+              sourcePosition: {x: 0, y: 0},
+              targetPosition: {x: 200, y: 0},
+              drawNodes: [{x: 50, y: 20}],
+              pathPoints: [{position: {x: 50, y: 20}}, {nodeId: 1, position: {x: 100, y: 0}}],
+              resourceId,
+              manual: true,
+            },
+          ],
+        },
+      }),
+    );
+
+    dataService.loadNetzgrafikDto(legacy);
+    const migrated = dataService.getNetzgrafikDto();
+    const segments = migrated.topology.corridors.flatMap((corridor) => corridor.corridorSegments);
+    expect(segments.length).toBe(2);
+    expect(segments[0].drawNodes).toEqual([{x: 50, y: 20}]);
+    expect(new Set(segments.map((segment) => segment.resourceId)).size).toBe(2);
+    expect(
+      segments.every(
+        (segment) =>
+          migrated.resources.find((resource) => resource.id === segment.resourceId)?.trackCount ===
+          2,
+      ),
+    ).toBeTrue();
   });
 
   it("test - data.service.ensureAllResourcesLinkedToNetzgrafikObjects", () => {

@@ -1,5 +1,5 @@
 import type {
-  CorridorDto,
+  CorridorPathDto,
   CorridorPathPointDto,
 } from "../../../data-structures/business.data.structures";
 import {Vec2D} from "../../../utils/vec2D";
@@ -122,7 +122,7 @@ export function buildCorridorPaths(
   return paths;
 }
 
-export function corridorPathToSegments(corridor: CorridorDto): CorridorDto[] {
+export function corridorPathToSegments(corridor: CorridorPathDto): CorridorPathDto[] {
   const points: CorridorPathPointDto[] = [
     {nodeId: corridor.sourceNodeId, position: corridor.sourcePosition},
     ...(corridor.pathPoints?.length
@@ -130,7 +130,7 @@ export function corridorPathToSegments(corridor: CorridorDto): CorridorDto[] {
       : corridor.drawNodes.map((position) => ({position}))),
     {nodeId: corridor.targetNodeId, position: corridor.targetPosition},
   ];
-  const segments = new Map<string, CorridorDto>();
+  const segments = new Map<string, CorridorPathDto>();
   let segmentStartIndex = 0;
 
   for (let index = 1; index < points.length; index++) {

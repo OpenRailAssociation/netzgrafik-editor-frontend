@@ -20,7 +20,6 @@ import {Node} from "../../models/node.model";
 import {ConnectionDto, PortDto} from "../../data-structures/technical.data.structures";
 import {NoteService} from "./note.service";
 import {Note} from "../../models/note.model";
-import {corridorPathToSegments} from "../../view/editor-main-view/data-views/corridor.path";
 
 @Injectable({
   providedIn: "root",
@@ -168,21 +167,31 @@ export class CopyService implements OnDestroy {
     const sectionIds = new Set(copiedNetzgrafik.trainrunSections.map((section) => section.id));
     const existingNodeIds = new Set(this.nodeService.getNodes().map((node) => node.getId()));
     const allNodesCopied = [...existingNodeIds].every((id) => nodeIds.has(id));
-    copiedNetzgrafik.topology.corridors = copiedNetzgrafik.topology.corridors
-      .flatMap((corridor) => corridorPathToSegments(corridor))
-      .filter((corridor) => {
-        const endpoints = [corridor.sourceNodeId, corridor.targetNodeId];
-        return (
-          endpoints.every((id) => nodeIds.has(id) || !existingNodeIds.has(id)) &&
-          (allNodesCopied || endpoints.some((id) => nodeIds.has(id)))
-        );
-      })
-      .map((corridor) => ({
-        ...corridor,
-        ...(corridor.trainrunSectionIds === undefined
-          ? {}
-          : {trainrunSectionIds: corridor.trainrunSectionIds.filter((id) => sectionIds.has(id))}),
-      }));
+    copiedNetzgrafik.topology.corridors = copiedNetzgrafik.topology.corridors.flatMap(
+      (corridor) => {
+        const groups: typeof copiedNetzgrafik.topology.corridors = [];
+        corridor.corridorSegments.forEach((segment) => {
+          const endpoints = [segment.sourceNodeId, segment.targetNodeId];
+          const include =
+            endpoints.every((id) => nodeIds.has(id) || !existingNodeIds.has(id)) &&
+            (allNodesCopied || endpoints.some((id) => nodeIds.has(id)));
+          if (!include) {
+            groups.push({corridorSegments: []});
+            return;
+          }
+          if (groups.length === 0) groups.push({corridorSegments: []});
+          groups[groups.length - 1].corridorSegments.push({
+            ...segment,
+            ...(segment.trainrunSectionIds === undefined
+              ? {}
+              : {
+                  trainrunSectionIds: segment.trainrunSectionIds.filter((id) => sectionIds.has(id)),
+                }),
+          });
+        });
+        return groups.filter((group) => group.corridorSegments.length > 0);
+      },
+    );
   }
 
   private removeConnections(copiedNetzgrafik: NetzgrafikDto) {

@@ -1,230 +1,207 @@
-# Corridor-Editor: Umsetzung und Integrationsplan
+# Corridor editor: implementation and integration roadmap
 
-> Stand: 11.12.2026, Branch `aeg/quick_experiment_topology_editor_with_corridor`, Commit `4182a1ed`.
-> Verbindliches Zielbild und Akzeptanz-IDs: [Anforderungen](./corridor-editor.md).
-> Skizzen zu Routing, virtuellen Ports und natürlicher Bedienung:
-> [Routing- und UX-Skizzen](./corridor-editor-routing-ux.md).
-> Die Schritte sind ein Arbeitsplan; ein vorhandener POC-Codepfad ist nicht gleichbedeutend mit einer abgeschlossenen oder freigegebenen Funktion.
+> This is a proposed delivery plan, not evidence that the POC is production-ready.
+> [Requirements and acceptance IDs](./corridor-editor.md) · [Data model](./corridor-editor-data-model.md) · [Routing and UX sketches](./corridor-editor-routing-ux.md)
 
-## 1. Lieferplan: Epics, Features und Stories
+## 1. Delivery plan: epics, features and stories
 
-Die Tabelle ist eine **vorgeschlagene Umsetzungsreihenfolge**, keine bereits angelegte Issue-Liste. Die Grössen schätzen relative fachlich-technische Komplexität und Unsicherheit, nicht Personentage oder Termine: **S** klein/eng begrenzt, **M** mittel, **L** gross oder mehrere Lebenszyklen, **XL** zuerst in Stories aufteilen. Grössen und Reihenfolge nach Review und Klärung der offenen Produktfragen bestätigen. Die Akzeptanz-IDs verweisen auf die [Anforderungen](./corridor-editor.md#3-fachliche-anforderungen-und-akzeptanzkriterien); technische Einzelaufgaben und Prüffälle stehen in [Abschnitt 4](#4-umsetzung--schritt-für-schritt).
+These are proposed stories, not already-created issues. Sizes measure relative complexity and uncertainty, **not** person-days or dates: S = small, M = medium, L = large or cross-lifecycle, XL = split before implementation. Confirm estimates and scope during review. Acceptance IDs refer to the [requirements](./corridor-editor.md#3-functional-requirements-and-acceptance-criteria). Dependencies such as `03–06` mean all listed stories.
 
-| Nr. | Epic              | Feature                       | Story / Description                                                                                                                                                | Grösse | Abhängigkeit                    | Ergebnis / Akzeptanz                                                                                   |
-| --- | ----------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | ------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| 01  | E0 Entscheidungen | #1147 als Enabler             | Als Produkt-/Entwicklungsteam gleiche ich #1147 gegen den gemeinsamen Segmentansatz ab und entscheide, was übernommen, umgeschrieben oder separat bearbeitet wird. | M      | –                               | Konflikte und offene Entscheide sind festgehalten; [#1147-Matrix](#5-konkrete-überarbeitung-von-1147). |
-| 02  | E0 Entscheidungen | Ausgangslage und Testfehler   | Als Entwickler kann ich alle zehn fehlgeschlagenen Tests einzeln reproduzieren und Ursachen von veralteten Erwartungen unterscheiden.                              | M      | –                               | Reproduzierbare Fälle; F5.                                                                             |
-| 03  | E1 Datenmodell    | Segment und Section           | Als Nutzer ist jeder Zugabschnitt genau einem gemeinsamen Segment des Endknotenpaars zugeordnet, auch wenn mehrere Züge es benutzen.                               | L      | 01, 02                          | A1–A2, F1–F2; Referenzintegrität und Gegenrichtung getestet.                                           |
-| 04  | E1 Datenmodell    | Ressource und Gleise          | Als Nutzer hat jedes Segment eine eigene Resource mit `trackCount` 1/2/4 und Standard 2; `capacity` bleibt fachlich getrennt.                                      | M      | 03                              | B1–B3; keine geteilte Segmentressource.                                                                |
-| 05  | E1 Datenmodell    | Altdateien migrieren          | Als Nutzer kann ich Dateien ohne Topologie/Track-Felder und mit alten Gruppenpfaden laden und verlustfrei wieder speichern.                                        | L      | 03, 04                          | F1–F2; Migration und Fehlerfälle getestet.                                                             |
-| 06  | E2 Konsistenz     | Atomare Mutation / Snapshot   | Als Nutzer verändert ein reiner Lese-/Speichervorgang meine Daten nicht; eine Bearbeitung hinterlässt keine halbfertige Topologie.                                 | L      | 03, 04                          | F2, E5; `getNetzgrafikDto()`-Seiteneffekte geklärt.                                                    |
-| 07  | E2 Konsistenz     | Segment-Lebensdauer           | Als Planer kann ich einen manuellen Corridor ohne Zug behalten; ein rein automatisches Segment verschwindet mit seiner letzten Section.                            | M      | 03, 06                          | A3–A4; auch ohne aktive View getestet.                                                                 |
-| 08  | E2 Konsistenz     | Gruppengrenzen                | Als Planer erkenne ich an Verzweigung, Zuganfang/-ende oder Gleiszahlwechsel getrennte Corridor-Gruppen.                                                           | M      | 03, 04                          | A5–A6; Züge bleiben unverändert.                                                                       |
-| 09  | E2 Konsistenz     | Split und Umhängen            | Als Planer kann ich einen echten Node einfügen oder ein Segment umhängen, wobei Gleiszahl, Zugzuordnung und Ressourcen korrekt erhalten bleiben.                   | L      | 04, 06                          | B4, B5, C6, E1; neue Split-Ressourcen unabhängig.                                                      |
-| 10  | E2 Konsistenz     | Merge und Löschen             | Als Planer werde ich vor Datenverlust gewarnt; inkompatible Gleiszahlen verhindern den Merge vollständig.                                                          | L      | 06, 09                          | B5, E2–E4; Zielkante und Abbruchpfad getestet.                                                         |
-| 11  | E3 Datenflüsse    | Copy/Paste und Import         | Als Nutzer übernehme ich Geometrie und Gleiszahl mit korrekt neu zugeordneten Node-, Section- und Resource-IDs.                                                    | L      | 03–06                           | B6, E6; Kollisionsregel nach Produktentscheid.                                                         |
-| 12  | E3 Datenflüsse    | Undo / Wiederherstellung      | Als Nutzer kann ich eine abgeschlossene Aktion samt Geometrie, Gleisen, Ressourcen und Sections in einem Schritt rückgängig machen.                                | L      | 06, 09–11                       | E5, F2; Drag, QWERTZ und Read-only getestet.                                                           |
-| 13  | E4 Routing        | Node / DrawNode / Section     | Als Nutzer folgen alle Sections der gemeinsamen Geometrie durch virtuelle vierseitige Ports, ohne dass neue fachliche Halte entstehen.                             | L      | 03, 06                          | C1–C3; [Routing-Skizzen](./corridor-editor-routing-ux.md).                                             |
-| 14  | E4 Routing        | Reihenfolge und Gegenrichtung | Als Nutzer sehe ich bei vielen Zügen, entgegengesetzter Richtung und benachbarten DrawNodes stabile, zusammenpassende Linien.                                      | L      | 13                              | C2–C3; Portzuordnung und Übergänge auf allen Seiten getestet.                                          |
-| 15  | E4 Routing        | #1147-Interaktionen           | Als Nutzer kann ich abgestimmte DrawNode-/Section-Interaktionen verwenden, ohne eine zweite widersprüchliche Geometriequelle zu erzeugen.                          | XL     | 01, 13; #1334/#1545 nach Bedarf | Umfang nach Produktentscheid in kleinere Stories zerlegen; C1–C4.                                      |
-| 16  | E5 UX/HMI         | Farben und Gleisbuttons       | Als Nutzer erkenne und ändere ich 1/2/4 Gleise pro Segment an beiden Enden; Farbe und aktiver Zustand sind eindeutig.                                              | L      | 04, 08                          | D1–D2, D6; beide Enden synchron und Undo.                                                              |
-| 17  | E5 UX/HMI         | Natürliche Platzierung        | Als Nutzer finde ich beide Buttons auf ihrer Corridor-Spur; Nodes, benachbarte Buttons und Vordergrund bleiben bedienbar.                                          | L      | 13, 16                          | D3–D5; belegt gerade, zuglos gedreht, max. 64 SVG-Einheiten.                                           |
-| 18  | E5 UX/HMI         | Drag, Snap und Griffe         | Als Nutzer bearbeite ich Nodes und DrawNodes mit erkennbarem Preview, stabilem Bündel, Raster-Snap und klarem Abbruch.                                             | L      | 09, 12–14                       | C4–C6, E1–E5; visuelle Regressionstests.                                                               |
-| 19  | E5 UX/HMI         | Barrierefreiheit / Ansichten  | Als Nutzer funktionieren Tastatur, Read-only, Filter und Hell-/Dunkelmodus; die normale Ansicht bleibt konsistent.                                                 | M      | 13, 16–18                       | D6–D8, F4; UI- und Browserprüfung.                                                                     |
-| 20  | E6 Qualität       | Culling und Export            | Als Nutzer sehe ich beim Zoomen/Pannen die richtigen Elemente; SVG-/PNG-Export rendert auch Inhalte ausserhalb des Viewports.                                      | L      | 13, 16–18                       | F3–F4; grosse/dichte Netze messen.                                                                     |
-| 21  | E6 Qualität       | Auto-Layout / Skalierung      | Als Nutzer gehen gemeinsame DrawNode-Geometrien bei Layout oder Skalierung nicht unbemerkt verloren.                                                               | L      | 01, 13                          | F1–F4; Verhalten zuerst entscheiden, dann testen.                                                      |
-| 22  | E6 Qualität       | Abschluss und Review          | Als Reviewer erhalte ich grüne gezielte Regressionstests, dokumentierte Browser-/Exportresultate und abgestimmte offene Punkte.                                    | M      | 02–21 für gewählten Umfang      | F5 und [Fertig-kriterien](#7-fertig-wenn-); kein impliziter Produktionsfreigabeschluss.                |
+| No. | Epic           | Feature                        | Story / description                                                                                                                          | Size | Depends on                    | Outcome / acceptance                                                                |
+| --- | -------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ----------------------------- | ----------------------------------------------------------------------------------- |
+| 01  | E0 Decisions   | #1147 enabler                  | As a product/development team, reconcile #1147 with shared segments and decide what to adopt or separate.                                    | M    | –                             | Conflicts recorded; [issue matrix](#5-proposed-updates-to-1147).                    |
+| 02  | E0 Decisions   | Baseline failures              | As a developer, reproduce and classify each failing baseline test rather than weakening it blindly.                                          | M    | –                             | Reproducible cases; F5.                                                             |
+| 03  | E1 Model       | Segments and Sections          | As a user, each Section belongs to one shared segment for its Node pair, even when multiple trains use it.                                   | L    | 01, 02                        | A1–A2, F1–F2; reverse direction and references tested.                              |
+| 04  | E1 Model       | Resource and tracks            | As a user, each segment has its own Resource with track count 1/2/4, default 2, separate from capacity.                                      | M    | 03                            | B1–B3; independent Resources.                                                       |
+| 05  | E1 Model       | Legacy migration               | As a user, load old files without topology/track fields, flat corridors and grouped paths and save the nested model without losing geometry. | L    | 03, 04                        | F1–F2; migration and error cases.                                                   |
+| 06  | E2 Consistency | Atomic mutations and snapshots | As a user, reading/saving does not alter my data and an edit cannot leave partial topology.                                                  | L    | 03, 04                        | F2, E5; investigate `getNetzgrafikDto()` side effects.                              |
+| 07  | E2 Consistency | Segment lifetime               | As a planner, keep a manual segment without trains while an automatic segment can disappear with its last Section.                           | M    | 03, 06                        | A3–A4; also without an active view.                                                 |
+| 08  | E2 Consistency | Group boundaries               | As a planner, see groups split at branches, train starts/ends and different track counts.                                                    | M    | 03, 04                        | A5–A6; trains unchanged.                                                            |
+| 09  | E2 Consistency | Split and reattach             | As a planner, insert a Node or reattach a segment while preserving the correct track count, Sections and Resources.                          | L    | 04, 06                        | B4–B5, C6, E1; split Resources independent.                                         |
+| 10  | E2 Consistency | Merge and delete               | As a planner, receive warnings before data loss and have incompatible track-count merges rejected completely.                                | L    | 06, 09                        | B5, E2–E4; target-edge and abort paths.                                             |
+| 11  | E3 Data flows  | Copy/paste and import          | As a user, retain geometry and track count with correctly remapped Node, Section and Resource IDs.                                           | L    | 03–06                         | B6, E6; decide collision policy.                                                    |
+| 12  | E3 Data flows  | Undo and restore               | As a user, undo a completed action including geometry, tracks, Resources and Sections in one step.                                           | L    | 06, 09–11                     | E5, F2; drag, QWERTZ and read-only.                                                 |
+| 13  | E4 Routing     | Node / DrawNode / Section      | As a user, all Sections follow shared geometry through virtual four-sided ports without creating stops.                                      | L    | 03, 06                        | C1–C3; [routing sketches](./corridor-editor-routing-ux.md).                         |
+| 14  | E4 Routing     | Ordering and reverse travel    | As a user, see stable aligned lines for many trains, reverse directions and neighboring DrawNodes.                                           | L    | 13                            | C2–C3; all sides and transitions.                                                   |
+| 15  | E4 Routing     | #1147 interactions             | As a user, use agreed DrawNode/Section interactions without creating a conflicting second geometry source.                                   | XL   | 01, 13; #1334/#1545 as needed | Split after product decisions; C1–C4.                                               |
+| 16  | E5 UX/HMI      | Colors and track buttons       | As a user, identify and change 1/2/4 tracks; selected Corridors apply the change to every segment.                                           | L    | 04, 08                        | D1–D2, D6; hover, selection, merge-selection and undo.                              |
+| 17  | E5 UX/HMI      | Natural placement              | As a user, find controls on their actual corridor lane without blocking Nodes or adjacent controls.                                          | L    | 13, 16                        | D3–D5; occupied straight, empty rotated, ≤64 SVG units.                             |
+| 18  | E5 UX/HMI      | Drag, snap and handles         | As a user, edit Nodes and DrawNodes with stable live preview, grid snap and clear cancellation.                                              | L    | 09, 12–14                     | C4–C6, E1–E5; hide track controls during DrawNode drag.                             |
+| 19  | E5 UX/HMI      | Accessibility and views        | As a user, use keyboard, read-only, filters and themes without breaking the normal view.                                                     | M    | 13, 16–18                     | D6–D8, F4; UI and browser tests.                                                    |
+| 20  | E6 Quality     | Culling and export             | As a user, see the correct elements during zoom/pan and render the full network in SVG/PNG export.                                           | L    | 13, 16–18                     | F3–F4; measure dense networks.                                                      |
+| 21  | E6 Quality     | Auto-layout and scaling        | As a user, do not silently lose shared DrawNode geometry during layout or scaling.                                                           | L    | 01, 13                        | F1–F4; decide behavior, then test.                                                  |
+| 22  | E6 Quality     | Review and handover            | As a reviewer, receive passing targeted regressions, browser/export results and agreed open items.                                           | M    | 02–21 for selected scope      | F5 and [definition of done](#7-definition-of-done); not automatic release approval. |
 
-**Abhängigkeiten lesen:** `03–06` bedeutet alle Stories 03, 04, 05 und 06. Unabhängige Vorarbeiten können parallel laufen; E0-Entscheide sind vor der betreffenden Umsetzung verbindlich zu klären. Der XL-Eintrag 15 ist bewusst kein einzelner umsetzungsfertiger Auftrag.
+Independent preparation can run in parallel. Decisions are required before the affected implementation. Story 15 is intentionally not a single ready-to-build issue.
 
-## 2. Ausgangslage und Risiken
+## 2. Current baseline and risks
 
-| Bereich             | Aktueller POC-Befund                                                                                                                                                                    | Noch zu tun / Risiko                                                                                                                              |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Topologie           | `CorridorSegmentDto` speichert Node-Paar, Punkte sowie optional `manual`, `resourceId`, `trainrunSectionIds`; `TopologyDto.corridors` hält die Segmente.                                | Invarianten bei allen Mutationen durchsetzen und ältere Daten vollständig testen.                                                                 |
-| Ressource           | `ResourceDto.trackCount` ist optional und erlaubt `1`, `2` oder `4`; `capacity` bleibt separat. Neue Track-Ressourcen verwenden standardmässig `2`.                                     | Unabhängigkeit bei Split, Lebensdauer, ID-Neuzuordnung und Fehlerfälle systematisch absichern.                                                    |
-| Synchronisation     | `DataService.getNetzgrafikDto()` ruft derzeit `synchronizeCorridorTopology(..., true)` auf und kann dabei Topologie/Ressourcen erzeugen oder ändern.                                    | Risiko für Undo, Zwischenzustände und wiederholtes Speichern: Synchronisationszeitpunkt und Seiteneffekte an stabilen Transaktionsgrenzen klären. |
-| Gruppierung/Routing | `CorridorView.updateCorridors()` bildet Gruppen und persistiert Topologie; `CorridorRouter` routet über virtuelle Punkte. Die normale Netzgrafik ruft ebenfalls `prepareRouting()` auf. | Darstellung, Routing und Persistenz nicht zu konkurrierenden Datenquellen werden lassen; Gruppengrenzen und abhängige Views prüfen.               |
-| UI                  | Farbige Bänder, 1/2/4-Buttons, Drag/Handles und eine Vordergrundebene sind im POC vorhanden.                                                                                            | Dichte Knoten, Überdeckung, Schrägen, Zoom, Filter, Hover/Selektion, Read-only und Tastatur in realen Browsern prüfen.                            |
-| Tests               | Am 11.12.2026: gezielter Lauf **156 Tests, 10 fehlgeschlagen**: 2 Corridor-/Undo-/Geometrie-, 3 Resource- und 5 Copy-Tests.                                                             | Prüfen, welche Erwartungen aufgrund der neuen Invarianten veraltet sind und welche Fehler darstellen; keine pauschale Abschwächung.               |
+| Area             | POC status                                                                                                                                    | Remaining risk                                                                                          |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Topology         | Serialized `TopologyDto.corridors[].corridorSegments` holds direct segments; the editor uses an internal flat segment collection.             | Enforce invariants on all mutations and exercise legacy files.                                          |
+| Resources        | `trackCount` is optional in the DTO and allows 1, 2 or 4; capacity is separate.                                                               | Verify split independence, lifecycle, ID mapping and invalid values.                                    |
+| Synchronization  | `DataService.getNetzgrafikDto()` calls `synchronizeCorridorTopology(..., true)` and may create or modify topology/resources.                  | Undo, intermediate states and repeated serialization need explicit transaction boundaries.              |
+| Grouping/routing | Editor and serializer derive Corridor groups; `CorridorRouter` routes through virtual points. The normal view also prepares corridor routing. | Keep grouping consistent and avoid competing authoritative geometry.                                    |
+| UI               | Bands, track controls, drag/handles and foreground layer exist. Controls react to segment hover, selected Corridors and DrawNode dragging.    | Validate dense Nodes, overlap, zoom, hover/selection, read-only and keyboard behavior in real browsers. |
+| Tests            | The earlier targeted baseline on 11 December 2026 had **10 failures in 156 tests**: 2 Corridor/undo/geometry, 3 Resource and 5 Copy tests.    | Classify each failure; do not assume an old expectation or a product regression without evidence.       |
 
-Wichtige Ausgangsdateien: [DTOs](../src/app/data-structures/business.data.structures.ts), [DataService](../src/app/services/data/data.service.ts), [ResourceService](../src/app/services/data/resource.service.ts), [CorridorView](../src/app/view/editor-main-view/data-views/corridor.view.ts), [Corridor-Pfadfunktionen](../src/app/view/editor-main-view/data-views/corridor.path.ts), [CorridorRouter](../src/app/services/util/corridor.routing.ts), [TrainrunSectionsView](../src/app/view/editor-main-view/data-views/trainrunsections.view.ts), [CopyService](../src/app/services/data/copy.service.ts) und [UndoService](../src/app/services/data/undo.service.ts).
+Key source files: [DTOs](../src/app/data-structures/business.data.structures.ts), [DataService](../src/app/services/data/data.service.ts), [ResourceService](../src/app/services/data/resource.service.ts), [CorridorView](../src/app/view/editor-main-view/data-views/corridor.view.ts), [path functions](../src/app/view/editor-main-view/data-views/corridor.path.ts), [CorridorRouter](../src/app/services/util/corridor.routing.ts), [TrainrunSectionsView](../src/app/view/editor-main-view/data-views/trainrunsections.view.ts), [CopyService](../src/app/services/data/copy.service.ts) and [UndoService](../src/app/services/data/undo.service.ts).
 
-## 3. Zielarchitektur
+## 3. Target architecture
 
 ```mermaid
 flowchart LR
-    N[Node: Betriebspunkt] --> S[TrainrunSection: fachlicher Abschnitt]
-    S -->|genau eine Zuordnung| CS[CorridorSegment: gemeinsamer Weg]
-    CS -->|0..n Punkte| DN[DrawNodes: virtuelle Geometrie]
-    CS -->|genau eine eigene Resource| R[Resource: trackCount 1 / 2 / 4]
-    CS --> CG[Corridor-Gruppe: abgeleitet]
-    CS --> ROUTER[Gemeinsamer Router / virtuelle Ports]
-    ROUTER --> NORMAL[Normale Netzgrafik]
-    ROUTER --> CV[Corridor-Ansicht]
-    CS --> DTO[Persistenz / Copy / Undo]
+    N[Real Node] --> S[Business TrainrunSection]
+    S -->|one assignment| CS[CorridorSegment]
+    T[Topology] --> C[Corridor]
+    C -->|ordered| CS
+    CS -->|0..n points| DN[DrawNodes: virtual geometry]
+    CS -->|one independent resource| R[Resource: 1 / 2 / 4 tracks]
+    CS --> ROUTER[Shared router / virtual ports]
+    ROUTER --> NORMAL[Normal network view]
+    ROUTER --> CV[Corridor view]
+    CS --> DTO[Persistence / copy / undo]
     R --> DTO
 ```
 
-**Invarianten:** eine massgebliche Segmentgeometrie; genau eine Section-Zuordnung; eine eigene Segmentressource; keine zusätzlichen betrieblichen Halte oder Transitionen durch DrawNodes. Das konkrete Modell darf für später mögliche alternative Wege erweitert werden; eine solche Funktion ist hier nicht stillschweigend vorausgesetzt.
+Invariants: one authoritative segment geometry, one segment assignment per Section, an independent segment Resource, and no business stops or transitions created by DrawNodes. Future alternative paths need an explicit model extension.
 
-```text
-Gespeichert                                 Zur Laufzeit abgeleitet
-──────────────────────────────────────      ────────────────────────────
-Segment A–B {drawNodes, resourceId,   ───►  gruppierter Corridor A–B–C
-             trainrunSectionIds}      ───►  virtuelle Ports / Routingpfad
-Resource {id, capacity, trackCount}    ───►  Bandfarbe / Buttons / Handles
-TrainrunSection {source, target, ...}  ───►  Zuglinie, Name, echte Transition
-```
+## 4. Implementation: step by step
 
-## 4. Umsetzung – Schritt für Schritt
+### Step 0: decisions and reproducible baseline
 
-### Schritt 0: Entscheidungen und reproduzierbare Ausgangslage
+1. Reconcile #1147 with the [requirements](./corridor-editor.md#4-1147-as-an-integration-enabler); agree conflicting criteria with the issue owners. This document does not modify the issue.
+2. Prioritize individual paths, copy/import track conflicts, UX and scaling decisions.
+3. Keep reference data for manual and automatic segments, a segment without trains, adjacent segments and 1/2/4 tracks.
+4. Classify every baseline failure as a demonstrably outdated expectation, product bug or both.
 
-1. #1147 mit [Abschnitt 4 der Anforderungen](./corridor-editor.md#4-1147-als-integrierbarer-enabler) abgleichen; die abweichenden Akzeptanzkriterien gemeinsam mit den Issue-Verantwortlichen entscheiden. Das Issue selbst wird durch dieses Dokument nicht geändert.
-2. Die offenen Fragen zu individuellen Wegen, Copy-/Import-Gleiszahlkonflikten, UX und Skalierung priorisieren. Ohne Entscheidung nicht stillschweigend ein Verhalten als Produktregel setzen.
-3. Referenzdaten mit manuellen und automatischen Segmenten, einem zuglosen Segment, einem Knoten mit zwei angrenzenden Wegen sowie 1/2/4 Gleisen festhalten.
-4. Die zehn bestehenden Testfehler einzeln erfassen und jeweils die Ursache belegen: fachlich veraltete Testannahme, Produktfehler oder beides.
+**Acceptance:** decisions and reproduction cases are reviewable; no failing test is removed without a business reason.
 
-**Abnahme:** Entscheidungen und Reproduktionsdaten sind nachvollziehbar; kein fehlgeschlagener Test wird ohne fachliche Begründung entfernt.
+### Step 1: data model and migration
 
-### Schritt 1: Datenmodell und Migration
+1. Check DTOs and Resource against A1–A4, B1–B3 and F1. See the [detailed model](./corridor-editor-data-model.md).
+2. Keep unordered Node pairs unique and Section assignments complete and valid.
+3. Load missing topology/track fields, flat `corridors` and old `pathPoints`; create independent default Resources and output nested `corridorSegments`.
+4. Report invalid track counts, missing referenced Resources and duplicate segment Resource use explicitly.
+5. Keep JSON examples and compatibility documentation consistent.
 
-1. DTOs in [business.data.structures.ts](../src/app/data-structures/business.data.structures.ts) und [Resource](../src/app/models/resource.model.ts) mit den Invarianten A1–A4, B1–B3 und F1 abgleichen.
-2. Ein ungeordnetes Node-Paar im POC eindeutig behandeln. `trainrunSectionIds` müssen auf existierende Sections desselben Paares zeigen; jede solche Section erscheint genau einmal.
-3. Bei alten Dateien ohne Topologie oder Track-Ressource ein Segment mit unabhängiger Resource und Standardwert `2` erzeugen. Gruppierte `pathPoints` in direkte Segmente zerlegen; ein ehemaliges Sammelobjekt darf nicht mehrere Segmente dauerhaft an dieselbe Resource binden.
-4. Vorhandene ungültige `trackCount`-Werte, fehlende referenzierte Ressourcen und doppelt verwendete Segmentressourcen explizit behandeln; keine stillen Erfolgs-Fallbacks.
-5. Das JSON-Schema und Beispiele in allen Corridor-Dokumenten konsistent halten.
+**Tests:** old/new JSON roundtrip, empty segments, many Sections, reverse directions, missing/invalid Resources, unique IDs and repeated migration.
 
-**Tests:** altes JSON; Roundtrip; leeres Segment; mehrere Sections; unterschiedliche Richtungen; fehlende/ungültige Resource; eindeutige IDs; Migration mehrfach ausführen.
+### Step 2: stabilize transactions and synchronization
 
-### Schritt 2: Transaktion und Synchronisation stabilisieren
+1. Complete Node/Section changes, geometry, Resources and assignments as one business action.
+2. Remove unwanted mutations and extra undo entries from read/snapshot operations without requiring an active Corridor view.
+3. Separate `CorridorView.updateCorridors()` rendering/routing from necessary model mutations. Do not persist or clean transient split/import states as final.
+4. Delete Resources only when no valid object references them at transaction completion.
 
-1. Für jede Mutation einen konsistenten Abschluss definieren: Node-/Section-Änderungen, Segmentgeometrie, Resource und Zuordnungen werden als eine fachliche Änderung abgeschlossen.
-2. Den aktuellen Seiteneffekt von `getNetzgrafikDto()` untersuchen und so umbauen, dass reine Lese-/Snapshot-Aufrufe keine ungewollte Mutation und keine zusätzlichen Undo-Schritte verursachen. Die tatsächliche Anlage und Synchronisation muss trotzdem auch ohne aktive View zuverlässig erfolgen.
-3. In `CorridorView.updateCorridors()` Rendering/Routing von benötigten Datenmutationen abgrenzen. Während Split, Umhängen oder Import dürfen vorübergehend unvollständige Zustände nicht als endgültig persistiert oder bereinigt werden.
-4. Ressourcen erst entfernen, wenn sie nach Abschluss der Transaktion tatsächlich nicht mehr von einem gültigen Objekt referenziert werden.
+**Tests:** repeated DTO/snapshot reads; create/delete without Corridor view; rejected operation without partial changes; final Resource cleanup.
 
-**Tests:** wiederholtes `getNetzgrafikDto()` und Undo-Snapshot ohne Bearbeitung; Create/Delete ohne geöffnete Corridor-View; fehlgeschlagene Operation ohne Teiländerung; Ressourcen nach finalem Löschen.
+### Step 3: segment lifecycle and grouping
 
-### Schritt 3: Segment-Lebenszyklus und Gruppierung
+1. Preserve manual versus automatic origin after geometry and track edits.
+2. Derive groups from the segment graph, train endpoints and track count without deleting train connectivity.
+3. Split geometry and Sections, inheriting track count into independent Resources.
+4. Reattach Resources and Section endpoints atomically.
+5. Validate both merged segments and any existing direct target edge before mutation; warn and leave data unchanged on mismatch.
+6. Preserve Nodes, confirmations and business merging of through trains.
 
-1. Automatische und manuelle Herkunft gemäss A3/A4 konsistent behandeln, auch nach DrawNode- und Gleiszahlbearbeitung.
-2. Gruppen ausschliesslich aus Segmentgraph, Zuganfang/-ende und Gleisanzahl ableiten. Gruppenwechsel darf keine fachliche Zugverbindung löschen.
-3. Beim Split beide neuen Segmentressourcen unabhängig anlegen und die Gleiszahl übernehmen. Zuordnungen nach dem tatsächlichen Split der Sections neu berechnen.
-4. Beim Umhängen die ursprüngliche Resource mitnehmen und Section-Endpunkte atomar umstellen.
-5. Vor Merge der beiden alten Segmente **und** einer eventuell vorhandenen direkten Zielkante Gleiszahl-Kompatibilität prüfen; bei Konflikt Warnung und unveränderter Ausgangszustand.
-6. Löschbestätigungen, echten Node-Erhalt und fachliche Zusammenführung der durchgehenden Züge absichern.
-
-**Tests:** manuell/automatisch mit und ohne Zug; Split und unabhängiges Editieren; Umhängen; Merge gleich/verschieden; existierende direkte Zielkante; Fehler-/Abbruchpfad ohne Seiteneffekt.
+**Tests:** manual/automatic and trainless segments; split, reattach, compatible/incompatible merge, existing target edge and abort.
 
 ```mermaid
 flowchart TD
-    A[Split Segment A–C / 4 Gleise] --> B[Neuer echter Node B]
-    B --> C[Segment A–B: Resource R1 / 4]
-    B --> D[Segment B–C: Resource R2 / 4]
-    C --> E[Ändere R1 auf 1]
-    D --> F[R2 bleibt 4]
-    E --> G[Gruppengrenze bei B]
+    A["Split A–C / 4 tracks"] --> B["Insert real Node B"]
+    B --> C["A–B: Resource R1 / 4"]
+    B --> D["B–C: Resource R2 / 4"]
+    C --> E["Change R1 to 1"]
+    D --> F["R2 remains 4"]
+    E --> G["Group boundary at B"]
     F --> G
-    G --> H{Merge 1 und 4?}
-    H -->|Nicht zulässig| I[Warnung; Daten unverändert]
+    G --> H{"Merge 1 and 4?"}
+    H -->|Not allowed| I["Warn; data unchanged"]
 ```
 
-### Schritt 4: Copy/Paste, Import und Undo
+### Step 4: copy/paste, import and undo
 
-1. Beim Kopieren nur passende Segmente und dazugehörige Section-Zuordnungen übernehmen; Ressourcen aus den Quelldaten lesen und für neue Segmente neu anlegen. Node-, Section- und Resource-IDs anhand expliziter Maps zuordnen.
-2. Bei vorhandenem Zielsegment die bestehende Geometrie beibehalten; eine noch zu entscheidende Regel für abweichende Gleiszahlen ausdrücklich anwenden.
-3. Import und Paste auch bei teilweiser Auswahl, mehrfacher Verwendung, fehlenden Endpunkten und älteren DTOs testen. Keine fremden Resource-IDs ungeprüft übernehmen.
-4. Einen Undo-Schritt pro abgeschlossener Benutzeraktion aufzeichnen; Snapshot-Restore stellt auch manuelle Markierung, Section-Liste, Gleiszahl und Ressourcenidentität konsistent wieder her.
-5. Redo nur dann als erfüllt dokumentieren, wenn die tatsächlich unterstützte Undo-/Redo-Funktion dies ermöglicht und getestet wurde.
+1. Copy only applicable segments and Sections; use explicit Node, Section and Resource ID maps and independent new Resources.
+2. Preserve existing target geometry and explicitly apply the chosen track-conflict rule.
+3. Test partial selection, repeated paste, missing endpoints and legacy DTOs.
+4. Record one undo step per completed action; restore manual origin, assignments, track counts and Resource identity.
+5. Claim redo only if the supported implementation is tested.
 
-**Tests:** zweimaliges Paste, unabhängige Ressourcen, Kollisionsfall, Undo nach Paste/Split/Merge/Umhängen, Import und Export, QWERTZ sowie Read-only/Textfokus.
+**Tests:** repeated paste, independent Resources, collisions, undo after paste/split/merge/reattach, import/export, QWERTZ and read-only/text focus.
 
-### Schritt 5: Gemeinsames Routing und #1147
+### Step 5: shared routing and #1147
 
-1. [CorridorRouter](../src/app/services/util/corridor.routing.ts) und den bestehenden Router über gemeinsame Geometrie-/Port-Schnittstellen verbinden: vier Seiten, Reihenfolge und reguläre Übergangsgeometrie, ohne fachliche Ports oder Transitionen auf DrawNodes zu speichern, sofern nicht später anders entschieden.
-2. Sections mit demselben Segment folgen derselben Geometrie; Rückrichtung und Reihenfolge der Punkte testen. Eine Section bleibt ein fachlicher Abschnitt, auch wenn sie in der View mehrere RoutingLinks hat.
-3. Normale Netzgrafik und Corridor-Modus getrennt prüfen: Im Corridor-Modus Zugname einmal und keine Fahrzeit; normale Ansicht und eingeklappte Halte gemäss gemeinsam festgelegtem #1147-Umfang.
-4. #1334 und #1545 als Issue-Enabler betrachten, aber getrennt vom vorhandenen Corridor-Drag validieren. Kandidatenmodell, Zustände, Grösse und SectionHand-Länge mit #1147 abstimmen.
-5. Automatisches Layout, Skalierung und alle Ausgaben auf Behandlung virtueller Geometrie prüfen; keine virtuellen Punkte als echte Betriebspunkte exportieren.
+1. Connect the [CorridorRouter](../src/app/services/util/corridor.routing.ts) to existing four-sided geometry, port-ordering and transition rules without persisting business ports on DrawNodes.
+2. Test shared geometry, reverse order and one business Section across multiple visual RoutingLinks.
+3. Check normal and Corridor views separately; Corridor mode shows one name and no travel time.
+4. Validate #1334 and #1545 independently of existing Corridor dragging; agree candidate states, dimensions and SectionHand with #1147.
+5. Test layout, scaling and exports without turning virtual points into operational points.
 
-**Tests:** vier Dockingseiten; mehrere Züge; Gegenrichtung; vorhandene Transitionen; DrawNode ohne Zug; Normal-/Corridor-Modus; Filter und Ausgaben.
+**Tests:** four docking sides, multiple trains, reverse direction, existing transitions, trainless DrawNodes, both views, filters and exports.
 
-### Schritt 6: UI, Ausrichtung und Interaktion
+### Step 6: UI, placement and interaction
 
-1. Farben pro direktem Segment und aktive/inaktive Button-Zustände gemäss B2 und D1–D7 anwenden. Ressourcenänderung aktualisiert beide Enden synchron und ist undo-fähig.
-2. Belegte Segmente: Buttons gerade horizontal oder vertikal, an der tatsächlichen Corridor-Spur. Zuglose Segmente: mittig zur lokalen Linie und mit ihr gedreht.
-3. Button-Hintergrund und Text in einer eigenen Vordergrundebene über Corridor-Hover, Auswahl und anderen Zeichenflächen halten.
-4. Positionierung gegen Nodes **und andere Button-Gruppen** prüfen; bei knappen Platzverhältnissen eine eindeutig zuordenbare Ersatzposition wählen. Die Gruppe darf in SVG-Koordinaten höchstens 64 Einheiten lang sein.
-5. Hover, Fokus, `aria-pressed`, Enter/Leertaste, Licht-/Dunkelmodus, Read-only und Unterdrückung von Drag-/Select-Events überprüfen.
-6. In einem Browser mit horizontalen, vertikalen, schrägen, sehr kurzen und an einem Node zusammenlaufenden Segmenten visuell prüfen; die tatsächlichen Ergebnisse dokumentieren, nicht aus Unit-Tests ableiten.
+1. Apply segment colors and 1/2/4 control states. On hover show controls for the segment; show all controls for a selected Corridor, and hide them while dragging a DrawNode.
+2. Changing a selected Corridor updates every segment together. Preserve selection when the change merges groups; unselected controls affect only their segment.
+3. Occupied segments use straight horizontal/vertical controls on the drawn lane; empty segments use controls rotated with the local line.
+4. Keep text/background above hover and selection layers. Avoid Nodes and other controls; retain attribution and the 64-SVG-unit limit.
+5. Verify hover-to-control movement, focus, `aria-pressed`, Enter/Space, light/dark themes, read-only and event isolation.
+6. Browser-test horizontal, vertical, diagonal, short and dense junction layouts; document observed results.
 
 ```text
-NORMAL:                 ZWEI SEGMENTE / EIN NODE:
-                        Band 1 ─────── [1 2 4] ┐
-[Node] [1 2 4] ═══      Band 2 ╱╱╱╱╱ [1 2 4] ├ [Node]
-         ↑                                      ┘
-  eigener Hintergrund     beide anklickbar, auf der jeweiligen Spur,
-  über Hover/Selektion    keine Überdeckung und kein Kontakt zum Node
-
-ZUGLOS:  [Node] ╱ [1 2 4] ╱ [Node]
-                 ╰─ mit Linie gedreht; nur schematisch
+Hovered:     [Node] [1 2 4] ═══ segment ═══ [1 2 4] [Node]
+Selected:    show controls on all segments of the selected Corridor
+DrawNode drag: hide controls until the drag ends
+Empty:       [Node] ╱ [1 2 4] ╱ [Node]  (rotated with line)
 ```
 
-### Schritt 7: Performance und Export
+### Step 7: performance and export
 
-1. Viewport-Culling für vollständige Bündel und Buttons messen; nicht nur eine einzelne Mittellinie prüfen.
-2. Vollrender-Modus für SVG-/PNG-Export und Rückkehr zum normalen Culling testen.
-3. Dichte Netze und viele Segmentenden messen, insbesondere Kollisionsprüfung der Buttons gegen Nodes und andere Buttons. Erst bei nachgewiesenem Bedarf vorhandene räumliche Indizes wiederverwenden; keine unbegrenzte quadratische Suche im grossen Netz als akzeptiert voraussetzen.
-4. Zoom und Zugfilter prüfen; beim Scrollen/Pannen dürfen keine Controls dauerhaft fehlen oder flackern.
+Measure culling for full bundles and controls; test full SVG/PNG rendering and return to normal culling. Measure dense networks and button collision checks before introducing spatial indexing. Check zoom, filters, panning and flicker.
 
-### Schritt 8: Regression, Dokumentation und Übergabe
+### Step 8: regression and handover
 
-1. Die im Ausgangslauf zehn fehlgeschlagenen Tests einzeln beheben oder fachlich korrekt aktualisieren; danach denselben gezielten Lauf erneut ausführen und Ergebnisse dokumentieren.
-2. Zusätzliche Tests aus den Schritten 1–7 ergänzen; insbesondere exakt die verlangten Ressourcen-, Undo-, Gruppierungs- und Positionierungsfälle prüfen.
-3. `npm run format`, `npm run lint:null`, gezieltes Lint und Typecheck ausführen. Erst nach fachlich grünen gezielten Tests bei Bedarf breitere Suite/Build anschliessen.
-4. #1147 anhand der folgenden Tabelle für das Zielbild aktualisieren oder einen abgestimmten Folgeissue erstellen. Änderungen am GitHub-Issue benötigen einen eigenen Auftrag.
-5. Die Ergebnisse von Browser-, Export- und Dark-Mode-Tests sowie bekannte Grenzen und Entscheidungen in diesem Dokument aktualisieren.
+Resolve or correctly update each baseline failure, rerun the same targeted suite, add the tests above, and document results. Run formatter, strict-null and relevant type/lint checks. Record actual browser/export/dark-mode results. Coordinate any #1147 issue update separately.
 
-## 5. Konkrete Überarbeitung von #1147
+## 5. Proposed updates to #1147
 
-| Issue-Abschnitt                  | Im Issue konkret ändern / ergänzen                                                                                                                                                               | Referenz     |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
-| Description / Ziel               | DrawNode als wiederverwendbare Routinggeometrie für gemeinsame Segmente definieren; ein Segment darf ohne Zug bestehen.                                                                          | A2–A4, C1–C3 |
-| Characteristics / Lebensdauer    | «Nur mit Zug / automatisch löschen» ersetzen durch Unterscheidung automatisch vs. manuell; keine Halte und keine fachlichen Transitionen.                                                        | A3–A4, C1    |
-| Data model / `BaseNode` / Elbows | `BaseNode` und separates `elbows`-JSON als Entwurf kennzeichnen, nicht als verbindlichen Parallel-Speicher. Eine massgebliche Geometrie, Zuordnung und Migrationspfad zuerst entscheiden.        | B1, F1–F2    |
-| Einzelsection-Aktionen           | Section-spezifisches Entfernen/Umhängen als offene Erweiterung kennzeichnen, bis individuelle Parallelwege modelliert sind. Für gemeinsame Segmentaktionen bestehende Fachoperationen verwenden. | A1–A2, E1–E4 |
-| Ports / Routing                  | Vierseitige Node-kompatible Routerlogik und virtuelle Ports verbindlich machen; 32×32 / 16 px mit POC-Massen abstimmen, nicht ungeprüft übernehmen.                                              | C2           |
-| Candidate-/Handle-UX             | #1334 und #1545 getrennt nachweisen; Kandidaten nicht mit vorhandenem Corridor-Ziehen gleichsetzen. Zustände und Selektion je Ansicht festlegen.                                                 | C4, D6, D8   |
-| Namen, Zeiten, Halte             | Normale Netzgrafik und Corridor-Ansicht getrennt spezifizieren; Corridor: Zugname einmal, keine Fahrzeit.                                                                                        | D7           |
-| Copy/Paste / Duplizieren         | Widerspruch zwischen Akzeptanzkriterien und Implementierungsplan auflösen; gemeinsame Segmentgeometrie und Ressourcen beim Kopieren erhalten.                                                    | E6           |
-| Delete / Undo                    | DrawNode-Löschen verändert Geometrie, nicht automatisch fachliche Sections. Bei fachlicher Löschung Bestätigung und vollständiges Undo festlegen.                                                | C1, E4–E5    |
-| Import/Export / Layout           | Legacy-Migration, Referenzintegrität, Roundtrip, Ausgaben, Auto-Layout und Skalierung ergänzen.                                                                                                  | F1–F4        |
-| Corridor / Ressourcen            | Segment als Einheit, `trackCount` 1/2/4 und Default 2, Gruppengrenzen und Merge-Sperre ergänzen oder auf diesen Plan verweisen.                                                                  | A5–A6, B1–B6 |
+| Issue section              | Proposed update                                                                                                              | Requirements |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| Description / goal         | Define DrawNodes as reusable shared-segment geometry; allow segments without trains.                                         | A2–A4, C1–C3 |
+| Characteristics / lifetime | Replace “only with train / auto-delete” with automatic versus manual lifetime; no business stops or transitions.             | A3–A4, C1    |
+| `BaseNode` / elbows        | Treat inheritance and separate `elbows` JSON as proposals, not a second authoritative store; decide ownership and migration. | B1, F1–F2    |
+| Individual-section actions | Keep section-specific detaching/reattachment open until individual paths are modeled.                                        | A1–A2, E1–E4 |
+| Ports / routing            | Require Node-compatible four-sided routing; check proposed dimensions and SectionHand against the POC.                       | C2           |
+| Candidates / handles       | Validate #1334 and #1545 separately; specify view-specific states and selection.                                             | C4, D6, D8   |
+| Names, times and stops     | Specify normal and Corridor views separately; one name and no travel time in Corridor mode.                                  | D7           |
+| Copy/paste / duplication   | Resolve contradictory issue statements and preserve shared geometry and Resources.                                           | E6           |
+| Delete / undo              | DrawNode deletion changes geometry, not business Sections; require confirmation and complete undo for business deletion.     | C1, E4–E5    |
+| Import/export / layout     | Add migration, reference integrity, roundtrip, exports, auto-layout and scaling.                                             | F1–F4        |
+| Corridor / Resources       | Add segment identity, track counts, group boundaries and merge rejection.                                                    | A5–A6, B1–B6 |
 
-Die Issue-Kommentare nennen `CorridorNode` als Namensvorschlag und zeigen ein alternatives `elbows`-/`intermediateElbows`-Modell. Beides sind Vorschläge, keine im POC nachgewiesenen Beschlüsse. Die im Issue verlinkten internen OSRD-Inhalte wurden für dieses Dokument nicht vorausgesetzt.
+The issue comments suggest `CorridorNode` and an alternative `elbows`/`intermediateElbows` model; these are proposals, not proven POC decisions. Internal OSRD content linked from the issue was not assumed.
 
-## 6. Prüfbefehle und aktuelle Basis
+## 6. Validation commands and baseline
 
-Die folgenden Befehle setzen vorhandene Abhängigkeiten und lokal verfügbares Chrome voraus:
+Requires existing dependencies and local Chrome:
 
 ```bash
 npm run format
 npm run lint:null
 npx tsc --noEmit -p tsconfig.spec.json
-CHROME_BIN=/usr/bin/google-chrome npm test -- --include='src/app/services/data/{undo,copy,resource}.service.spec.ts' --include='src/app/view/editor-main-view/data-views/trainrunsections.view.spec.ts' --watch=false
+CHROME_BIN=/usr/bin/google-chrome npm test -- --include='src/app/services/data/{undo,copy,resource}.service.spec.ts' --include='src/app/view/editor-main-view/data-views/{trainrunsections,transitions}.view.spec.ts' --watch=false
 git diff --check
 ```
 
-Der letzte gezielte Testlauf vom 11.12.2026 endete mit **10 Fehlern bei 156 Tests**. Die Fehler betreffen zwei Corridor-Tests, drei Resource-Tests und fünf Copy-Tests. Ein Teil der Erwartungen bezieht sich auf den früheren Zustand ohne explizite Ressourcen/automatisch erzeugte Segmente; ob darüber hinaus echte Regressionen vorliegen, muss je Fall untersucht werden. `npm run format`, `npm run lint:null` und TypeScript-Spec-Check bestanden im vorangegangenen Arbeitsstand.
+The earlier baseline had 10 failures in 156 tests; the additional Transitions view suite was not part of that run. The transition routing-after-paste failure was separately reproduced on the unchanged `606fb78f` baseline. The later combined run had 11 failures, including those earlier failures. They remain to be classified and resolved before release.
 
-## 7. Fertig, wenn …
+## 7. Definition of done
 
-- [ ] Akzeptanzkriterien A–F sind für den gewählten Lieferumfang geprüft; offene Produktentscheide sind nicht als erledigt ausgegeben.
-- [ ] Dateninvarianten gelten auch ohne aktive Corridor-View, nach Legacy-Migration und bei Fehler-/Abbruchpfaden.
-- [ ] Split/Merge/Umhängen, Copy/Import und Undo erhalten Gleiszahl, Section-Zuordnung und Ressourcen korrekt.
-- [ ] Die gezielten Tests sind grün; nötige Anpassungen an Alt-Tests sind fachlich begründet.
-- [ ] Buttons sind in normalen und dichten Layouts, im Hell-/Dunkelmodus sowie mit Tastatur und Read-only sichtbar und korrekt bedienbar.
-- [ ] Normale Netzgrafik, Corridor-Ansicht, Filter, Culling und SVG-/PNG-Export sind geprüft.
-- [ ] #1147 und allfällige Folgearbeiten sind mit den Verantwortlichen abgestimmt; kein offener Modellkonflikt wird als bereits gelöst dargestellt.
+- [ ] Relevant A–F criteria and product decisions are verified for the chosen scope.
+- [ ] Invariants hold without an active Corridor view, after legacy migration and on error/abort.
+- [ ] Split/merge/reattach, copy/import and undo preserve tracks, Sections and Resources.
+- [ ] Targeted tests are green, with any changed old expectations justified.
+- [ ] Controls are usable in normal/dense layouts, light/dark themes, keyboard and read-only modes.
+- [ ] Normal/Corridor views, filters, culling and SVG/PNG export are checked.
+- [ ] #1147 and follow-up work are agreed with the owners; unresolved model conflicts remain visible.
