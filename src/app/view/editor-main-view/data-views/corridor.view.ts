@@ -393,8 +393,9 @@ export class CorridorView {
     this.hoveredDrawNodeKey = drawNode?.key ?? null;
     this.editorView.trainrunSectionsView.trainrunSectionGroup?.classed(
       "corridor-drawnode-hover",
-      !!drawNode && !this.active,
+      !!drawNode,
     );
+    this.interactionGroup?.classed("corridor-drawnode-hover", !!drawNode);
     this.interactionGroup
       ?.selectAll<SVGGElement, DrawNode>("g.corridor-drawnode")
       .classed("hover", (item) => item.key === this.hoveredDrawNodeKey);
@@ -480,7 +481,7 @@ export class CorridorView {
 
     this.backgroundGroup.attr("display", null);
     this.interactionGroup.attr("display", null);
-    this.drawNodeGroup?.attr("display", "none");
+    this.drawNodeGroup?.attr("display", null);
     this.drawNodePinGroup?.attr("display", null);
     this.handleGroup.attr("display", null);
     this.trackControlGroup.attr("display", null);
@@ -2287,9 +2288,7 @@ export class CorridorView {
       this.setDrawNodeHover(null);
     }
 
-    const drawNodeGroup = this.active
-      ? this.interactionGroup
-      : (this.drawNodeGroup ?? this.interactionGroup);
+    const drawNodeGroup = this.drawNodeGroup ?? this.interactionGroup;
     const join = drawNodeGroup
       .selectAll<SVGGElement, DrawNode>("g.corridor-drawnode")
       .data(drawNodes, (drawNode) => drawNode.key);

@@ -12,6 +12,17 @@ The corridor editor makes shared infrastructure and train paths visible and edit
 - Individual visual routes do not change train times, operational itineraries or capacity.
 - Open decisions below are not completed functionality.
 
+### Current implementation status
+
+| Area                                         | Status                       | Boundary                                                                                                                                                                                 |
+| -------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Segment resources, track counts and topology | Implemented in the POC       | Groups are derived, not persistently identified. Serialization synchronizes and may mutate topology and Resources. See the [data model](./corridor-editor-data-model.md).                |
+| Shared and individual visual routing         | Implemented in the POC       | Sections use subsets of one ordered point list. Visual deviations do not change the business route and can suggest a different route incorrectly.                                        |
+| DrawNode interaction and snap                | Implemented in the POC       | DrawNode areas render behind trains, pins above; a snap preview separates again when dragged away before release. Browser coverage is limited.                                           |
+| Empty/occupied corridors                     | Partially implemented        | Empty corridors can be edited; occupied corridor deletion and reattachment are blocked. Automatic empty-segment cleanup is performed by the corridor view, not by every synchronization. |
+| Copy, import and undo                        | Implemented for tested cases | Existing target geometry and Resource normally win; the automatic-empty geometry exception is described in the data model. Atomicity across every lifecycle is not established.          |
+| #1147 and product readiness                  | Partial / not established    | Candidate states, exact dimensions, mixed selection and per-link labels remain open. Dense layouts, exports, accessibility and production/publishing quality need further validation.    |
+
 ## 2. Terms and data model
 
 | Term                | Meaning                                                                                                                     |
@@ -163,7 +174,7 @@ Train starts/ends at B:                     Branch at B:
 | C8  | Hovering a DrawNode reveals one white, train-coloured pin per assigned Section; a selected train's pin uses the edit colour. Drag a pin out to detach or onto another DrawNode on the same segment to reattach; releasing on the original point keeps the assignment. Detaching the final Section explicitly removes the empty point. |
 | C9  | Dragging a DrawNode moves its assigned trains. Overlapping points on the same real segment preview a merge and separate again when dragged apart before release; release commits the merge. Hover and Delete remove a point only when no train or Section is selected.                                                                |
 | C10 | Legacy DrawNodes without assignments apply to the segment's Sections. Shared points accept newly added Sections; individual points do not. Automatic synchronization preserves empty shared geometry, unlike explicit removal of its final train.                                                                                     |
-| C11 | DrawNodes without an assigned train are displayed and editable in Corridor mode, but not in the normal network editor.                                                                                                                                                                                                                |
+| C11 | DrawNodes without an assigned train are displayed and editable in Corridor mode, but not in the normal network editor. In both modes their semi-transparent areas are behind train paths, while their hover pins remain above.                                                                                                        |
 
 ### D. Display and interaction
 
@@ -187,14 +198,14 @@ Hovered empty segment:      [Node] ╱ [1 2 4] ╱ [Node]  (rotated with line)
 
 ### E. Topology operations and safety
 
-| ID  | Requirement                                                                                                                                                                                                     |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| E1  | Endpoint and internal transition handles allow reattaching an entirely empty Corridor; Corridors containing train Sections have no such handles.                                                                |
-| E2  | Empty Corridor segments may be merged when the resulting connection does not already exist; a handle must not change or delete any train Section.                                                               |
-| E3  | Check all affected source and target segments, including hidden train Sections, before an edit; reject occupied segments with an explanation and no partial changes.                                            |
-| E4  | Deleting a Corridor containing Sections is blocked with an explanation; an entirely empty Corridor can be deleted. Deleting a real Node follows existing business rules.                                        |
-| E5  | Ctrl+Z restores geometry, Node/Section topology, Resources, track count and assignments together. A drag records one undo step on completion; QWERTZ and text input are respected.                              |
-| E6  | Copy/paste and import retain appropriate geometry and track count, remap Node/Section/Resource IDs and are undoable together. Existing target geometry wins; track-count conflicts remain an explicit decision. |
+| ID  | Requirement                                                                                                                                                                                                                                                                        |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E1  | Endpoint and internal transition handles allow reattaching an entirely empty Corridor; Corridors containing train Sections have no such handles.                                                                                                                                   |
+| E2  | Empty Corridor segments may be merged when the resulting connection does not already exist; a handle must not change or delete any train Section.                                                                                                                                  |
+| E3  | Check all affected source and target segments, including hidden train Sections, before an edit; reject occupied segments with an explanation and no partial changes.                                                                                                               |
+| E4  | Deleting a Corridor containing Sections is blocked with an explanation; an entirely empty Corridor can be deleted. Deleting a real Node follows existing business rules.                                                                                                           |
+| E5  | Ctrl+Z restores geometry, Node/Section topology, Resources, track count and assignments together. A drag records one undo step on completion; QWERTZ and text input are respected.                                                                                                 |
+| E6  | Copy/paste and import retain appropriate geometry and track count, remap Node/Section/Resource IDs and are undoable together. Existing target geometry wins; an automatic segment without DrawNodes may accept copied geometry. Track-count conflicts remain an explicit decision. |
 
 ### F. Persistence, display and quality
 

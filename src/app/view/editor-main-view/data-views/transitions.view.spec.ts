@@ -282,10 +282,23 @@ describe("Transitions-View", () => {
     });
     expect(editorView.corridorView.getRoutingPort(node, port)).toBe(port);
     dataService.setTopologyData({corridorSegments: []});
+    const originalSectionIds = new Set(
+      trainrunSectionService.getTrainrunSections().map((section) => section.getId()),
+    );
 
     copyService.insertCopiedNetzgrafik();
 
-    expect(editorView.corridorView.getRoutingPort(node, port)).not.toBe(port);
+    const copiedSections = trainrunSectionService
+      .getTrainrunSections()
+      .filter((section) => !originalSectionIds.has(section.getId()));
+    expect(
+      copiedSections.some(
+        (section) =>
+          section.getSourceNodeId() === 0 &&
+          section.getTargetNodeId() === 1 &&
+          section.getRoutedPath() !== null,
+      ),
+    ).toBeTrue();
     subscription.unsubscribe();
   });
 
@@ -318,7 +331,7 @@ describe("Transitions-View", () => {
           .every((id, i) => id === i),
       );
     expect(matching.length).toBe(1);
-    expect(matching[0].drawNodes).toEqual([{x: 350, y: 300}]);
+    expect(matching[0].drawNodes).toEqual([{x: 350, y: 300, trainrunSectionIds: [0, 3]}]);
     const sections = trainrunSectionService
       .getTrainrunSections()
       .filter((section) =>

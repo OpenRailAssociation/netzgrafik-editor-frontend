@@ -18,14 +18,14 @@ Geometry:      [Node A] ═════ ◇ D1 ═════ ◇ D2 ═══�
 
 The drawing is symbolic, not a prescribed crossing or spacing. A segment may contain **no trains**. Stored DrawNode order follows stored endpoints, not travel direction; a train in the opposite direction traverses the points in reverse.
 
-| Component       | Business responsibility                                                                    | Drawing responsibility                                                      |
-| --------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| Real Node       | Operational point with saved ports, business transitions and optional stops.               | Segment and Section endpoint; routing respects the visible connection side. |
-| CorridorSegment | Undirected Node pair with shared geometry, Section assignments and its own track Resource. | Ordered intermediate points; multiple trains share the route.               |
-| DrawNode        | Geometry point within a segment, not a business Node.                                      | Four-sided virtual routing node with temporary ports and transitions.       |
-| TrainrunSection | Business section between real Nodes, including train and time data.                        | One continuous visual path assembled from routed segment points.            |
-| Section router  | Existing connection and transition rules.                                                  | Routes links between real/virtual nodes and through DrawNodes.              |
-| Corridor view   | Interaction with the shared path.                                                          | Derives groups, bands, handles, buttons and temporary routing assignments.  |
+| Component       | Business responsibility                                                                           | Drawing responsibility                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Real Node       | Operational point with saved ports, business transitions and optional stops.                      | Segment and Section endpoint; routing respects the visible connection side. |
+| CorridorSegment | Undirected Node pair with segment-owned geometry, Section assignments and its own track Resource. | Ordered intermediate points; each Section uses its assigned subset.         |
+| DrawNode        | Geometry point within a segment, not a business Node.                                             | Four-sided virtual routing node with temporary ports and transitions.       |
+| TrainrunSection | Business section between real Nodes, including train and time data.                               | One continuous visual path assembled from routed segment points.            |
+| Section router  | Existing connection and transition rules.                                                         | Routes links between real/virtual nodes and through DrawNodes.              |
+| Corridor view   | Interaction with the shared path.                                                                 | Derives groups, bands, handles, buttons and temporary routing assignments.  |
 
 Virtual ports and transitions are **layout only**: they do not save business Sections or transitions, or change stops or times. Topology edits involving real Nodes still follow business split/merge rules.
 
@@ -60,7 +60,7 @@ Entry and exit can use any side; neighboring geometry and router rules determine
 
 ## Interactions
 
-In the normal editor, drag a train line to create an individual point or join an existing point on the same segment. Hover a DrawNode to reveal white, train-coloured pins; the selected train's pin uses the edit colour. Drag a pin away to detach that train or onto another point to reattach it. DrawNode areas are behind train lines, pins above them; trainless points appear only in Corridor mode. A display filter hides DrawNodes without changing routes. In Corridor mode the corridor overlay is above train paths.
+In the normal editor, drag a train line to create an individual point or join an existing point on the same segment. Hover a DrawNode to reveal white, train-coloured pins; the selected train's pin uses the edit colour. Drag a pin away to detach that train or onto another point to reattach it. In both modes DrawNode areas are behind train lines, pins above them; trainless points appear only in Corridor mode. A display filter hides DrawNodes without changing routes. In Corridor mode the corridor bands are above train paths.
 
 ### Shape a shared route
 
@@ -101,7 +101,7 @@ Selected empty Corridors show endpoint and hexagonal internal transition handles
 | Reversed endpoints or travel                      | Traverse points in the right order; keep sides and assignment consistent.     |
 | Dense ports or neighboring DrawNodes              | Stable ordering; do not overwrite real Node ports.                            |
 | Segment without trains                            | Keep manually defined geometry editable without creating a train.             |
-| Last DrawNode removed                             | Restore normal routing; do not leave a business Section behind.               |
+| Last DrawNode removed                             | Restore normal routing; do not create or delete a business Section.           |
 | Branch, train start/end or differing track counts | Split groups without changing business trains.                                |
 | Short or dense segment                            | Controls must not obscure Nodes or each other; fallback remains attributable. |
 | Zoom, filters, read-only and export               | Respect filters, prevent read-only edits and fully render exports.            |

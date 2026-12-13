@@ -70,12 +70,20 @@ describe("NetzgrafikDefault", () => {
     expect(JSON.stringify(inputDto, null, 2)).toEqual(JSON.stringify(outputJson, null, 2));
   });
 
-  it("should load and serialize demo netzgrafikDto (complete variant) without changes", () => {
+  it("should preserve demo data and persist generated corridor topology", () => {
     const inputDto = NetzgrafikDefault.getNetzgrafikDemoStandaloneGithub();
 
     dataService.loadNetzgrafikDto(inputDto);
 
-    const outputJson = dataService.getNetzgrafikDto();
-    expect(JSON.stringify(inputDto, null, 2)).toEqual(JSON.stringify(outputJson, null, 2));
+    const output = dataService.getNetzgrafikDto();
+    expect(inputDto).toEqual({
+      ...output,
+      resources: inputDto.resources,
+      topology: inputDto.topology,
+    });
+    inputDto.resources.forEach((resource) => expect(output.resources).toContain(resource));
+    expect(output.topology.corridors.length).toBeGreaterThan(0);
+    dataService.loadNetzgrafikDto(structuredClone(output));
+    expect(dataService.getNetzgrafikDto()).toEqual(output);
   });
 });

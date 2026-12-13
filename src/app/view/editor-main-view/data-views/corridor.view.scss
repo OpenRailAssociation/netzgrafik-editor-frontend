@@ -47,6 +47,10 @@
   pointer-events: none;
 }
 
+::ng-deep g.corridor-editor-interaction.corridor-drawnode-hover path.corridor-hit-area {
+  pointer-events: none;
+}
+
 ::ng-deep path.corridor-hit-area:hover {
   fill: $COLOR_Edit;
   fill-opacity: 0.25;

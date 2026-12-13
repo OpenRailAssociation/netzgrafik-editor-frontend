@@ -112,7 +112,14 @@ describe("ResourceService", () => {
       }
       expect(res.getId()).toBe(n.getResourceId());
     });
-    expect(allNodeResourceIds.length).toBe(resourceService.getResources().length);
+    expect(new Set(allNodeResourceIds).size).toBe(nodeService.getNodes().length);
+    const corridorIds = dataService.getTopologyData().corridorSegments.map((s) => s.resourceId);
+    expect(
+      resourceService
+        .getResources()
+        .map((resource) => resource.getId())
+        .sort((a, b) => a - b),
+    ).toEqual([...allNodeResourceIds, ...corridorIds].sort((a, b) => a - b));
   });
 
   it("creates independent two-track resources and assigns every section to a corridor segment", () => {
@@ -237,7 +244,7 @@ describe("ResourceService", () => {
     const migrated = dataService.getNetzgrafikDto();
     const segments = migrated.topology.corridors.flatMap((corridor) => corridor.corridorSegments);
     expect(segments.length).toBe(2);
-    expect(segments[0].drawNodes).toEqual([{x: 50, y: 20}]);
+    expect(segments[0].drawNodes).toEqual([{x: 50, y: 20, trainrunSectionIds: []}]);
     expect(new Set(segments.map((segment) => segment.resourceId)).size).toBe(2);
     expect(
       segments.every(
@@ -256,15 +263,32 @@ describe("ResourceService", () => {
     expect(res001.getId()).toBe(resourceService.getResource(res001.getId()).getId());
     expect(res002.getId()).toBe(resourceService.getResource(res002.getId()).getId());
     expect(res003.getId()).toBe(resourceService.getResource(res003.getId()).getId());
-    expect(nodeService.getNodes().length + 3).toBe(resourceService.getResources().length);
+    const linkedCount =
+      nodeService.getNodes().length + dataService.getTopologyData().corridorSegments.length;
+    expect(linkedCount + 3).toBe(resourceService.getResources().length);
     dataService.ensureAllResourcesLinkedToNetzgrafikObjects();
-    expect(nodeService.getNodes().length).toBe(resourceService.getResources().length);
+    expect(linkedCount).toBe(resourceService.getResources().length);
+    [res001, res002, res003].forEach((resource) =>
+      expect(resourceService.getResource(resource.getId())).toBeUndefined(),
+    );
   });
 
   it("test - delete node", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const nodeOfInterest = nodeService.getNodes()[1];
     nodeService.deleteNode(nodeOfInterest.getId());
-    expect(nodeService.getNodes().length).toBe(resourceService.getResources().length);
+    expect(
+      dataService
+        .getTopologyData()
+        .corridorSegments.some(
+          (segment) =>
+            segment.sourceNodeId === nodeOfInterest.getId() ||
+            segment.targetNodeId === nodeOfInterest.getId(),
+        ),
+    ).toBeFalse();
+    expect(resourceService.getResource(nodeOfInterest.getResourceId())).toBeUndefined();
+    expect(resourceService.getResources().length).toBe(
+      nodeService.getNodes().length + dataService.getTopologyData().corridorSegments.length,
+    );
   });
 });

@@ -1,6 +1,6 @@
 # Corridor editor: data model
 
-> This document describes the POC's JSON and internal model, plus target invariants and known limitations. It is not a production-readiness claim.
+> This describes the current POC, not a production-readiness claim. DTO fields and synchronization are implemented in [business.data.structures.ts](../src/app/data-structures/business.data.structures.ts) and [data.service.ts](../src/app/services/data/data.service.ts).
 > [Requirements](./corridor-editor.md) · [Roadmap](./corridor-editor-implementation.md) · [Routing and UX](./corridor-editor-routing-ux.md)
 
 ## 1. Overview
@@ -50,7 +50,7 @@ erDiagram
     TRAINRUN ||--o{ TRAINRUN_SECTION : contains
 ```
 
-The diagram states target cardinalities after a completed operation or migration. Optional DTO fields support older files and do not mean a fully synchronized segment should lack its Resource or Section assignments.
+The diagram describes intended cardinalities for synchronized, valid data, not a schema validator. The DTO permits missing Resource and Section references for compatibility; normalization supplies them. The editor uses an unordered endpoint pair as its key, but this alone is not proof that arbitrary imported duplicate pairs are rejected by every data path.
 
 ## 3. JSON representation
 
@@ -93,9 +93,9 @@ This example shows only the relevant fields. IDs 10, 15, 20 and 101–104 must r
 }
 ```
 
-Two tracks do not imply `capacity: 2`; the value shown is just an independent Resource field. A manually planned segment without trains has `"trainrunSectionIds": []`. The saved endpoint order determines the DrawNode order, not the train's travel direction. A train travelling in reverse traverses those points in reverse order.
+Two tracks do not imply `capacity: 2`; the value shown is just an independent Resource field. A manually planned segment without trains has `"trainrunSectionIds": []`. Normalization orders endpoints by Node ID and reverses the DrawNode sequence when needed. A train travelling in reverse traverses its assigned points in reverse order.
 
-Each DrawNode's `trainrunSectionIds` specifies the Sections using it. Missing IDs in older files mean all Sections on that segment. Missing `shared` means true: new Sections automatically join shared DrawNodes, but previously excluded Sections remain excluded. An individual-created DrawNode has `shared: false`; it does not gain new Sections and is removed when its last Section is removed. Automatic synchronization preserves empty shared DrawNodes, but explicitly dragging the final train out deletes the empty DrawNode, shared or individual. The model supports different subsets of the segment's ordered points, not arbitrary independently ordered paths or parallel segment identities.
+Each DrawNode's `trainrunSectionIds` specifies the Sections using it. Missing IDs in older files mean all Sections on that segment; synchronization writes the current, sorted IDs. Missing `shared` is treated like true: newly associated Sections join shared DrawNodes, but previously excluded Sections remain excluded. An individual-created DrawNode has `shared: false`; it does not gain new Sections and is removed when its last Section is removed. Automatic synchronization preserves empty shared DrawNodes, but explicitly dragging the final train out deletes the empty DrawNode, shared or individual. Overlap merging unions the assignments; the result is shared if either point was shared. The model supports different subsets of the segment's ordered points, not arbitrary independently ordered paths or parallel segment identities.
 
 Saved filter settings may contain optional `filterDrawNodes`; missing or false shows DrawNodes and true hides them. This is a display setting and does not change topology or routing.
 
@@ -119,7 +119,7 @@ A direct segment is identified by its unordered endpoint pair. An indirect conne
 ### Creation and deletion
 
 - An existing Section can cause a missing automatic segment to be created, with its own default two-track Resource.
-- A manually created or edited segment can remain with zero Sections. An exclusively automatic segment may be removed when its last Section is removed.
+- A manually created or edited segment can remain with zero Sections. The corridor view filters out an automatic segment with no Sections when rebuilding its corridors; synchronization alone does not perform that filter.
 - Deleting a DrawNode removes only geometry. Corridor deletion is blocked if any selected segment carries a Section; empty segments can be removed. Deleting a real Node follows existing business rules.
 
 ### Split, merge and reattachment
@@ -131,19 +131,19 @@ A direct segment is identified by its unordered endpoint pair. An indirect conne
                                   ^ independent resource
 ```
 
-The target split preserves track count and assigns independent Resources; a real Node also splits affected train Sections. Corridor handles may reattach or merge empty corridors, but must reject occupied source or destination segments. Explicitly changing train Sections through those handles is deferred.
+The implemented split copies the track count to independent Resources; inserting a real Node also splits affected train Sections. Corridor handles may reattach empty corridors, but reject occupied source or destination segments and existing target connections. Explicitly changing train Sections through those handles is deferred.
 
 ### Copy, import and undo
 
-Copy and import preserve applicable geometry and track counts while remapping Node, Section and Resource IDs. Partial copies retain only selected Section assignments and discard individual DrawNodes with no remaining assignment. Copied segments must not accidentally reference Resources in the destination network. Existing direct target geometry wins; the behavior for conflicting track counts is an open product decision.
+Copy and import remap Node and Section IDs and create independent Resources for new segments. Partial copies retain only copied Section assignments and discard individual DrawNodes with no remaining assignment. Existing target geometry and its Resource win; an automatic segment without DrawNodes can accept copied geometry. For an existing segment, its track count currently wins as well; whether that is the desired conflict policy remains open.
 
-Undo must restore Nodes, Sections, segment geometry, origin, Resources and assignments together. Dragging records one completed action. Repeated save/snapshot reads should not produce business changes; the current synchronization side effect remains a documented risk in the [roadmap](./corridor-editor-implementation.md).
+Undo snapshots include Nodes, Sections, segment geometry, origin, Resources and assignments. Completed drags are recorded as one action in the tested flows. `getNetzgrafikDto()` synchronizes before serialization: it can create missing segments and Resources, update assignments and remove unused individual points. It is therefore not a pure read. `setTopologyData()` also synchronizes and removes previously referenced segment Resources that are no longer used by a segment or Node. These side effects and intermediate states remain design risks; test success is not a general transaction guarantee.
 
 ## 6. Migration and compatibility
 
-The reader accepts both the new nested form and older `topology.corridors` arrays whose entries are direct segment records. An older grouped path may contain `pathPoints` with real Node IDs. It is expanded into direct segments; if one legacy Resource spans several resulting segments, the additional segments receive independent Resources with the same track count. Files without topology are also accepted, and missing segment resources use the current default.
+The reader accepts both the nested form and older `topology.corridors` arrays whose entries are direct segment records. An older grouped path may contain `pathPoints` with real Node IDs. It is expanded into direct segments; if one legacy Resource spans several resulting segments, the additional segments receive independent Resources with the same track count. Files without topology are accepted. A segment without a Resource reference receives a two-track Resource; an explicit reference to a missing Resource or one without `trackCount` is an error, not a default. Explicit track counts other than 1, 2 or 4 are rejected.
 
-New output uses `corridors[].corridorSegments`, not legacy flat entries or `pathPoints`. The segment's optional `manual`, `resourceId` and `trainrunSectionIds`, and Resource's optional `trackCount`, exist for compatibility; the desired post-synchronization invariants are stricter.
+New output uses `corridors[].corridorSegments`, not legacy flat entries or `pathPoints`. On synchronized output, segment Resource and Section references and per-DrawNode Section IDs are populated; `manual` and `shared` remain optional. Resources belonging to ordinary Nodes may omit `trackCount`.
 
 ```text
 Legacy: topology.corridors[] → segment or pathPoints
@@ -159,14 +159,14 @@ Each Section uses the DrawNodes assigned to it on the segment. For each DrawNode
 
 A hovered DrawNode shows per-train pins for detaching a train or moving it between DrawNodes on the same real segment. Dragging the DrawNode itself can merge it with another DrawNode on that segment; the merge is previewed live and committed on release.
 
-In the normal editor trainless points are hidden and DrawNode areas are behind train paths, while their hover pins remain above. DrawNode areas remain semi-transparent in both modes. In Corridor mode the corridor overlay is above the train paths and trainless points remain available for planning. The display filter hides DrawNodes without changing the route.
+In both modes semi-transparent DrawNode areas are behind train paths, while their hover pins remain above. In the normal editor trainless points are hidden. In Corridor mode the corridor bands remain above the train paths and trainless points remain available for planning. The display filter hides DrawNodes without changing the route.
 
 Track controls are visible on the hovered segment and on every segment of a selected Corridor. Changing a selected Corridor's control changes all of its segments as one action; if that merges adjacent Corridors, selection moves to the resulting Corridor. All controls are hidden while a DrawNode is dragged. See the [routing and UX sketches](./corridor-editor-routing-ux.md) for diagrams and edge cases.
 
 ## 8. Validation and open questions
 
-- Verify new nested JSON and old flat/grouped input with multiple Sections, reverse directions, empty/manual segments and independent Resources.
-- Verify split/merge, track-count changes, copy/import, undo, repeated serialization, filters and full-render exports.
+- Automated tests cover nested/legacy data, assignments, copy/import, undo and routing; they do not prove all combinations.
+- Verify split/merge, track-count changes, repeated serialization, filters and full-render exports for representative production networks.
 - Verify that the derived JSON grouping matches the editor grouping after branches, train starts/ends and track changes.
 - Confirm treatment of independently ordered routes, parallel direct segments, copy/import track conflicts, auto-layout and scaling.
 - #1147 proposes some different lifetime and per-train geometry rules; reconcile it with [the issue matrix](./corridor-editor-implementation.md#5-proposed-updates-to-1147).

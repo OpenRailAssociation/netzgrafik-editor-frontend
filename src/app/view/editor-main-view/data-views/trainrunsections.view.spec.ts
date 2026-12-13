@@ -218,8 +218,16 @@ describe("TrainrunSection-View", () => {
     editorView.initView();
 
     const trainGroup = root.select<SVGGElement>("g.TrainrunSectionsView").node();
+    const drawNodeGroup = root.select<SVGGElement>("g.corridor-editor-drawnodes").node();
+    const pinGroup = root.select<SVGGElement>("g.corridor-editor-drawnode-pins").node();
     const bandGroup = root.select<SVGGElement>("g.corridor-editor-background").node();
     const interactionGroup = root.select<SVGGElement>("g.corridor-editor-interaction").node();
+    expect(
+      drawNodeGroup.compareDocumentPosition(trainGroup) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      trainGroup.compareDocumentPosition(pinGroup) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(
       trainGroup.compareDocumentPosition(bandGroup) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -2254,6 +2262,15 @@ describe("TrainrunSection-View", () => {
       expect(
         trainGroup.node().compareDocumentPosition(pin) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
+      view["active"] = true;
+      view["renderDrawNodes"]();
+      expect(svg.querySelector("g.corridor-editor-drawnodes g.corridor-drawnode")).not.toBeNull();
+      expect(svg.querySelector("g.corridor-editor-interaction g.corridor-drawnode")).toBeNull();
+      expect(view["interactionGroup"].classed("corridor-drawnode-hover")).toBeTrue();
+      expect(
+        editorView.trainrunSectionsView.trainrunSectionGroup.classed("corridor-drawnode-hover"),
+      ).toBeTrue();
+      view["active"] = false;
       expect(pin.getAttribute("stroke")).not.toBe("var(--COLOR_Edit)");
       spyOn(sections[0].getTrainrun(), "selected").and.returnValue(true);
       view["renderDrawNodes"]();
@@ -3344,6 +3361,8 @@ describe("TrainrunSection-View", () => {
 
   it("undoes corridor edits with Ctrl+Z from the editor toolbar, but not text inputs or readonly variants", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    undoService.recordCurrentVersion();
+    const initialTopology = structuredClone(dataService.getTopologyData());
     const view = editorView.corridorView;
     const writable = spyOn(
       editorView.trainrunSectionPreviewLineView,
@@ -3387,7 +3406,7 @@ describe("TrainrunSection-View", () => {
     document.body.dispatchEvent(
       new KeyboardEvent("keydown", {key: "z", code: "KeyZ", ctrlKey: true, bubbles: true}),
     );
-    expect(dataService.getTopologyData().corridorSegments).toEqual([]);
+    expect(dataService.getTopologyData()).toEqual(initialTopology);
     window.removeEventListener("keydown", view["onKeyDown"], true);
   });
 

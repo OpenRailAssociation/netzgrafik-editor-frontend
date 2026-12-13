@@ -348,7 +348,17 @@ export class DataService implements OnDestroy {
   }
 
   setTopologyData(topology: CorridorSegmentTopologyDto) {
+    const previousResourceIds = this.topologyData.corridorSegments.flatMap((segment) =>
+      segment.resourceId === undefined ? [] : [segment.resourceId],
+    );
     this.synchronizeCorridorTopology(topology, false);
+    const usedResourceIds = new Set([
+      ...this.nodeService.getNodes().map((node) => node.getResourceId()),
+      ...this.topologyData.corridorSegments.map((segment) => segment.resourceId),
+    ]);
+    previousResourceIds
+      .filter((id) => !usedResourceIds.has(id))
+      .forEach((id) => this.resourceService.deleteResource(id, false));
   }
 
   private synchronizeCorridorTopology(
@@ -605,8 +615,17 @@ export class DataService implements OnDestroy {
           trainrunSectionIds: [],
           drawNodes: corridor.drawNodes.map(({x, y}) => ({x, y})),
         });
-      } else if (corridor.manual && !previous.manual) {
-        merged.set(key, {...previous, manual: true});
+      } else {
+        const importDrawNodes =
+          !previous.manual && previous.drawNodes.length === 0 && corridor.drawNodes.length > 0;
+        if (importDrawNodes) importedNodes.set(key, corridor.drawNodes);
+        if (importDrawNodes || (corridor.manual && !previous.manual)) {
+          merged.set(key, {
+            ...previous,
+            ...(corridor.manual ? {manual: true} : {}),
+            ...(importDrawNodes ? {drawNodes: corridor.drawNodes.map(({x, y}) => ({x, y}))} : {}),
+          });
+        }
       }
     });
     this.setTopologyData({corridorSegments: [...merged.values()]});
