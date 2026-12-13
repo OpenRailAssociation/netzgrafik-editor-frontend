@@ -4,6 +4,8 @@
 
 This document compares [#1147: Draw (elbow) nodes](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/issues/1147) with [PR #1614](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/pull/1614), at branch commit `955f68ea`. It includes the issue body and its two public comments as available on 11 December 2026. Issue comments and implementation sketches are **proposals**, not decisions. Content behind the issue's internal OSRD links was not reviewed.
 
+**Later scope change:** Corridor reattachment handles are restricted to empty Corridors and cannot target occupied segments; deletion of a Corridor containing train Sections is blocked. The comparison below describes the earlier commit; see [the German planning assessment](./fahrplanplanung-korridore-bewertung.md) for the updated direction.
+
 The aim is to identify how the approaches can fit together, which wording or acceptance criteria would need to be reconsidered **if the shared-corridor approach is chosen**, and which decisions must remain open. Neither approach is assumed to be the final product design. This document does not modify #1147 or approve the PR for production.
 
 Related branch documents: [requirements](./corridor-editor.md), [data model](./corridor-editor-data-model.md), [routing and UX](./corridor-editor-routing-ux.md), [POC](./corridor-editor-poc.md) and [implementation roadmap](./corridor-editor-implementation.md).

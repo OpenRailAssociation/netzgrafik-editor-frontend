@@ -37,6 +37,98 @@ describe("virtual trainrun-section routing", () => {
   const targetPort = createPort(PortAlignment.Left);
   const drawNode = new Vec2D(160, 80);
 
+  it("routes free diagonal corridors from the appropriate centered node sides", () => {
+    const cases = [
+      {
+        center: new Vec2D(400, 180),
+        sourceSide: PortAlignment.Right,
+        targetSide: PortAlignment.Left,
+      },
+      {
+        center: new Vec2D(-400, 180),
+        sourceSide: PortAlignment.Left,
+        targetSide: PortAlignment.Right,
+      },
+      {
+        center: new Vec2D(180, 400),
+        sourceSide: PortAlignment.Bottom,
+        targetSide: PortAlignment.Top,
+      },
+      {
+        center: new Vec2D(180, -400),
+        sourceSide: PortAlignment.Top,
+        targetSide: PortAlignment.Bottom,
+      },
+    ];
+    cases.forEach(({center, sourceSide, targetSide}) => {
+      const end = createNode(center);
+      const route = CorridorRouter.routeFreeCorridor(source, end, [], false).linkPaths[0];
+      const index = (side: PortAlignment) =>
+        side === PortAlignment.Top || side === PortAlignment.Bottom
+          ? NODE_MIN_WIDTH / (2 * NODE_PIN_SPAN) - 0.5
+          : (NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT) / (2 * NODE_PIN_SPAN) - 0.5;
+      const start = SimpleTrainrunSectionRouter.getPortPositionForTrainrunSectionRouting(
+        source,
+        createPort(sourceSide, index(sourceSide)),
+      );
+      const finish = SimpleTrainrunSectionRouter.getPortPositionForTrainrunSectionRouting(
+        end,
+        createPort(targetSide, index(targetSide)),
+      );
+      expect(route[0]).toEqual(start);
+      expect(route[route.length - 1]).toEqual(finish);
+      expect(route.length).toBeGreaterThan(2);
+      if (sourceSide === PortAlignment.Left || sourceSide === PortAlignment.Right) {
+        expect(route[1].getY()).toBe(start.getY());
+      } else {
+        expect(route[1].getX()).toBe(start.getX());
+      }
+    });
+  });
+
+  it("routes free corridors through multiple virtual nodes in either direction and style", () => {
+    const end = createNode(new Vec2D(600, 300));
+    const waypoints = [
+      {position: new Vec2D(180, 0), width: 96, height: 36},
+      {position: new Vec2D(400, 300), width: 128, height: 64},
+    ];
+    for (const orthogonal of [false, true]) {
+      for (const reverse of [false, true]) {
+        const nodes = reverse ? [...waypoints].reverse() : waypoints;
+        const route = CorridorRouter.routeFreeCorridor(
+          reverse ? end : source,
+          reverse ? source : end,
+          nodes,
+          orthogonal,
+        );
+        expect(route.linkPaths.length).toBe(3);
+        expect(route.transitionPaths.length).toBe(2);
+        nodes.forEach((node, index) => {
+          const incoming = route.linkPaths[index].at(-1);
+          const outgoing = route.linkPaths[index + 1][0];
+          for (const point of [incoming, outgoing]) {
+            const dx = Math.abs(point.getX() - node.position.getX());
+            const dy = Math.abs(point.getY() - node.position.getY());
+            expect(
+              (dx === node.width / 2 + NODE_EDGE_WIDTH && dy <= node.height / 2) ||
+                (dy === node.height / 2 + NODE_EDGE_WIDTH && dx <= node.width / 2),
+            ).toBeTrue();
+          }
+        });
+        if (orthogonal) {
+          expect(
+            route.linkPaths.every((path) =>
+              path.slice(1).every((point, index) => {
+                const previous = path[index];
+                return previous.getX() === point.getX() || previous.getY() === point.getY();
+              }),
+            ),
+          ).toBeTrue();
+        }
+      }
+    }
+  });
+
   it("uses the same trainrun router to connect virtual node ports", () => {
     const virtualNode: TrainrunSectionRoutingNode = {
       ...createNode(drawNode),

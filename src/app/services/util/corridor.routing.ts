@@ -3,6 +3,8 @@ import {
   NODE_MIN_WIDTH,
   NODE_PIN_SPAN,
   NODE_TEXT_AREA_HEIGHT,
+  TRAINRUN_SECTION_PORT_SPAN_HORIZONTAL,
+  TRAINRUN_SECTION_PORT_SPAN_VERTICAL,
 } from "../../view/rastering/definitions";
 import {PortAlignment} from "../../data-structures/technical.data.structures";
 import {TrainrunSection} from "../../models/trainrunsection.model";
@@ -106,6 +108,67 @@ export class CorridorRouter {
       this.createDefaultWaypoints(sourceNode, targetNode, waypoints),
       useOrthogonal,
     ).path;
+  }
+
+  static routeFreeCorridor(
+    sourceNode: TrainrunSectionRoutingNode,
+    targetNode: TrainrunSectionRoutingNode,
+    intermediateNodes: Array<{position: Vec2D; width: number; height: number}>,
+    useOrthogonal: boolean,
+  ): CorridorRouteParts {
+    const positions = [
+      this.getNodeCenter(sourceNode),
+      ...intermediateNodes.map((node) => node.position),
+      this.getNodeCenter(targetNode),
+    ];
+    const waypoints = intermediateNodes.map((node, index): VirtualRoutingWaypoint => {
+      const incomingAlignment = this.getPortAlignment(node.position, positions[index]);
+      const outgoingAlignment = this.getPortAlignment(node.position, positions[index + 2]);
+      const geometry = this.createVirtualNode({
+        ...node,
+        incomingAlignment,
+        outgoingAlignment,
+        incomingPortIndex: 0,
+        outgoingPortIndex: 0,
+      });
+      return {
+        ...node,
+        incomingAlignment,
+        outgoingAlignment,
+        incomingPortIndex: this.getCenteredPortIndex(geometry, incomingAlignment),
+        outgoingPortIndex: this.getCenteredPortIndex(geometry, outgoingAlignment),
+      };
+    });
+    const sourceAlignment = this.getPortAlignment(positions[0], positions[1]);
+    const targetAlignment = this.getPortAlignment(
+      positions[positions.length - 1],
+      positions[positions.length - 2],
+    );
+    return this.routeThroughVirtualNodesWithParts(
+      sourceNode,
+      this.createVirtualPort(
+        sourceAlignment,
+        this.getCenteredPortIndex(sourceNode, sourceAlignment),
+      ),
+      targetNode,
+      this.createVirtualPort(
+        targetAlignment,
+        this.getCenteredPortIndex(targetNode, targetAlignment),
+      ),
+      waypoints,
+      useOrthogonal,
+    );
+  }
+
+  private static getCenteredPortIndex(
+    node: TrainrunSectionRoutingNode,
+    alignment: PortAlignment,
+  ): number {
+    return alignment === PortAlignment.Top || alignment === PortAlignment.Bottom
+      ? node.getNodeWidth() / (2 * TRAINRUN_SECTION_PORT_SPAN_VERTICAL) - 0.5
+      : (node.getNodeHeight() - node.getNodeTextAreaHeight()) /
+          (2 * TRAINRUN_SECTION_PORT_SPAN_HORIZONTAL) -
+          0.5;
   }
 
   static routeThroughVirtualNodesWithParts(

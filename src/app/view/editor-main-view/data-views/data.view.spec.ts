@@ -154,6 +154,7 @@ describe("Editor-DataView", () => {
       undefined,
       positionTransformationService,
       autoLayoutService,
+      logService,
     );
 
     new EditorView(

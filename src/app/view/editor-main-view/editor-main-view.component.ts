@@ -45,6 +45,7 @@ import {ViewportCullService} from "../../services/ui/viewport.cull.service";
 import {VersionControlService} from "../../services/data/version-control.service";
 import {PositionTransformationService} from "../../services/util/position.transformation.service";
 import {AutoLayoutService} from "../../services/util/auto-layout.service";
+import {LogService} from "../../logger/log.service";
 
 @Component({
   selector: "sbb-editor-main-view",
@@ -83,6 +84,7 @@ export class EditorMainViewComponent implements AfterViewInit, OnDestroy {
     private versionControlService: VersionControlService,
     positionTransformationService: PositionTransformationService,
     autoLayoutService: AutoLayoutService,
+    private logService: LogService,
   ) {
     this.editorView = new EditorView(
       this,
@@ -115,6 +117,10 @@ export class EditorMainViewComponent implements AfterViewInit, OnDestroy {
     this.uiInteractionService.moveNetzgrafikEditorViewFocalPointObservable
       .pipe(takeUntil(this.destroyed))
       .subscribe((center: Vec2D) => this.moveNetzgrafikEditorViewFocalPoint(center));
+  }
+
+  showWarning(message: string) {
+    this.logService.warn(message);
   }
 
   @HostListener("window:resize", [])

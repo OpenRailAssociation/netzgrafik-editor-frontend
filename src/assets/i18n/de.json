@@ -183,13 +183,17 @@
       "editor-main-view": {
         "corridor": {
           "track-count-title": "Maximale Anzahl Gleise auf dem Segment",
+          "edit": {
+            "occupied": "Dieser Korridor wird von Zügen genutzt. Ändere zuerst die Zugläufe, bevor du seine Enden änderst oder ihn löschst."
+          },
           "delete": {
             "title": "Korridor löschen",
             "confirm": "Sollen die ausgewählten Korridorsegmente und alle zugehörigen Zuglaufabschnitte gelöscht werden?",
             "changed": "Der Korridor wurde geändert. Bitte versuche erneut, ihn zu löschen."
           },
           "reattach": {
-            "same-node": "Die beiden Enden eines Korridorsegments müssen unterschiedliche Knoten sein."
+            "same-node": "Die beiden Enden eines Korridorsegments müssen unterschiedliche Knoten sein.",
+            "target-exists": "Auf der Zielverbindung besteht bereits ein Korridor. Seine Geometrie und Eigenschaften wurden nicht verändert."
           }
         }
       },

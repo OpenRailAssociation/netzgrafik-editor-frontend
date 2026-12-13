@@ -183,13 +183,17 @@
       "editor-main-view": {
         "corridor": {
           "track-count-title": "Nombre maximal de voies sur le segment",
+          "edit": {
+            "occupied": "Ce corridor est utilisé par des trains. Modifiez d'abord les parcours avant de changer ses extrémités ou de le supprimer."
+          },
           "delete": {
             "title": "Supprimer le corridor",
             "confirm": "Supprimer les segments de corridor sélectionnés et toutes leurs sections de parcours de train ?",
             "changed": "Le corridor a été modifié. Veuillez réessayer de le supprimer."
           },
           "reattach": {
-            "same-node": "Les deux extrémités d'un segment de corridor doivent être des nœuds différents."
+            "same-node": "Les deux extrémités d'un segment de corridor doivent être des nœuds différents.",
+            "target-exists": "Un corridor existe déjà sur la liaison cible. Sa géométrie et ses propriétés n'ont pas été modifiées."
           }
         }
       },

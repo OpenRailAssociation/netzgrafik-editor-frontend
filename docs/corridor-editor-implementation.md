@@ -2,6 +2,8 @@
 
 > This is a proposed delivery plan, not evidence that the POC is production-ready.
 > [Requirements and acceptance IDs](./corridor-editor.md) · [Data model](./corridor-editor-data-model.md) · [Routing and UX sketches](./corridor-editor-routing-ux.md)
+>
+> **Scope update:** Corridor reattachment and merge handles are available only for empty Corridors and cannot target occupied segments. Deletion of a Corridor carrying trains is blocked. Train-changing reattachment is deferred. See the [German planning assessment](./fahrplanplanung-korridore-bewertung.md).
 
 ## 1. Delivery plan: epics, features and stories
 
@@ -17,8 +19,8 @@ These are proposed stories, not already-created issues. Sizes measure relative c
 | 06  | E2 Consistency | Atomic mutations and snapshots | As a user, reading/saving does not alter my data and an edit cannot leave partial topology.                                                  | L    | 03, 04                        | F2, E5; investigate `getNetzgrafikDto()` side effects.                              |
 | 07  | E2 Consistency | Segment lifetime               | As a planner, keep a manual segment without trains while an automatic segment can disappear with its last Section.                           | M    | 03, 06                        | A3–A4; also without an active view.                                                 |
 | 08  | E2 Consistency | Group boundaries               | As a planner, see groups split at branches, train starts/ends and different track counts.                                                    | M    | 03, 04                        | A5–A6; trains unchanged.                                                            |
-| 09  | E2 Consistency | Split and reattach             | As a planner, insert a Node or reattach a segment while preserving the correct track count, Sections and Resources.                          | L    | 04, 06                        | B4–B5, C6, E1; split Resources independent.                                         |
-| 10  | E2 Consistency | Merge and delete               | As a planner, receive warnings before data loss and have incompatible track-count merges rejected completely.                                | L    | 06, 09                        | B5, E2–E4; target-edge and abort paths.                                             |
+| 09  | E2 Consistency | Split and reattach             | Preserve Resources when inserting a Node or reattaching an empty Corridor; reject occupied segments.                                         | L    | 04, 06                        | B4–B5, C6, E1; split Resources independent.                                         |
+| 10  | E2 Consistency | Merge and delete               | Block Corridor deletion when trains use any selected segment; allow empty Corridor deletion and safe empty merges.                           | L    | 06, 09                        | E2–E4; no partial deletion.                                                         |
 | 11  | E3 Data flows  | Copy/paste and import          | As a user, retain geometry and track count with correctly remapped Node, Section and Resource IDs.                                           | L    | 03–06                         | B6, E6; decide collision policy.                                                    |
 | 12  | E3 Data flows  | Undo and restore               | As a user, undo a completed action including geometry, tracks, Resources and Sections in one step.                                           | L    | 06, 09–11                     | E5, F2; drag, QWERTZ and read-only.                                                 |
 | 13  | E4 Routing     | Node / DrawNode / Section      | As a user, all Sections follow shared geometry through virtual four-sided ports without creating stops.                                      | L    | 03, 06                        | C1–C3; [routing sketches](./corridor-editor-routing-ux.md).                         |
@@ -42,7 +44,7 @@ Independent preparation can run in parallel. Decisions are required before the a
 | Resources        | `trackCount` is optional in the DTO and allows 1, 2 or 4; capacity is separate.                                                               | Verify split independence, lifecycle, ID mapping and invalid values.                                    |
 | Synchronization  | `DataService.getNetzgrafikDto()` calls `synchronizeCorridorTopology(..., true)` and may create or modify topology/resources.                  | Undo, intermediate states and repeated serialization need explicit transaction boundaries.              |
 | Grouping/routing | Editor and serializer derive Corridor groups; `CorridorRouter` routes through virtual points. The normal view also prepares corridor routing. | Keep grouping consistent and avoid competing authoritative geometry.                                    |
-| UI               | Bands, track controls, drag/handles and foreground layer exist. Controls react to segment hover, selected Corridors and DrawNode dragging.    | Validate dense Nodes, overlap, zoom, hover/selection, read-only and keyboard behavior in real browsers. |
+| UI               | Bands, track controls, DrawNode dragging and foreground layer exist. Topology-editing handles are shown for empty Corridors.                  | Validate dense Nodes, overlap, zoom, hover/selection, read-only and keyboard behavior in real browsers. |
 | Tests            | The earlier targeted baseline on 11 December 2026 had **10 failures in 156 tests**: 2 Corridor/undo/geometry, 3 Resource and 5 Copy tests.    | Classify each failure; do not assume an old expectation or a product regression without evidence.       |
 
 Key source files: [DTOs](../src/app/data-structures/business.data.structures.ts), [DataService](../src/app/services/data/data.service.ts), [ResourceService](../src/app/services/data/resource.service.ts), [CorridorView](../src/app/view/editor-main-view/data-views/corridor.view.ts), [path functions](../src/app/view/editor-main-view/data-views/corridor.path.ts), [CorridorRouter](../src/app/services/util/corridor.routing.ts), [TrainrunSectionsView](../src/app/view/editor-main-view/data-views/trainrunsections.view.ts), [CopyService](../src/app/services/data/copy.service.ts) and [UndoService](../src/app/services/data/undo.service.ts).
@@ -103,11 +105,11 @@ Invariants: one authoritative segment geometry, one segment assignment per Secti
 1. Preserve manual versus automatic origin after geometry and track edits.
 2. Derive groups from the segment graph, train endpoints and track count without deleting train connectivity.
 3. Split geometry and Sections, inheriting track count into independent Resources.
-4. Reattach Resources and Section endpoints atomically.
-5. Validate both merged segments and any existing direct target edge before mutation; warn and leave data unchanged on mismatch.
-6. Preserve Nodes, confirmations and business merging of through trains.
+4. Block deletion of any group containing train Sections and retain the whole group.
+5. Allow deletion of empty segments and preserve consistent Resource references.
+6. Permit empty Corridor reattachment and merge while rejecting occupied source and destination segments. Keep train-changing reattachment deferred as a possible explicit train-routing operation.
 
-**Tests:** manual/automatic and trainless segments; split, reattach, compatible/incompatible merge, existing target edge and abort.
+**Tests:** manual/automatic and trainless segments; split; empty and occupied deletion, including mixed groups and hidden trains.
 
 ```mermaid
 flowchart TD
@@ -118,8 +120,7 @@ flowchart TD
     D --> F["R2 remains 4"]
     E --> G["Group boundary at B"]
     F --> G
-    G --> H{"Merge 1 and 4?"}
-    H -->|Not allowed| I["Warn; data unchanged"]
+    G --> H["Retain independent segment resources"]
 ```
 
 ### Step 4: copy/paste, import and undo

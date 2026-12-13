@@ -153,6 +153,7 @@ describe("Transitions-View", () => {
       undefined,
       positionTransformationService,
       autoLayoutService,
+      logService,
     );
 
     new EditorView(

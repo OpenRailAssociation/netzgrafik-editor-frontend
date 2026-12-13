@@ -116,7 +116,7 @@ A direct segment is identified by its unordered endpoint pair. An indirect conne
 
 - An existing Section can cause a missing automatic segment to be created, with its own default two-track Resource.
 - A manually created or edited segment can remain with zero Sections. An exclusively automatic segment may be removed when its last Section is removed.
-- Deleting a DrawNode removes only geometry. Deleting a real Node or a segment can affect business Sections and follows the editor's confirmation and topology rules.
+- Deleting a DrawNode removes only geometry. Corridor deletion is blocked if any selected segment carries a Section; empty segments can be removed. Deleting a real Node follows existing business rules.
 
 ### Split, merge and reattachment
 
@@ -127,7 +127,7 @@ A direct segment is identified by its unordered endpoint pair. An indirect conne
                                   ^ independent resource
 ```
 
-The target split preserves track count and assigns independent Resources; a real Node also splits affected train Sections. Reattaching a segment retains its Resource. A merge of incompatible track counts must be rejected before any changes, including when a direct target segment already exists. The operation must either complete consistently or leave the original state unchanged.
+The target split preserves track count and assigns independent Resources; a real Node also splits affected train Sections. Corridor handles may reattach or merge empty corridors, but must reject occupied source or destination segments. Explicitly changing train Sections through those handles is deferred.
 
 ### Copy, import and undo
 

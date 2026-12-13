@@ -149,6 +149,7 @@ describe("Nodes-View", () => {
       undefined,
       positionTransformationService,
       autoLayoutService,
+      logService,
     );
 
     new EditorView(

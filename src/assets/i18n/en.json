@@ -183,13 +183,17 @@
       "editor-main-view": {
         "corridor": {
           "track-count-title": "Max tracks on the segment",
+          "edit": {
+            "occupied": "This corridor is used by trains. Edit the trainruns before changing its endpoints or deleting it."
+          },
           "delete": {
             "title": "Delete corridor",
             "confirm": "Delete the selected corridor segments and all their trainrun sections?",
             "changed": "The corridor changed. Please try deleting it again."
           },
           "reattach": {
-            "same-node": "Both ends of a corridor segment must be different nodes."
+            "same-node": "Both ends of a corridor segment must be different nodes.",
+            "target-exists": "A corridor already exists on the target connection. Its geometry and properties have not been changed."
           }
         }
       },

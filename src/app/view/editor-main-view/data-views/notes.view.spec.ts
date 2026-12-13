@@ -149,6 +149,7 @@ describe("Notes-View", () => {
       undefined,
       positionTransformationService,
       autoLayoutService,
+      logService,
     );
 
     new EditorView(

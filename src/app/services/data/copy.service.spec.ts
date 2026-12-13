@@ -202,6 +202,36 @@ describe("CopyService", () => {
     subscription.unsubscribe();
   });
 
+  it("copies and reloads a free corridor template without creating train sections", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const source = nodeService.addNodeWithPosition(1200, 800, "A", "A", [], false);
+    const target = nodeService.addNodeWithPosition(1600, 900, "B", "B", [], false);
+    const segment = {
+      sourceNodeId: source.getId(),
+      targetNodeId: target.getId(),
+      sourcePosition: {x: 1200, y: 800},
+      targetPosition: {x: 1600, y: 900},
+      drawNodes: [{x: 1400, y: 1000}],
+      manual: true,
+    };
+    dataService.setTopologyData({corridorSegments: [segment]});
+    uiInteractionService.setEditorMode(EditorMode.MultiNodeMoving);
+    nodeService.selectNode(source.getId());
+    nodeService.selectNode(target.getId());
+
+    const copied = copyService.copyCurrentVisibleNetzgrafik();
+
+    expect(copied.trainrunSections).toEqual([]);
+    expect(copied.topology.corridors.flatMap((group) => group.corridorSegments)).toEqual([
+      jasmine.objectContaining(segment),
+    ]);
+    dataService.loadNetzgrafikDto(copied);
+    expect(dataService.getTopologyData().corridorSegments).toEqual([
+      jasmine.objectContaining(segment),
+    ]);
+    expect(trainrunSectionService.getTrainrunSections()).toEqual([]);
+  });
+
   it("copies only corridor segments whose real nodes are selected", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     dataService.setTopologyData({

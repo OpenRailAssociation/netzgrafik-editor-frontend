@@ -90,9 +90,7 @@ Both controls on a segment edit the same Resource. Hover reveals that segment's 
 
 ### Handles, reattachment and cancellation
 
-![Reconstruction of the requested bundle-spanning handle](./corridor-editor-handles.svg)
-
-An endpoint handle affects only its segment; an internal transition handle affects both adjacent segments. The preview and valid target must be clear. Reject invalid targets and incompatible track-count merges **before** mutation. Confirm where Sections cannot be retained. Cancellation and rejected operations leave no partial changes; undo restores geometry, Sections and Resources.
+Selected empty Corridors show endpoint and hexagonal internal transition handles for reattachment or merging. The operation rejects occupied source or destination segments, including hidden trains, and rejects an already existing target connection to preserve its geometry and properties. Occupied Corridors have no topology-editing handles and cannot be deleted here. Any future explicit train-routing operation needs a clear preview, validation and undo.
 
 ## Edge cases
 
