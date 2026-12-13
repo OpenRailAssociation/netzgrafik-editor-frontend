@@ -5,7 +5,7 @@
 
 ## Shared geometry
 
-A real **Node** is an operational point. A **DrawNode** shapes only the shared route. Both use four-sided routing, but a DrawNode is not an operational point or a stop.
+A real **Node** is an operational point. A **DrawNode** shapes the route of its assigned Sections and may be shared or individual. Both use four-sided routing, but a DrawNode is not an operational point or a stop.
 
 ![Schematic of two train routes sharing a DrawNode and CorridorSegment](./corridor-editor-routing-ux.svg)
 
@@ -60,6 +60,8 @@ Entry and exit can use any side; neighboring geometry and router rules determine
 
 ## Interactions
 
+In the normal editor, drag a train line to create an individual point or join an existing point on the same segment. Hover a DrawNode to reveal white, train-coloured pins; the selected train's pin uses the edit colour. Drag a pin away to detach that train or onto another point to reattach it. DrawNode areas are behind train lines, pins above them; trainless points appear only in Corridor mode. A display filter hides DrawNodes without changing routes. In Corridor mode the corridor overlay is above train paths.
+
 ### Shape a shared route
 
 ```text
@@ -107,4 +109,4 @@ Selected empty Corridors show endpoint and hexagonal internal transition handles
 
 ## Relation to #1147
 
-[#1147](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/issues/1147) proposes additional DrawNode and Section interactions. Individual geometry and lifetime do not always match shared segments. Resolve the differences using the [issue matrix](./corridor-editor-implementation.md#5-proposed-updates-to-1147); do not introduce a second geometry source by assumption.
+[#1147](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/issues/1147) motivates individual train-path editing. This POC stores per-Section point assignments within segments rather than introducing a second geometry source. Its trainless shared geometry and explicit last-train removal rules differ from the issue's unconditional lifetime rule; see the [issue matrix](./corridor-editor-implementation.md#5-proposed-updates-to-1147).

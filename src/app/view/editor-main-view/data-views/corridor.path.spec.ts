@@ -178,4 +178,23 @@ describe("corridorPathToSegments", () => {
       },
     ]);
   });
+
+  it("preserves draw node attributes when splitting and reversing a path", () => {
+    const segments = corridorPathToSegments({
+      sourceNodeId: 3,
+      targetNodeId: 1,
+      sourcePosition: {x: 30, y: 0},
+      targetPosition: {x: 10, y: 0},
+      drawNodes: [],
+      pathPoints: [
+        {position: {x: 25, y: 5}, trainrunSectionIds: [8], shared: false},
+        {nodeId: 2, position: {x: 20, y: 0}},
+        {position: {x: 15, y: 5}, trainrunSectionIds: [], shared: true},
+      ],
+    });
+    expect(segments.map((segment) => segment.drawNodes)).toEqual([
+      [{x: 25, y: 5, trainrunSectionIds: [8], shared: false}],
+      [{x: 15, y: 5, trainrunSectionIds: [], shared: true}],
+    ]);
+  });
 });

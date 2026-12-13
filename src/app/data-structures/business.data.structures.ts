@@ -318,6 +318,7 @@ export interface FilterSettingDto {
   filterAllNonStopNodes: boolean; // flag to filter all only non-stop nodes (hide/show)
   displayNodesFullName: boolean; // flag to display the nodes full name instead of the short name
   filterNotes: boolean; // flag to filter notes (hide/show)
+  filterDrawNodes?: boolean; // flag to hide visual corridor DrawNodes
   timeDisplayPrecision: number; // display time precision : default 2 numbers -> 0.1, 0.05
   isTemporaryDisableFilteringOfItemsInView: boolean; // flag to disable temporally all filering (show all)
   temporaryEmptyAndNonStopFilteringSwitchedOff: boolean; // flag to disable temporally all filer empty or non-stop nodes (node) (show all)
@@ -330,12 +331,17 @@ export interface FilterDataDto {
   filterSettings: FilterSettingDto[];
 }
 
+export interface CorridorDrawNodeDto extends PointDto {
+  trainrunSectionIds?: number[];
+  shared?: boolean;
+}
+
 export interface CorridorSegmentDto {
   sourceNodeId: number;
   targetNodeId: number;
   sourcePosition: PointDto;
   targetPosition: PointDto;
-  drawNodes: PointDto[];
+  drawNodes: CorridorDrawNodeDto[];
   manual?: boolean;
   resourceId?: number;
   trainrunSectionIds?: number[];
@@ -353,6 +359,8 @@ export interface CorridorDto {
 export interface CorridorPathPointDto {
   position: PointDto;
   nodeId?: number;
+  trainrunSectionIds?: number[];
+  shared?: boolean;
 }
 
 export interface TopologyDto {

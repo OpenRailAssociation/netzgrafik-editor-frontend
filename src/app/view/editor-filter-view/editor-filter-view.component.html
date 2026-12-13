@@ -222,6 +222,9 @@
       <sbb-checkbox [(ngModel)]="displayNodesFullName" (change)="displayNodesFullNameChanged()"
         >{{ "app.view.editor-filter-view.display-nodes-full-name" | translate }}
       </sbb-checkbox>
+      <sbb-checkbox [(ngModel)]="displayDrawNodes" (change)="displayDrawNodesChanged()"
+        >{{ "app.view.editor-filter-view.display-drawnodes" | translate }}
+      </sbb-checkbox>
     </div>
 
     <br />

@@ -183,6 +183,7 @@
       "editor-main-view": {
         "corridor": {
           "track-count-title": "Max tracks on the segment",
+          "drawnode-train-pin": "Drag the pin to detach or reattach {$train}.",
           "edit": {
             "occupied": "This corridor is used by trains. Edit the trainruns before changing its endpoints or deleting it."
           },
@@ -418,6 +419,7 @@
         "display-nodes-without-visible-trainruns": "Display nodes without (visible) trainruns",
         "display-nodes-with-only-stopping-trainruns": "Display nodes with only stopping trainruns",
         "display-nodes-full-name": "Display node full names",
+        "display-drawnodes": "Show DrawNodes",
         "notes": "Notes",
         "display-notes": "Display notes",
         "reset-display-filter": "Reset display filter",

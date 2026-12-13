@@ -39,6 +39,7 @@ import {OrthogonalTrainrunSectionRouter} from "src/app/services/util/trainrunsec
 
 export class TrainrunSectionsView {
   trainrunSectionGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
+  private sectionDragStartPosition: Vec2D | null = null;
 
   constructor(private editorView: EditorView) {}
 
@@ -1319,7 +1320,48 @@ export class TrainrunSectionsView {
           if (enableEvents) {
             this.onTrainrunSectionMouseoutPath(d.trainrunSection);
           }
-        });
+        })
+        .call(
+          d3
+            .drag<SVGPathElement, TrainrunSectionViewObject>()
+            .container(() => this.trainrunSectionGroup.node())
+            .clickDistance(4)
+            .filter(
+              (event: MouseEvent) =>
+                enableEvents &&
+                this.editorView.editorMode === EditorMode.NetzgrafikEditing &&
+                !event.button &&
+                !event.ctrlKey &&
+                !event.shiftKey &&
+                !event.altKey &&
+                !event.metaKey &&
+                this.editorView.trainrunSectionPreviewLineView.getVariantIsWritable(),
+            )
+            .on("start", (event, item) => {
+              event.sourceEvent.stopPropagation();
+              this.sectionDragStartPosition = new Vec2D(event.x, event.y);
+              this.editorView.corridorView.beginSectionDrawNodeDrag(
+                item.trainrunSection,
+                new Vec2D(event.x, event.y),
+              );
+            })
+            .on("drag", (event) => {
+              this.editorView.corridorView.updateSectionDrawNodeDrag(new Vec2D(event.x, event.y));
+            })
+            .on("end", (event, item) => {
+              const start = this.sectionDragStartPosition;
+              this.sectionDragStartPosition = null;
+              const position = new Vec2D(event.x, event.y);
+              this.editorView.corridorView.endSectionDrawNodeDrag(position);
+              if (
+                start &&
+                Math.hypot(position.getX() - start.getX(), position.getY() - start.getY()) < 4 &&
+                event.sourceEvent instanceof MouseEvent
+              ) {
+                this.onTrainrunSectionMouseUp(event.sourceEvent, item.trainrunSection);
+              }
+            }),
+        );
     }
   }
 

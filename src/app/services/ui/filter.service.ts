@@ -260,6 +260,15 @@ export class FilterService implements OnDestroy {
     return this.activeFilterSetting.filterNotes;
   }
 
+  setFilterDrawNodes(hidden: boolean) {
+    this.activeFilterSetting.filterDrawNodes = hidden;
+    this.filterChanged();
+  }
+
+  isFilterDrawNodesEnabled(): boolean {
+    return this.activeFilterSetting.filterDrawNodes;
+  }
+
   isFilteringAllEmptyNodes(): boolean {
     return this.activeFilterSetting.filterAllEmptyNodes;
   }
@@ -853,6 +862,7 @@ export class FilterService implements OnDestroy {
   isDisplayFilteringActive(): boolean {
     return (
       !this.isFilterNotesEnabled() &&
+      !this.isFilterDrawNodesEnabled() &&
       this.isFilterDirectionArrowsEnabled() &&
       this.isFilterAsymmetryArrowsEnabled() &&
       this.isFilterArrivalDepartureTimeEnabled() &&

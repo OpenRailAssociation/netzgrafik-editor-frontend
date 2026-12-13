@@ -4,6 +4,8 @@
 > [Requirements and acceptance IDs](./corridor-editor.md) · [Data model](./corridor-editor-data-model.md) · [Routing and UX sketches](./corridor-editor-routing-ux.md)
 >
 > **Scope update:** Corridor reattachment and merge handles are available only for empty Corridors and cannot target occupied segments. Deletion of a Corridor carrying trains is blocked. Train-changing reattachment is deferred. See the [German planning assessment](./fahrplanplanung-korridore-bewertung.md).
+>
+> **DrawNode update:** The current POC supports Section-specific assignments to segment-owned points, direct line dragging and pin-based detach/reattach. Earlier planning statements below about individual geometry being undecided are historical; see [requirements C7–C11](./corridor-editor.md#c-drawnodes-and-routing).
 
 ## 1. Delivery plan: epics, features and stories
 
@@ -169,19 +171,19 @@ Resolve or correctly update each baseline failure, rerun the same targeted suite
 
 ## 5. Proposed updates to #1147
 
-| Issue section              | Proposed update                                                                                                                         | Requirements |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| Description / goal         | Define DrawNodes as reusable shared-segment geometry; allow segments without trains.                                                    | A2–A4, C1–C3 |
-| Characteristics / lifetime | Replace “only with train / auto-delete” with automatic versus manual lifetime; no business stops or transitions.                        | A3–A4, C1    |
-| `BaseNode` / elbows        | Treat inheritance and separate `elbows` JSON as proposals, not a second authoritative store; decide ownership and migration.            | B1, F1–F2    |
-| Individual-section actions | Keep section-specific detaching/reattachment open until individual paths are modeled.                                                   | A1–A2, E1–E4 |
-| Ports / routing            | Require Node-compatible four-sided routing; check proposed dimensions and SectionHand against the POC.                                  | C2           |
-| Candidates / handles       | Validate #1334 and #1545 separately; specify view-specific states and selection.                                                        | C4, D6, D8   |
-| Names, times and stops     | Reuse the normal TrainrunSection view and filters; hide times, show stop semicircles and disable Section interactions in Corridor mode. | D7           |
-| Copy/paste / duplication   | Resolve contradictory issue statements and preserve shared geometry and Resources.                                                      | E6           |
-| Delete / undo              | DrawNode deletion changes geometry, not business Sections; require confirmation and complete undo for business deletion.                | C1, E4–E5    |
-| Import/export / layout     | Add migration, reference integrity, roundtrip, exports, auto-layout and scaling.                                                        | F1–F4        |
-| Corridor / Resources       | Add segment identity, track counts, group boundaries and merge rejection.                                                               | A5–A6, B1–B6 |
+| Issue section              | Proposed update                                                                                                                         | Requirements  |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| Description / goal         | Define DrawNodes as reusable shared-segment geometry; allow segments without trains.                                                    | A2–A4, C1–C3  |
+| Characteristics / lifetime | Replace “only with train / auto-delete” with automatic versus manual lifetime; no business stops or transitions.                        | A3–A4, C1     |
+| `BaseNode` / elbows        | Treat inheritance and separate `elbows` JSON as proposals, not a second authoritative store; decide ownership and migration.            | B1, F1–F2     |
+| Individual-section actions | Route each Section through its assigned segment-owned DrawNodes; support pin-based detach/reattach on the same segment.                 | A1–A2, C7–C10 |
+| Ports / routing            | Require Node-compatible four-sided routing; check proposed dimensions and SectionHand against the POC.                                  | C2            |
+| Candidates / handles       | Validate #1334 and #1545 separately; specify view-specific states and selection.                                                        | C4, D6, D8    |
+| Names, times and stops     | Reuse the normal TrainrunSection view and filters; hide times, show stop semicircles and disable Section interactions in Corridor mode. | D7            |
+| Copy/paste / duplication   | Resolve contradictory issue statements and preserve shared geometry and Resources.                                                      | E6            |
+| Delete / undo              | DrawNode deletion changes geometry, not business Sections; require confirmation and complete undo for business deletion.                | C1, E4–E5     |
+| Import/export / layout     | Add migration, reference integrity, roundtrip, exports, auto-layout and scaling.                                                        | F1–F4         |
+| Corridor / Resources       | Add segment identity, track counts, group boundaries and merge rejection.                                                               | A5–A6, B1–B6  |
 
 The issue comments suggest `CorridorNode` and an alternative `elbows`/`intermediateElbows` model; these are proposals, not proven POC decisions. Internal OSRD content linked from the issue was not assumed.
 

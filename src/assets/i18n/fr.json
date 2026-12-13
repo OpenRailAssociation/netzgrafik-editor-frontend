@@ -183,6 +183,7 @@
       "editor-main-view": {
         "corridor": {
           "track-count-title": "Nombre maximal de voies sur le segment",
+          "drawnode-train-pin": "Faire glisser le repère pour détacher ou réattacher le train {$train}.",
           "edit": {
             "occupied": "Ce corridor est utilisé par des trains. Modifiez d'abord les parcours avant de changer ses extrémités ou de le supprimer."
           },
@@ -418,6 +419,7 @@
         "display-nodes-without-visible-trainruns": "Afficher les nœuds sans trajets de train (visibles)",
         "display-nodes-with-only-stopping-trainruns": "Afficher les nœuds où les trains s'arrêtent",
         "display-nodes-full-name": "Afficher les noms complets des nœuds",
+        "display-drawnodes": "Afficher les DrawNodes",
         "notes": "Notes",
         "display-notes": "Afficher les notes",
         "reset-display-filter": "Réinitialiser l'affichage des filtres",

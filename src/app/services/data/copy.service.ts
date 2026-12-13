@@ -182,6 +182,12 @@ export class CopyService implements OnDestroy {
           if (groups.length === 0) groups.push({corridorSegments: []});
           groups[groups.length - 1].corridorSegments.push({
             ...segment,
+            drawNodes: segment.drawNodes.flatMap((node) => {
+              if (node.trainrunSectionIds === undefined) return [node];
+              const ids = node.trainrunSectionIds.filter((id) => sectionIds.has(id));
+              if (node.shared === false && ids.length === 0) return [];
+              return [{...node, trainrunSectionIds: ids}];
+            }),
             ...(segment.trainrunSectionIds === undefined
               ? {}
               : {

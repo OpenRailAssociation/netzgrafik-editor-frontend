@@ -160,6 +160,9 @@ export class EditorView implements SVGMouseControllerObserver {
   isFilterTrainrunFrequencyEnabled: ((trainrunFrequency: TrainrunFrequency) => boolean) | null =
     null;
   isFilterNotesEnabled: (() => boolean) | null = null;
+  areDrawNodesHidden(): boolean {
+    return this.filterService.isFilterDrawNodesEnabled();
+  }
   replaceIntermediateStopWithNode:
     | ((trainsectionId: number, stopIndex: number, nodeId: number) => void)
     | null = null;
@@ -655,12 +658,14 @@ export class EditorView implements SVGMouseControllerObserver {
       this.uiInteractionService.getViewboxProperties(EditorView.svgName),
     );
     this.notesView.setGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
-    this.corridorView.setInteractionGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
+    this.corridorView.setDrawNodeGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
     this.nodesView.setGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
     this.transitionsView.setGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
     this.trainrunSectionsView.setGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
     this.corridorView.setBackgroundGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
+    this.corridorView.setInteractionGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
     this.connectionsView.setGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
+    this.corridorView.setDrawNodePinGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
     this.corridorView.setHandleGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
     TrainrunSectionPreviewLineView.setGroup(this.rootContainer);
     TrainrunSectionPreviewLineView.setConnectionGroup(this.rootContainer);

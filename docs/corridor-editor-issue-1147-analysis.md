@@ -6,6 +6,8 @@ This document compares [#1147: Draw (elbow) nodes](https://github.com/OpenRailAs
 
 **Later scope change:** Corridor reattachment handles are restricted to empty Corridors and cannot target occupied segments; deletion of a Corridor containing train Sections is blocked. The comparison below describes the earlier commit; see [the German planning assessment](./fahrplanplanung-korridore-bewertung.md) for the updated direction.
 
+**Current POC update:** The historical comparison below predates per-DrawNode `trainrunSectionIds` and `shared` assignments. Different Sections on the same segment can now use different subsets of its ordered DrawNodes, with direct line dragging and pin-based detach/reattach. These are visual routes, not separate business Sections. See the current [requirements](./corridor-editor.md#c-drawnodes-and-routing) and [data model](./corridor-editor-data-model.md); historical claims below that individual bypass is unsupported no longer describe the current working tree.
+
 The aim is to identify how the approaches can fit together, which wording or acceptance criteria would need to be reconsidered **if the shared-corridor approach is chosen**, and which decisions must remain open. Neither approach is assumed to be the final product design. This document does not modify #1147 or approve the PR for production.
 
 Related branch documents: [requirements](./corridor-editor.md), [data model](./corridor-editor-data-model.md), [routing and UX](./corridor-editor-routing-ux.md), [POC](./corridor-editor-poc.md) and [implementation roadmap](./corridor-editor-implementation.md).

@@ -25,6 +25,28 @@
   stroke-opacity: 1;
 }
 
+::ng-deep g.corridor-drawnode rect.corridor-drawnode-area {
+  fill-opacity: 0.35;
+  cursor: move;
+}
+
+::ng-deep g.corridor-drawnode:not(.hover) .corridor-drawnode-section-pin {
+  display: none;
+}
+
+::ng-deep g.corridor-drawnode-pins:not(.hover) .corridor-drawnode-section-pin {
+  display: none;
+}
+
+::ng-deep circle.corridor-drawnode-section-pin {
+  cursor: move;
+  stroke-width: 1.5px;
+}
+
+::ng-deep g.TrainrunSectionsEdgeGroup.corridor-drawnode-hover path.edge_line {
+  pointer-events: none;
+}
+
 ::ng-deep path.corridor-hit-area:hover {
   fill: $COLOR_Edit;
   fill-opacity: 0.25;
@@ -42,7 +64,7 @@
 
 ::ng-deep g.corridor-drawnode.dragging rect.corridor-drawnode-area {
   fill: $COLOR_GRAYEDOUT;
-  fill-opacity: 1;
+  fill-opacity: 0.35;
   stroke: none;
 }
 
