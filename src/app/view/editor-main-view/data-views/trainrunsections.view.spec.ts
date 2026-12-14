@@ -3766,7 +3766,7 @@ describe("TrainrunSection-View", () => {
     expect(persist).not.toHaveBeenCalled();
   });
 
-  it("previews and commits merging DrawNodes only when they overlap", () => {
+  it("previews and commits merging nearby DrawNodes and restores them on undo", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const sections = [1, 2].map((id) => trainrunSectionService.getTrainrunSectionFromId(id));
     const view = editorView.corridorView;
@@ -3822,8 +3822,13 @@ describe("TrainrunSection-View", () => {
       expect(corridor.points).toContain(first);
       expect(view["getDrawNodeMembership"](second).trainrunSectionIds).toEqual([2]);
       expect(dataService.getTopologyData()).toEqual(before);
-      window.dispatchEvent(event("mousemove", 750, 500));
-      window.dispatchEvent(event("mouseup", 750, 500));
+      const sourceLayout = view["drawNodeLayouts"].get(`${corridor.key}:1`);
+      const targetLayout = view["drawNodeLayouts"].get(`${corridor.key}:2`);
+      const gapPosition = second.getX() - (sourceLayout.width + targetLayout.width) / 2 - 16;
+      window.dispatchEvent(event("mousemove", gapPosition, second.getY()));
+      expect(corridor.points.indexOf(first)).toBe(-1);
+      expect(dataService.getTopologyData()).toEqual(before);
+      window.dispatchEvent(event("mouseup", gapPosition, second.getY()));
       expect(corridor.points.indexOf(first)).toBe(-1);
       const saved = dataService
         .getTopologyData()
@@ -3849,6 +3854,56 @@ describe("TrainrunSection-View", () => {
     } finally {
       svg.remove();
     }
+  });
+
+  it("merges within one grid cell in cardinal directions but not diagonally or across segments", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const section = trainrunSectionService.getTrainrunSectionFromId(1);
+    const view = editorView.corridorView;
+    view["updateCorridors"]([section]);
+    const corridor = view["findCorridorForEdge"](
+      section.getSourceNodeId(),
+      section.getTargetNodeId(),
+    );
+    const first = new Vec2D(0, 0);
+    const second = new Vec2D(200, 200);
+    corridor.points.splice(1, 0, first, second);
+    corridor.pathNodeIds.splice(0, 0, null, null);
+    view["drawNodeLayouts"].clear();
+
+    const positions: Array<[number, number, boolean]> = [
+      [-64, 0, true],
+      [64, 0, true],
+      [0, -64, true],
+      [0, 64, true],
+      [-64.01, 0, false],
+      [64.01, 0, false],
+      [0, -64.01, false],
+      [0, 64.01, false],
+      [64, 64, false],
+    ];
+    positions.forEach(([x, y, shouldMerge]) => {
+      first.setData(second.getX() + x, second.getY() + y);
+      view["previewDrawNodeMerge"](corridor, 1);
+      expect(corridor.points.includes(first)).toBe(!shouldMerge);
+      view["restoreDrawNodeMergePreview"]();
+    });
+
+    const third = new Vec2D(240, 200);
+    corridor.points.splice(3, 0, third);
+    corridor.pathNodeIds.splice(2, 0, null);
+    first.setData(third.getX(), third.getY());
+    view["previewDrawNodeMerge"](corridor, 1);
+    expect(view["drawNodeMergePreview"].target).toBe(third);
+    view["restoreDrawNodeMergePreview"]();
+    corridor.points.splice(3, 1);
+    corridor.pathNodeIds.splice(2, 1);
+
+    first.setData(second.getX(), second.getY());
+    corridor.points.splice(2, 0, new Vec2D(200, 200));
+    corridor.pathNodeIds.splice(1, 0, 12345);
+    view["previewDrawNodeMerge"](corridor, 1);
+    expect(corridor.points).toContain(first);
   });
 
   it("updates the corridor geometry during DrawNode creation and persists it on release", () => {

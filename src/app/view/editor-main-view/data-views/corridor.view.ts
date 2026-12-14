@@ -18,6 +18,7 @@ import {
   NODE_PIN_SPAN,
   NODE_ROUND_EDGE_SIZE,
   PIN_RADIUS_HOVER,
+  RASTERING_BASIC_GRID_SIZE,
 } from "../../rastering/definitions";
 import {EditorMode} from "../../editor-menu/editor-mode";
 import {StaticDomTags} from "./static.dom.tags";
@@ -3519,22 +3520,34 @@ export class CorridorView {
     const sourceLayout = this.drawNodeLayouts.get(`${corridor.key}:${sourceIndex}`);
     const sourceWidth = sourceLayout?.width ?? DRAW_NODE_MIN_SIZE;
     const sourceHeight = sourceLayout?.height ?? DRAW_NODE_MIN_SIZE;
-    const target = corridor.points.slice(1, -1).find((candidate, index) => {
+    let target: Vec2D | undefined;
+    let closestGap = Infinity;
+    let closestCenter = Infinity;
+    corridor.points.slice(1, -1).forEach((candidate, index) => {
       const targetIndex = index + 1;
       if (
         candidate === source ||
         corridor.pathNodeIds[index] !== null ||
         this.drawNodeSegment(corridor, targetIndex)?.key !== edgeKey
       ) {
-        return false;
+        return;
       }
       const layout = this.drawNodeLayouts.get(`${corridor.key}:${targetIndex}`);
       const width = layout?.width ?? DRAW_NODE_MIN_SIZE;
       const height = layout?.height ?? DRAW_NODE_MIN_SIZE;
-      return (
-        Math.abs(source.getX() - candidate.getX()) <= (sourceWidth + width) / 2 &&
-        Math.abs(source.getY() - candidate.getY()) <= (sourceHeight + height) / 2
-      );
+      const gapX = Math.abs(source.getX() - candidate.getX()) - (sourceWidth + width) / 2;
+      const gapY = Math.abs(source.getY() - candidate.getY()) - (sourceHeight + height) / 2;
+      const withinRange =
+        (gapX <= RASTERING_BASIC_GRID_SIZE && gapY <= 0) ||
+        (gapY <= RASTERING_BASIC_GRID_SIZE && gapX <= 0);
+      if (!withinRange) return;
+      const gap = Math.max(0, gapX, gapY);
+      const center = Math.hypot(source.getX() - candidate.getX(), source.getY() - candidate.getY());
+      if (gap < closestGap || (gap === closestGap && center < closestCenter)) {
+        target = candidate;
+        closestGap = gap;
+        closestCenter = center;
+      }
     });
     if (!target) {
       return;
