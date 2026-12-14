@@ -191,7 +191,12 @@ export class TransitionsView {
 
   refreshRoutes() {
     if (this.lastTransitions && this.transitionsGroup && this.selectedTransitionsGroup) {
-      this.displayTransitions(this.lastTransitions);
+      const currentTransitions = new Set(
+        this.editorView.getNodes().flatMap((node) => node.getTransitions()),
+      );
+      this.displayTransitions(
+        this.lastTransitions.filter((transition) => currentTransitions.has(transition)),
+      );
     }
   }
 

@@ -62,6 +62,16 @@ Entry and exit can use any side; neighboring geometry and router rules determine
 
 In the normal editor, drag a train line to create an individual point or join an existing point on the same segment. Hover a DrawNode to reveal white, train-coloured pins; the selected train's pin uses the edit colour. Drag a pin away to detach that train or onto another point to reattach it. In both modes DrawNode areas are behind train lines, pins above them; trainless points appear only in Corridor mode. A display filter hides DrawNodes without changing routes. In Corridor mode the corridor bands are above train paths.
 
+Line and corridor-body drags show a new point only after moving more than 32 screen pixels from the start. Returning within that radius removes the new-point preview; releasing there creates no point. The 32-pixel threshold does not apply when detaching or reattaching a train at an existing DrawNode.
+
+Hover highlights the DrawNode's border and reveals its train pins; a hovered pin grows. Dragging the area moves the DrawNode, while dragging a pin previews that train's route. The original DrawNode remains visible throughout the drag, even if its last train is temporarily outside. Releasing inside leaves its assignment unchanged; releasing outside removes the assignment, deleting the point if no trains remain.
+
+Hover also reveals a move handle below left and a conversion button below right, behind the
+hover outline, which is at most three pixels wide. Clicking the
+pencil, or pressing `S` over the DrawNode, replaces it with a real node, splits all sections of that
+segment through the node and opens its editor. Other DrawNodes and their train assignments remain.
+See the [illustrated interaction guide](./interaktionen.md) for all editor gestures.
+
 ### Shape a shared route
 
 ```text

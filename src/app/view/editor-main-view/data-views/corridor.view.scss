@@ -21,8 +21,21 @@
 
 ::ng-deep g.corridor-drawnode.hover rect.corridor-drawnode-area {
   stroke: $COLOR_Edit;
-  stroke-width: 6px;
+  stroke-width: 2px;
   stroke-opacity: 1;
+}
+
+::ng-deep rect.corridor-drawnode-hover-outline {
+  display: none;
+  fill: none;
+  stroke: $COLOR_Edit;
+  stroke-width: 2px;
+  pointer-events: none;
+}
+
+::ng-deep g.corridor-drawnode-pins.hover rect.corridor-drawnode-hover-outline,
+::ng-deep g.corridor-drawnode.hover rect.corridor-drawnode-hover-outline {
+  display: block;
 }
 
 ::ng-deep g.corridor-drawnode rect.corridor-drawnode-area {
@@ -36,6 +49,29 @@
 
 ::ng-deep g.corridor-drawnode-pins:not(.hover) .corridor-drawnode-section-pin {
   display: none;
+}
+
+::ng-deep g.corridor-drawnode-pins:not(.hover):not(:focus-within) .corridor-drawnode-controls,
+::ng-deep g.corridor-drawnode:not(.hover):not(:focus-within) .corridor-drawnode-controls {
+  display: none;
+}
+
+::ng-deep g.corridor-drawnode-controls rect {
+  fill: transparent;
+  pointer-events: all;
+}
+
+::ng-deep g.corridor-drawnode-controls path {
+  fill: $COLOR_Edit;
+  pointer-events: none;
+}
+
+::ng-deep g.corridor-drawnode-move {
+  cursor: move;
+}
+
+::ng-deep g.corridor-drawnode-convert {
+  cursor: pointer;
 }
 
 ::ng-deep circle.corridor-drawnode-section-pin {

@@ -77,7 +77,12 @@ export class ConnectionsView {
 
   refreshRoutes() {
     if (this.lastConnections && this.connectionsGroup) {
-      this.displayConnections(this.lastConnections);
+      const currentConnections = new Set(
+        this.editorView.getNodes().flatMap((node) => node.getConnections()),
+      );
+      this.displayConnections(
+        this.lastConnections.filter((connection) => currentConnections.has(connection)),
+      );
     }
   }
 

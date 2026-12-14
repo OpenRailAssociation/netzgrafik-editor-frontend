@@ -1343,16 +1343,25 @@ export class TrainrunSectionsView {
               this.editorView.corridorView.beginSectionDrawNodeDrag(
                 item.trainrunSection,
                 new Vec2D(event.x, event.y),
+                undefined,
+                this.editorView.corridorView.getDragScreenPosition(new Vec2D(event.x, event.y)),
               );
             })
             .on("drag", (event) => {
-              this.editorView.corridorView.updateSectionDrawNodeDrag(new Vec2D(event.x, event.y));
+              const position = new Vec2D(event.x, event.y);
+              this.editorView.corridorView.updateSectionDrawNodeDrag(
+                position,
+                this.editorView.corridorView.getDragScreenPosition(position),
+              );
             })
             .on("end", (event, item) => {
               const start = this.sectionDragStartPosition;
               this.sectionDragStartPosition = null;
               const position = new Vec2D(event.x, event.y);
-              this.editorView.corridorView.endSectionDrawNodeDrag(position);
+              this.editorView.corridorView.endSectionDrawNodeDrag(
+                position,
+                this.editorView.corridorView.getDragScreenPosition(position),
+              );
               if (
                 start &&
                 Math.hypot(position.getX() - start.getX(), position.getY() - start.getY()) < 4 &&

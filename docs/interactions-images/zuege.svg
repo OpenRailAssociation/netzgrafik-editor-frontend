@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="340" viewBox="0 0 840 340" role="img" aria-labelledby="title">
+  <title id="title">Züge: zeichnen, verlängern, umhängen und Durchfahrt ändern</title>
+  <view id="Z1" viewBox="0 0 420 170"/><view id="Z2" viewBox="420 0 420 170"/><view id="Z3" viewBox="0 170 420 170"/><view id="Z4" viewBox="420 170 420 170"/>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#087f70"/></marker>
+    <style>text{font:16px sans-serif;fill:#222}.heading{font-weight:bold}.node{fill:#fff;stroke:#596b78;stroke-width:2}.line{fill:none;stroke:#6c94b1;stroke-width:4}.guide{fill:none;stroke:#087f70;stroke-width:3;marker-end:url(#arrow)}.pin{fill:#fff;stroke:#087f70;stroke-width:3}</style>
+  </defs>
+  <rect width="840" height="340" fill="#fff"/>
+  <g transform="translate(20 15)">
+    <text class="heading" x="0" y="18">Z1 · Zug zeichnen</text><text x="0" y="43">Von Knoten A zu B ziehen</text>
+    <rect class="node" x="0" y="70" width="70" height="50" rx="7"/><text x="29" y="101">A</text><path class="guide" d="M72 95h145"/><rect class="node" x="220" y="70" width="70" height="50" rx="7"/><text x="249" y="101">B</text>
+  </g>
+  <g transform="translate(430 15)">
+    <text class="heading" x="0" y="18">Z2 · Verlängern / umhängen</text><text x="0" y="43">Zug auswählen, End-Pin ziehen</text>
+    <rect class="node" x="0" y="70" width="70" height="50" rx="7"/><path class="line" d="M70 95h110"/><circle class="pin" cx="180" cy="95" r="7"/><path class="guide" d="M196 95h80"/><rect class="node" x="285" y="70" width="70" height="50" rx="7"/>
+  </g>
+  <g transform="translate(20 180)">
+    <text class="heading" x="0" y="18">Z3 · Halt / Durchfahrt</text><text x="0" y="43">Ausgewählten Übergang anklicken</text>
+    <path class="line" d="M10 95h260"/><rect class="node" x="80" y="65" width="110" height="60" rx="7"/><path class="line" d="M80 95h110"/><circle class="pin" cx="135" cy="95" r="8"/><text x="294" y="101">Klick</text>
+  </g>
+  <g transform="translate(430 180)">
+    <text class="heading" x="0" y="18">Z4 · Übergang herausziehen</text><text x="0" y="43">Ausgewählten Übergang ziehen</text>
+    <path class="line" d="M10 95h260"/><rect class="node" x="80" y="65" width="110" height="60" rx="7"/><path class="line" d="M80 95h110"/><circle class="pin" cx="135" cy="95" r="8"/><path class="guide" d="M147 87l105-35"/>
+  </g>
+</svg>
