@@ -168,6 +168,47 @@ describe("TrainrunService", () => {
     }
   });
 
+  it("duplicates a train through exactly the same DrawNodes", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const section = trainrunSectionService.getTrainrunSectionFromId(1);
+    const other = trainrunSectionService.getTrainrunSectionFromId(2);
+    const topology = dataService.getTopologyData();
+    const segment = topology.corridorSegments.find(
+      (item) =>
+        [item.sourceNodeId, item.targetNodeId].includes(section.getSourceNodeId()) &&
+        [item.sourceNodeId, item.targetNodeId].includes(section.getTargetNodeId()),
+    );
+    segment.drawNodes = [
+      {
+        x: 400,
+        y: 200,
+        shared: false,
+        retainWhenEmpty: false,
+        trainrunSectionIds: [section.getId()],
+      },
+      {x: 500, y: 200, shared: true, trainrunSectionIds: [other.getId()]},
+    ];
+    dataService.setTopologyData(topology);
+
+    const copy = trainrunService.duplicateTrainrunAndSections(section.getTrainrunId());
+    const copiedSection = trainrunSectionService
+      .getAllTrainrunSectionsForTrainrun(copy.getId())
+      .find(
+        (item) =>
+          item.getSourceNodeId() === section.getSourceNodeId() &&
+          item.getTargetNodeId() === section.getTargetNodeId(),
+      );
+    const result = dataService
+      .getTopologyData()
+      .corridorSegments.find(
+        (item) =>
+          item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
+      );
+    expect(result.drawNodes[0].trainrunSectionIds).toContain(copiedSection.getId());
+    expect(result.drawNodes[1].trainrunSectionIds).not.toContain(copiedSection.getId());
+    expect(result.drawNodes[0].retainWhenEmpty).toBeFalse();
+  });
+
   it("trainrunService.setLabels", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const ts = trainrunSectionService.getTrainrunSectionFromId(1);

@@ -1,4 +1,5 @@
 import {
+  DRAW_NODE_MIN_SIZE,
   NODE_EDGE_WIDTH,
   NODE_MIN_HEIGHT,
   NODE_MIN_WIDTH,
@@ -117,7 +118,7 @@ describe("virtual trainrun-section routing", () => {
         });
         if (orthogonal) {
           expect(
-            route.linkPaths.every((path) =>
+            [route.linkPaths[0], route.linkPaths[2]].every((path) =>
               path.slice(1).every((point, index) => {
                 const previous = path[index];
                 return previous.getX() === point.getX() || previous.getY() === point.getY();
@@ -129,11 +130,43 @@ describe("virtual trainrun-section routing", () => {
     }
   });
 
+  it("connects virtual nodes monotonically with horizontal, vertical or 45-degree segments", () => {
+    const end = createNode(new Vec2D(640, 320));
+    const waypoints = [
+      {position: new Vec2D(180, 32), width: 96, height: 36},
+      {position: new Vec2D(420, 220), width: 96, height: 36},
+    ];
+    for (const orthogonal of [false, true]) {
+      for (const reverse of [false, true]) {
+        const route = CorridorRouter.routeFreeCorridor(
+          reverse ? end : source,
+          reverse ? source : end,
+          reverse ? [...waypoints].reverse() : waypoints,
+          orthogonal,
+        );
+        const link = route.linkPaths[1];
+        const first = link[0];
+        const last = link[link.length - 1];
+        link.slice(1).forEach((point, index) => {
+          const previous = link[index];
+          const dx = point.getX() - previous.getX();
+          const dy = point.getY() - previous.getY();
+          expect(dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy)).toBeTrue();
+          expect(dx * (last.getX() - first.getX())).toBeGreaterThanOrEqual(0);
+          expect(dy * (last.getY() - first.getY())).toBeGreaterThanOrEqual(0);
+        });
+        expect(link.length).toBeLessThanOrEqual(4);
+      }
+    }
+  });
+
   it("uses the same trainrun router to connect virtual node ports", () => {
     const virtualNode: TrainrunSectionRoutingNode = {
       ...createNode(drawNode),
-      getPositionY: () => drawNode.getY() - (NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT) / 2,
-      getNodeHeight: () => NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT,
+      getPositionX: () => drawNode.getX() - DRAW_NODE_MIN_SIZE / 2,
+      getPositionY: () => drawNode.getY() - DRAW_NODE_MIN_SIZE / 2,
+      getNodeWidth: () => DRAW_NODE_MIN_SIZE,
+      getNodeHeight: () => DRAW_NODE_MIN_SIZE,
       getNodeTextAreaHeight: () => 0,
     };
     const incomingPort = createPort(PortAlignment.Left);
@@ -259,7 +292,7 @@ describe("virtual trainrun-section routing", () => {
       })),
     );
 
-    expect(layout.width).toBe(NODE_MIN_WIDTH);
+    expect(layout.width).toBe(DRAW_NODE_MIN_SIZE);
     expect(layout.height).toBe(3 * NODE_PIN_SPAN);
     expect(layout.portIndicesBySectionId.get(10)).toEqual({
       incomingAlignment: PortAlignment.Left,
@@ -293,7 +326,7 @@ describe("virtual trainrun-section routing", () => {
     );
 
     expect(layout.width).toBe(4 * NODE_PIN_SPAN);
-    expect(layout.height).toBe(NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT);
+    expect(layout.height).toBe(DRAW_NODE_MIN_SIZE);
   });
 
   it("orders elbow ports using the normal node crossing rules", () => {

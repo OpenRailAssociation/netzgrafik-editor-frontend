@@ -334,6 +334,7 @@ export interface FilterDataDto {
 export interface CorridorDrawNodeDto extends PointDto {
   trainrunSectionIds?: number[];
   shared?: boolean;
+  retainWhenEmpty?: boolean;
 }
 
 export interface CorridorSegmentDto {
@@ -361,6 +362,7 @@ export interface CorridorPathPointDto {
   nodeId?: number;
   trainrunSectionIds?: number[];
   shared?: boolean;
+  retainWhenEmpty?: boolean;
 }
 
 export interface TopologyDto {

@@ -127,10 +127,11 @@ export function corridorPathToSegments(corridor: CorridorPathDto): CorridorPathD
     {nodeId: corridor.sourceNodeId, position: corridor.sourcePosition},
     ...(corridor.pathPoints?.length
       ? corridor.pathPoints
-      : corridor.drawNodes.map(({x, y, trainrunSectionIds, shared}) => ({
+      : corridor.drawNodes.map(({x, y, trainrunSectionIds, shared, retainWhenEmpty}) => ({
           position: {x, y},
           ...(trainrunSectionIds === undefined ? {} : {trainrunSectionIds}),
           ...(shared === undefined ? {} : {shared}),
+          ...(retainWhenEmpty === undefined ? {} : {retainWhenEmpty}),
         }))),
     {nodeId: corridor.targetNodeId, position: corridor.targetPosition},
   ];
@@ -163,6 +164,9 @@ export function corridorPathToSegments(corridor: CorridorPathDto): CorridorPathD
               ? {}
               : {trainrunSectionIds: [...point.trainrunSectionIds]}),
             ...(point.shared === undefined ? {} : {shared: point.shared}),
+            ...(point.retainWhenEmpty === undefined
+              ? {}
+              : {retainWhenEmpty: point.retainWhenEmpty}),
           })),
           ...(corridor.manual === undefined ? {} : {manual: corridor.manual}),
           ...(corridor.resourceId === undefined ? {} : {resourceId: corridor.resourceId}),

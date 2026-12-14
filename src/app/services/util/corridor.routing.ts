@@ -1,8 +1,6 @@
 import {
-  NODE_MIN_HEIGHT,
-  NODE_MIN_WIDTH,
+  DRAW_NODE_MIN_SIZE,
   NODE_PIN_SPAN,
-  NODE_TEXT_AREA_HEIGHT,
   TRAINRUN_SECTION_PORT_SPAN_HORIZONTAL,
   TRAINRUN_SECTION_PORT_SPAN_VERTICAL,
 } from "../../view/rastering/definitions";
@@ -201,13 +199,11 @@ export class CorridorRouter {
       const target = index === virtualNodes.length ? targetNode : virtualNodes[index].geometry;
       const fromPort = index === 0 ? sourcePort : virtualNodes[index - 1].outgoingPort;
       const toPort = index === virtualNodes.length ? targetPort : virtualNodes[index].incomingPort;
-      let segment = SimpleTrainrunSectionRouter.routeTrainrunSection(
-        source,
-        fromPort,
-        target,
-        toPort,
-      );
-      if (useOrthogonal) {
+      let segment =
+        index > 0 && index < virtualNodes.length
+          ? this.routeBetweenVirtualNodes(source, fromPort, target, toPort)
+          : SimpleTrainrunSectionRouter.routeTrainrunSection(source, fromPort, target, toPort);
+      if (useOrthogonal && (index === 0 || index === virtualNodes.length)) {
         const [firstCorner, secondCorner] = OrthogonalTrainrunSectionRouter.getCornersForRoute(
           segment,
           source,
@@ -232,6 +228,34 @@ export class CorridorRouter {
     }
 
     return {path, linkPaths, transitionPaths};
+  }
+
+  private static routeBetweenVirtualNodes(
+    source: TrainrunSectionRoutingNode,
+    sourcePort: TrainrunSectionRoutingPort,
+    target: TrainrunSectionRoutingNode,
+    targetPort: TrainrunSectionRoutingPort,
+  ): Vec2D[] {
+    const start = SimpleTrainrunSectionRouter.getPortPositionForTrainrunSectionRouting(
+      source,
+      sourcePort,
+    );
+    const end = SimpleTrainrunSectionRouter.getPortPositionForTrainrunSectionRouting(
+      target,
+      targetPort,
+    );
+    const dx = end.getX() - start.getX();
+    const dy = end.getY() - start.getY();
+    const diagonal = Math.min(Math.abs(dx), Math.abs(dy));
+    const straightX = (dx - Math.sign(dx) * diagonal) / 2;
+    const straightY = (dy - Math.sign(dy) * diagonal) / 2;
+    const points = [start];
+    this.appendPath(points, [
+      new Vec2D(start.getX() + straightX, start.getY() + straightY),
+      new Vec2D(end.getX() - straightX, end.getY() - straightY),
+      end,
+    ]);
+    return points;
   }
 
   static layoutVirtualNode(
@@ -349,11 +373,8 @@ export class CorridorRouter {
       portCounts.get(PortAlignment.Right) ?? 0,
     );
     return {
-      width: Math.max(NODE_MIN_WIDTH, verticalPortCount * NODE_PIN_SPAN),
-      height: Math.max(
-        NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT,
-        horizontalPortCount * NODE_PIN_SPAN,
-      ),
+      width: Math.max(DRAW_NODE_MIN_SIZE, verticalPortCount * NODE_PIN_SPAN),
+      height: Math.max(DRAW_NODE_MIN_SIZE, horizontalPortCount * NODE_PIN_SPAN),
     };
   }
 
@@ -370,8 +391,8 @@ export class CorridorRouter {
       const outgoingAlignment = this.getPortAlignment(position, nextPosition);
       return {
         position,
-        width: NODE_MIN_WIDTH,
-        height: NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT,
+        width: DRAW_NODE_MIN_SIZE,
+        height: DRAW_NODE_MIN_SIZE,
         incomingAlignment,
         outgoingAlignment,
         incomingPortIndex: 0,

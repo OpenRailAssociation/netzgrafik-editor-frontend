@@ -142,7 +142,13 @@ export class EditorKeyEvents {
           }
           break;
         case "KeyL":
-          this.autoLayoutService.optimizeLayout(shiftKey);
+          this.corridorView.startNodeDrag();
+          try {
+            this.autoLayoutService.optimizeLayout(shiftKey);
+            this.corridorView.updateMovedNodes();
+          } finally {
+            this.corridorView.endNodeDrag();
+          }
           event.preventDefault();
           break;
         case "ArrowLeft":

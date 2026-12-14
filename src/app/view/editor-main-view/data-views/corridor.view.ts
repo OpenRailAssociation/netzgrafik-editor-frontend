@@ -12,11 +12,11 @@ import {Vec2D} from "../../../utils/vec2D";
 import {PortAlignment} from "../../../data-structures/technical.data.structures";
 import {
   DEFAULT_PIN_RADIUS,
+  DRAW_NODE_MIN_SIZE,
   NODE_MIN_HEIGHT,
   NODE_MIN_WIDTH,
   NODE_PIN_SPAN,
   NODE_ROUND_EDGE_SIZE,
-  NODE_TEXT_AREA_HEIGHT,
   PIN_RADIUS_HOVER,
 } from "../../rastering/definitions";
 import {EditorMode} from "../../editor-menu/editor-mode";
@@ -82,6 +82,7 @@ interface CorridorSectionRouteContext {
 interface DrawNodeMembership {
   trainrunSectionIds?: number[];
   shared?: boolean;
+  retainWhenEmpty?: boolean;
 }
 
 interface SectionDrawNodeDrag {
@@ -1106,6 +1107,9 @@ export class CorridorView {
             ? {}
             : {trainrunSectionIds: [...position.trainrunSectionIds]}),
           ...(position.shared === undefined ? {} : {shared: position.shared}),
+          ...(position.retainWhenEmpty === undefined
+            ? {}
+            : {retainWhenEmpty: position.retainWhenEmpty}),
         }));
     const dto: CorridorPathDto = {
       ...corridor,
@@ -1119,6 +1123,7 @@ export class CorridorView {
             ? {}
             : {trainrunSectionIds: [...point.trainrunSectionIds]}),
           ...(point.shared === undefined ? {} : {shared: point.shared}),
+          ...(point.retainWhenEmpty === undefined ? {} : {retainWhenEmpty: point.retainWhenEmpty}),
         })),
       pathPoints,
     };
@@ -1209,6 +1214,7 @@ export class CorridorView {
           ? {}
           : {trainrunSectionIds: [...point.trainrunSectionIds]}),
         ...(point.shared === undefined ? {} : {shared: point.shared}),
+        ...(point.retainWhenEmpty === undefined ? {} : {retainWhenEmpty: point.retainWhenEmpty}),
       });
     }
     return position;
@@ -1221,6 +1227,9 @@ export class CorridorView {
         ? {}
         : {trainrunSectionIds: [...membership.trainrunSectionIds]}),
       ...(membership?.shared === undefined ? {} : {shared: membership.shared}),
+      ...(membership?.retainWhenEmpty === undefined
+        ? {}
+        : {retainWhenEmpty: membership.retainWhenEmpty}),
     };
   }
 
@@ -1278,8 +1287,8 @@ export class CorridorView {
       return false;
     }
     const layout = this.drawNodeLayouts.get(`${corridor.key}:${index}`);
-    const width = layout?.width ?? NODE_MIN_WIDTH;
-    const height = layout?.height ?? NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT;
+    const width = layout?.width ?? DRAW_NODE_MIN_SIZE;
+    const height = layout?.height ?? DRAW_NODE_MIN_SIZE;
     return (
       Math.abs(position.getX() - point.getX()) <= width / 2 &&
       Math.abs(position.getY() - point.getY()) <= height / 2
@@ -1470,7 +1479,10 @@ export class CorridorView {
       const index = corridor.points.indexOf(origin);
       this.markDrawNodeSegmentManual(corridor, index);
       const membership = this.getDrawNodeMembership(origin);
-      if (membership.trainrunSectionIds?.length === 0) {
+      if (
+        membership.trainrunSectionIds?.length === 0 &&
+        !(membership.retainWhenEmpty ?? membership.shared !== false)
+      ) {
         corridor.points.splice(index, 1);
         corridor.pathNodeIds.splice(index - 1, 1);
       }
@@ -1481,10 +1493,12 @@ export class CorridorView {
     } else if (!origin) {
       this.drawNodeMembership.set(position, {
         shared: false,
+        retainWhenEmpty: false,
         trainrunSectionIds: [section.getId()],
       });
       corridor.points.splice(insertionIndex, 0, position);
       corridor.pathNodeIds.splice(insertionIndex - 1, 0, null);
+      this.snapDrawNodeToRaster(corridor, insertionIndex);
       this.markDrawNodeSegmentManual(corridor, insertionIndex);
     }
     this.hoveredDrawNodeKey = null;
@@ -2396,6 +2410,7 @@ export class CorridorView {
                 ? corridor.points.map((point) => point.copy())
                 : null;
             if (this.corridorDragStartPoints) {
+              this.editorView.setDragGridVisible(true);
               this.selectedCorridorKey = corridor.key;
               this.selectedDrawNodeKey = null;
               this.renderDrawNodes();
@@ -2450,6 +2465,7 @@ export class CorridorView {
             }
           })
           .on("end", (event, corridor) => {
+            this.editorView.setDragGridVisible(false);
             const drawNodeCreation = this.activeDrawNodeCreation;
             this.activeDrawNodeCreation = null;
             this.draggedDrawNodeSegment = null;
@@ -2472,6 +2488,7 @@ export class CorridorView {
                 this.renderCorridors();
               } else {
                 drawNodeCreation.position.setData(event.x, event.y);
+                this.snapDrawNodeToRaster(corridor, drawNodeCreation.pointIndex);
                 this.markDrawNodeSegmentManual(corridor, drawNodeCreation.pointIndex);
                 this.persistTopology();
                 this.renderCorridors();
@@ -2531,8 +2548,8 @@ export class CorridorView {
               corridorKey: corridor.key,
               index: index + 1,
               position,
-              width: layout?.width ?? NODE_MIN_WIDTH,
-              height: layout?.height ?? NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT,
+              width: layout?.width ?? DRAW_NODE_MIN_SIZE,
+              height: layout?.height ?? DRAW_NODE_MIN_SIZE,
             },
           ];
         }),
@@ -2756,6 +2773,7 @@ export class CorridorView {
         drawNodeDrag
           .on("start", (event, drawNode) => {
             event.sourceEvent.stopPropagation();
+            this.editorView.setDragGridVisible(true);
             this.drawNodeDragStartPosition = drawNode.position.copy();
             this.setHoveredTrackSegment(null);
             this.trackControlGroup
@@ -2790,6 +2808,7 @@ export class CorridorView {
             }
           })
           .on("end", (event, drawNode) => {
+            this.editorView.setDragGridVisible(false);
             const corridor = this.corridors.get(drawNode.corridorKey);
             const startPosition = this.drawNodeDragStartPosition;
             const startPoints = this.drawNodeDragStartPoints;
@@ -2960,8 +2979,8 @@ export class CorridorView {
     const source = corridor.points[sourceIndex];
     const edgeKey = this.drawNodeSegment(corridor, sourceIndex)?.key;
     const sourceLayout = this.drawNodeLayouts.get(`${corridor.key}:${sourceIndex}`);
-    const sourceWidth = sourceLayout?.width ?? NODE_MIN_WIDTH;
-    const sourceHeight = sourceLayout?.height ?? NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT;
+    const sourceWidth = sourceLayout?.width ?? DRAW_NODE_MIN_SIZE;
+    const sourceHeight = sourceLayout?.height ?? DRAW_NODE_MIN_SIZE;
     const target = corridor.points.slice(1, -1).find((candidate, index) => {
       const targetIndex = index + 1;
       if (
@@ -2972,8 +2991,8 @@ export class CorridorView {
         return false;
       }
       const layout = this.drawNodeLayouts.get(`${corridor.key}:${targetIndex}`);
-      const width = layout?.width ?? NODE_MIN_WIDTH;
-      const height = layout?.height ?? NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT;
+      const width = layout?.width ?? DRAW_NODE_MIN_SIZE;
+      const height = layout?.height ?? DRAW_NODE_MIN_SIZE;
       return (
         Math.abs(source.getX() - candidate.getX()) <= (sourceWidth + width) / 2 &&
         Math.abs(source.getY() - candidate.getY()) <= (sourceHeight + height) / 2
@@ -2992,6 +3011,9 @@ export class CorridorView {
       .map((section) => section.getId());
     this.drawNodeMembership.set(target, {
       shared: sourceMembership.shared !== false || targetMembership.shared !== false,
+      retainWhenEmpty:
+        (sourceMembership.retainWhenEmpty ?? sourceMembership.shared !== false) ||
+        (targetMembership.retainWhenEmpty ?? targetMembership.shared !== false),
       trainrunSectionIds: [
         ...new Set([
           ...(targetMembership.trainrunSectionIds ?? edgeIds),
@@ -3036,8 +3058,8 @@ export class CorridorView {
   private snapDrawNodeToRaster(corridor: Corridor, pointIndex: number) {
     const point = corridor.points[pointIndex];
     const layout = this.drawNodeLayouts.get(`${corridor.key}:${pointIndex}`);
-    const halfWidth = (layout?.width ?? NODE_MIN_WIDTH) / 2;
-    const halfHeight = (layout?.height ?? NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT) / 2;
+    const halfWidth = (layout?.width ?? DRAW_NODE_MIN_SIZE) / 2;
+    const halfHeight = (layout?.height ?? DRAW_NODE_MIN_SIZE) / 2;
     const aligned = NodeService.alginNodeToRaster(
       new Vec2D(point.getX() - halfWidth, point.getY() - halfHeight),
     );
@@ -3966,6 +3988,7 @@ export class CorridorView {
     const pointIndex = this.findDrawNodeInsertionIndex(corridor, point);
     corridor.points.splice(pointIndex, 0, point);
     corridor.pathNodeIds.splice(pointIndex - 1, 0, null);
+    this.snapDrawNodeToRaster(corridor, pointIndex);
     this.markDrawNodeSegmentManual(corridor, pointIndex);
     this.selectedCorridorKey = corridor.key;
     this.selectedDrawNodeKey = `${corridor.key}:${pointIndex}`;
@@ -4559,8 +4582,8 @@ export class CorridorView {
           const layout = this.drawNodeLayouts.get(`${corridor.key}:${fromIndex + index + 1}`);
           return {
             position,
-            width: layout?.width ?? NODE_MIN_WIDTH,
-            height: layout?.height ?? NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT,
+            width: layout?.width ?? DRAW_NODE_MIN_SIZE,
+            height: layout?.height ?? DRAW_NODE_MIN_SIZE,
           };
         });
         segmentPaths = CorridorRouter.routeFreeCorridor(
@@ -4609,8 +4632,8 @@ export class CorridorView {
       return this.editorView.getNodeFromId(nodeId);
     }
     const position = corridor.points[pointIndex];
-    const width = NODE_MIN_WIDTH;
-    const height = NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT;
+    const width = DRAW_NODE_MIN_SIZE;
+    const height = DRAW_NODE_MIN_SIZE;
     return {
       getPositionX: () => position.getX() - width / 2,
       getPositionY: () => position.getY() - height / 2,
@@ -4630,10 +4653,10 @@ export class CorridorView {
       nodeId !== null && this.hasNode(nodeId) ? this.editorView.getNodeFromId(nodeId) : null;
     const layout =
       nodeId === null ? this.drawNodeLayouts.get(`${corridor.key}:${pointIndex}`) : null;
-    const width = node?.getNodeWidth() ?? layout?.width ?? NODE_MIN_WIDTH;
+    const width = node?.getNodeWidth() ?? layout?.width ?? DRAW_NODE_MIN_SIZE;
     const height = node
       ? node.getNodeHeight() - node.getNodeTextAreaHeight()
-      : (layout?.height ?? NODE_MIN_HEIGHT - NODE_TEXT_AREA_HEIGHT);
+      : (layout?.height ?? DRAW_NODE_MIN_SIZE);
     const center = node
       ? new Vec2D(node.getPositionX() + width / 2, node.getPositionY() + height / 2)
       : corridor.points[pointIndex];

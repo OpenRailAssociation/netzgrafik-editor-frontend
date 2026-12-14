@@ -347,6 +347,46 @@ export class DataService implements OnDestroy {
     return this.topologyData;
   }
 
+  copyCorridorSectionAssignments(
+    original: CorridorSegmentTopologyDto,
+    sectionIds: ReadonlyMap<number, number>,
+  ) {
+    this.setTopologyData(this.topologyData);
+    const key = (source: number, target: number) =>
+      `${Math.min(source, target)}:${Math.max(source, target)}`;
+    const originalSegments = new Map(
+      original.corridorSegments.map((segment) => [
+        key(segment.sourceNodeId, segment.targetNodeId),
+        segment,
+      ]),
+    );
+    const copiedIds = new Set(sectionIds.values());
+    const corridors = this.topologyData.corridorSegments.map((segment) => {
+      const old = originalSegments.get(key(segment.sourceNodeId, segment.targetNodeId));
+      if (!old) {
+        return segment;
+      }
+      if (old.drawNodes.length !== segment.drawNodes.length) {
+        throw new Error("Cannot copy train paths after corridor geometry changed");
+      }
+      return {
+        ...segment,
+        drawNodes: segment.drawNodes.map((node, index) => {
+          const previous = old.drawNodes[index];
+          const originalIds = previous.trainrunSectionIds ?? old.trainrunSectionIds ?? [];
+          const ids = (node.trainrunSectionIds ?? segment.trainrunSectionIds ?? []).filter(
+            (id) => !copiedIds.has(id),
+          );
+          sectionIds.forEach((copy, source) => {
+            if (originalIds.includes(source)) ids.push(copy);
+          });
+          return {...node, trainrunSectionIds: ids};
+        }),
+      };
+    });
+    this.setTopologyData({corridorSegments: corridors});
+  }
+
   setTopologyData(topology: CorridorSegmentTopologyDto) {
     const previousResourceIds = this.topologyData.corridorSegments.flatMap((segment) =>
       segment.resourceId === undefined ? [] : [segment.resourceId],
@@ -447,7 +487,7 @@ export class DataService implements OnDestroy {
               : node.trainrunSectionIds.filter((id) => currentIdSet.has(id));
           const updated = new Set(ids);
           if (node.shared !== false) addedIds.forEach((id) => updated.add(id));
-          if (node.shared === false && updated.size === 0) return [];
+          if (!(node.retainWhenEmpty ?? node.shared !== false) && updated.size === 0) return [];
           return [{...node, trainrunSectionIds: [...updated].sort((a, b) => a - b)}];
         }),
       };

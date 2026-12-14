@@ -60,6 +60,7 @@ export class NodesView {
 
   onNodeDragStart(event: NodeDragEvent, _node: Node) {
     D3Utils.enableFastRenderingUpdate();
+    this.editorView.setDragGridVisible(true);
     this.editorView.corridorView.startNodeDrag();
 
     const domObj = D3Utils.getMouseEventCurrentTarget(event.sourceEvent);
@@ -87,6 +88,7 @@ export class NodesView {
 
   onNodeDragEnd(event: NodeDragEvent, node: Node) {
     D3Utils.disableFastRenderingUpdate();
+    this.editorView.setDragGridVisible(false);
 
     this.editorView.startUndoRecording();
 

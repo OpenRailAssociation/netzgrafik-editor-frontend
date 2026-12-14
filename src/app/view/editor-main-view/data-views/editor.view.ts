@@ -32,6 +32,7 @@ import {MultiSelectRenderer} from "./multiSelectRenderer";
 import {UndoService} from "../../../services/data/undo.service";
 import {CopyService} from "../../../services/data/copy.service";
 import {PositionTransformationService} from "../../../services/util/position.transformation.service";
+import {NODE_POSITION_BASIC_RASTER} from "../../rastering/definitions";
 
 import {StreckengrafikDrawingContext} from "../../../streckengrafik/model/util/streckengrafik.drawing.context";
 import {LevelOfDetail, LevelOfDetailService} from "../../../services/ui/level.of.detail.service";
@@ -60,6 +61,7 @@ export class EditorView implements SVGMouseControllerObserver {
   svgMouseController: SVGMouseController;
   editorKeyEvents: EditorKeyEvents;
   rootContainer: d3.Selection<SVGGElement, undefined, Element, undefined>;
+  private dragGrid: d3.Selection<SVGRectElement, undefined, Element, undefined> | undefined;
   nodesView: NodesView;
   transitionsView: TransitionsView;
   connectionsView: ConnectionsView;
@@ -657,6 +659,26 @@ export class EditorView implements SVGMouseControllerObserver {
     this.rootContainer = this.svgMouseController.init(
       this.uiInteractionService.getViewboxProperties(EditorView.svgName),
     );
+    const pattern = this.rootContainer
+      .append("defs")
+      .append("pattern")
+      .attr("id", "editor-drag-grid")
+      .attr("patternUnits", "userSpaceOnUse")
+      .attr("width", NODE_POSITION_BASIC_RASTER)
+      .attr("height", NODE_POSITION_BASIC_RASTER);
+    pattern
+      .append("path")
+      .attr("d", `M${NODE_POSITION_BASIC_RASTER},0H0V${NODE_POSITION_BASIC_RASTER}`)
+      .attr("fill", "none")
+      .attr("stroke", "var(--COLOR_STRECKENGRAPHIK_LINE_GRID_X, darkgray)")
+      .attr("stroke-width", 0.5)
+      .attr("opacity", 0.3);
+    this.dragGrid = this.rootContainer
+      .append("rect")
+      .attr("class", "editor-drag-grid")
+      .attr("fill", "url(#editor-drag-grid)")
+      .attr("pointer-events", "none")
+      .attr("display", "none");
     this.notesView.setGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
     this.corridorView.setBackgroundGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
     this.corridorView.setDrawNodeGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
@@ -671,6 +693,24 @@ export class EditorView implements SVGMouseControllerObserver {
     TrainrunSectionPreviewLineView.setConnectionGroup(this.rootContainer);
     MultiSelectRenderer.setGroup(this.rootContainer);
     this.corridorView.setTrackControlGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
+  }
+
+  setDragGridVisible(visible: boolean) {
+    if (!this.dragGrid) {
+      return;
+    }
+    if (visible) {
+      this.updateDragGridBounds(this.uiInteractionService.getViewboxProperties(EditorView.svgName));
+    }
+    this.dragGrid.attr("display", visible ? null : "none");
+  }
+
+  private updateDragGridBounds(viewbox: ViewboxProperties) {
+    this.dragGrid
+      ?.attr("x", viewbox.panZoomLeft)
+      .attr("y", viewbox.panZoomTop)
+      .attr("width", viewbox.panZoomWidth)
+      .attr("height", viewbox.panZoomHeight);
   }
 
   onEarlyReturnFromMousemove(event: MouseEvent): boolean {
@@ -879,6 +919,7 @@ export class EditorView implements SVGMouseControllerObserver {
 
   onViewboxChanged(viewboxProperties: ViewboxProperties) {
     this.uiInteractionService.setViewboxProperties(EditorView.svgName, viewboxProperties);
+    this.updateDragGridBounds(viewboxProperties);
     this.viewportCullService.onViewportChangeUpdateRendering(true);
   }
 

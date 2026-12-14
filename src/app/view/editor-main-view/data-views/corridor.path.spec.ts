@@ -187,14 +187,14 @@ describe("corridorPathToSegments", () => {
       targetPosition: {x: 10, y: 0},
       drawNodes: [],
       pathPoints: [
-        {position: {x: 25, y: 5}, trainrunSectionIds: [8], shared: false},
+        {position: {x: 25, y: 5}, trainrunSectionIds: [8], shared: false, retainWhenEmpty: true},
         {nodeId: 2, position: {x: 20, y: 0}},
-        {position: {x: 15, y: 5}, trainrunSectionIds: [], shared: true},
+        {position: {x: 15, y: 5}, trainrunSectionIds: [], shared: true, retainWhenEmpty: false},
       ],
     });
     expect(segments.map((segment) => segment.drawNodes)).toEqual([
-      [{x: 25, y: 5, trainrunSectionIds: [8], shared: false}],
-      [{x: 15, y: 5, trainrunSectionIds: [], shared: true}],
+      [{x: 25, y: 5, trainrunSectionIds: [8], shared: false, retainWhenEmpty: true}],
+      [{x: 15, y: 5, trainrunSectionIds: [], shared: true, retainWhenEmpty: false}],
     ]);
   });
 });

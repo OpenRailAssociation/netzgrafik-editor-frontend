@@ -1004,13 +1004,16 @@ export class TrainrunSectionService implements OnDestroy {
 
   copyAllTrainrunSectionsForTrainrun(trainrunIdToCopyFrom: number, newTrainrunId: number) {
     const trainrunSections = this.getAllTrainrunSectionsForTrainrun(trainrunIdToCopyFrom);
+    const sectionIds = new Map<number, number>();
     trainrunSections.forEach((trainrunSection) => {
       const newSection = this.copyTrainrunSectionAndAddToNodes(trainrunSection, newTrainrunId);
+      sectionIds.set(trainrunSection.getId(), newSection.getId());
       if (trainrunSection.selected()) {
         trainrunSection.unselect();
         newSection.select();
       }
     });
+    return sectionIds;
   }
 
   replaceIntermediateStopWithNode(trainrunSectionId: number, stopIndex: number, nodeId: number) {
