@@ -658,15 +658,42 @@ export class CorridorView {
       throw new Error("Node insertion callbacks are not bound");
     }
     const position = corridor.points[index].copy();
-    const sections = corridor.sections
-      .filter(
-        (section) =>
-          this.corridorKey(section.getSourceNodeId(), section.getTargetNodeId()) === segment.key,
-      )
+    const edgeSections = corridor.sections.filter(
+      (section) =>
+        this.corridorKey(section.getSourceNodeId(), section.getTargetNodeId()) === segment.key,
+    );
+    const sections = edgeSections
+      .filter((section) => this.sectionUsesDrawNode(corridor.points[index], section.getId()))
       .map((section) => ({
         section,
         originalTarget: section.getTargetNodeId(),
       }));
+    if (sections.length && !this.editorView.toggleNonStop) {
+      throw new Error("Non-stop transition callback is not bound");
+    }
+    const remainingSections = edgeSections.length - sections.length;
+    if (remainingSections && !this.editorView.cloneCorridorResource) {
+      throw new Error("Corridor resource cloning callback is not bound");
+    }
+    const originalGeometry = corridorPathToSegments(this.toDto(corridor)).find(
+      (item) => this.corridorKey(item.sourceNodeId, item.targetNodeId) === segment.key,
+    );
+    const originalSegment = this.editorView
+      .getTopologyData()
+      .corridorSegments.find(
+        (item) => this.corridorKey(item.sourceNodeId, item.targetNodeId) === segment.key,
+      );
+    if (!originalGeometry || !originalSegment || originalSegment.resourceId === undefined) {
+      throw new Error(`Missing corridor geometry or resource for DrawNode ${key}`);
+    }
+    const firstNodeIndex = this.findPreviousNodePointIndex(corridor, index - 1);
+    const originalPointIndex = index - firstNodeIndex - 1;
+    originalGeometry.drawNodes.splice(
+      segment.nodeIds[0] < segment.nodeIds[1]
+        ? originalPointIndex
+        : originalGeometry.drawNodes.length - 1 - originalPointIndex,
+      1,
+    );
 
     this.undoService.recordCurrentVersion();
     this.undoService.pauseUndoRecording();
@@ -709,6 +736,13 @@ export class CorridorView {
         if (!newSection) {
           throw new Error(`Splitting trainrun section ${section.getId()} did not create a section`);
         }
+        const transition = node.getTransition(section.getId());
+        if (!transition) {
+          throw new Error(`Missing transition for trainrun section ${section.getId()}`);
+        }
+        if (!transition.getIsNonStopTransit()) {
+          this.editorView.toggleNonStop(node, transition);
+        }
         const targetKey = this.corridorKey(node.getId(), originalTarget);
         topology.corridorSegments
           .filter((item) => this.corridorKey(item.sourceNodeId, item.targetNodeId) === targetKey)
@@ -729,6 +763,13 @@ export class CorridorView {
             });
           });
       });
+      if (remainingSections > 0) {
+        topology.corridorSegments.push({
+          ...originalGeometry,
+          ...(originalSegment.manual ? {manual: true} : {}),
+          resourceId: this.editorView.cloneCorridorResource(originalSegment.resourceId),
+        });
+      }
       this.editorView.setTopologyData(topology);
       this.selectedDrawNodeKey = null;
       this.setDrawNodeHover(null);

@@ -67,9 +67,10 @@ Line and corridor-body drags show a new point only after moving more than 32 scr
 Hover highlights the DrawNode's border and reveals its train pins; a hovered pin grows. Dragging the area moves the DrawNode, while dragging a pin previews that train's route. The original DrawNode remains visible throughout the drag, even if its last train is temporarily outside. Releasing inside leaves its assignment unchanged; releasing outside removes the assignment, deleting the point if no trains remain.
 
 Hover also reveals a move handle below left and a conversion button below right, behind the
-hover outline, which is at most three pixels wide. Clicking the
-pencil, or pressing `S` over the DrawNode, replaces it with a real node, splits all sections of that
-segment through the node and opens its editor. Other DrawNodes and their train assignments remain.
+three-pixel hover outline. Clicking the
+pencil, or pressing `S` over the DrawNode, replaces it with a real node, splits only sections using
+that DrawNode through a non-stop transition and opens its editor. Other sections retain their direct
+route, and other DrawNodes and their train assignments remain.
 See the [illustrated interaction guide](./interaktionen.md) for all editor gestures.
 
 ### Shape a shared route
