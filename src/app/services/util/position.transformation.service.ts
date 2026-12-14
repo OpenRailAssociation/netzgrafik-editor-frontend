@@ -31,7 +31,7 @@ export class PositionTransformationService {
     factor: number,
     zoomCenter: Vec2D,
     windowViewboxPropertiesMapKey: string,
-  ) {
+  ): Vec2D {
     const scaleCenterCoordinates: Vec2D = this.computeScaleCenterCoordinates(
       zoomCenter,
       windowViewboxPropertiesMapKey,
@@ -71,6 +71,7 @@ export class PositionTransformationService {
       n.setPosition(newPos.getX(), newPos.getY());
       this.operation.emit(new NoteOperation(OperationType.update, n));
     });
+    return scaleCenterCoordinates;
   }
 
   private computeScaleCenterCoordinates(
@@ -106,7 +107,7 @@ export class PositionTransformationService {
     nodes: Node[],
     notes: Note[],
     windowViewboxPropertiesMapKey: string,
-  ) {
+  ): Vec2D {
     const scaleCenterCoordinates: Vec2D = this.computeScaleCenterCoordinates(
       zoomCenter,
       windowViewboxPropertiesMapKey,
@@ -167,6 +168,7 @@ export class PositionTransformationService {
       n.setPosition(newPos.getX(), newPos.getY());
       this.operation.emit(new NoteOperation(OperationType.update, n));
     });
+    return scaleCenterCoordinates;
   }
 
   private updateRendering() {
@@ -184,15 +186,16 @@ export class PositionTransformationService {
 
   scaleNetzgrafikArea(factor: number, zoomCenter: Vec2D, windowViewboxPropertiesMapKey: string) {
     const nodes: Node[] = this.nodeService.getSelectedNodes();
+    let scaleCenter: Vec2D;
     if (nodes.length < 2) {
-      this.scaleFullNetzgrafikArea(factor, zoomCenter, windowViewboxPropertiesMapKey);
+      scaleCenter = this.scaleFullNetzgrafikArea(factor, zoomCenter, windowViewboxPropertiesMapKey);
     } else {
       let notes: Note[] = this.noteService.getSelectedNotes();
       if (notes.length === 0) {
         notes = this.noteService.getNotes();
       }
       this.noteService.getSelectedNote();
-      this.scaleNetzgrafikSelectedNodesArea(
+      scaleCenter = this.scaleNetzgrafikSelectedNodesArea(
         factor,
         zoomCenter,
         nodes,
@@ -202,6 +205,7 @@ export class PositionTransformationService {
     }
 
     this.updateRendering();
+    return scaleCenter;
   }
 
   alignSelectedElementsToLeftBorder() {

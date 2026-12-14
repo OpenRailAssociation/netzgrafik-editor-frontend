@@ -399,6 +399,7 @@ export class CorridorRouter {
       currentPassages.map((passage) => [passage.sectionId, passage]),
     );
     const shifts: number[] = [];
+    const alignedPorts = new Map<string, number>();
     previousPassages.forEach((passage) => {
       const other = currentBySection.get(passage.sectionId);
       if (!other) return;
@@ -407,17 +408,86 @@ export class CorridorRouter {
       if (from === undefined || to === undefined) return;
       const previousSize = vertical ? previous.width : previous.height;
       const currentSize = vertical ? current.width : current.height;
+      const role = Vec2D.equal(other.previousPosition, previous.position) ? "incoming" : "outgoing";
+      alignedPorts.set(
+        `${passage.sectionId}:${role}`,
+        -previousSize / 2 + NODE_PIN_SPAN * (from + 0.5),
+      );
       shifts.push(
         -previousSize / 2 +
           NODE_PIN_SPAN * (from + 0.5) -
           (-currentSize / 2 + NODE_PIN_SPAN * (to + 0.5)),
       );
     });
-    if (shifts.length === 0 || shifts.some((shift) => shift !== shifts[0]) || shifts[0] === 0) {
+    if (shifts.length === 0) {
       return;
     }
 
     const originalSize = vertical ? current.width : current.height;
+    if (shifts.some((shift) => shift !== shifts[0])) {
+      const slotOrigin = alignedPorts.values().next().value;
+      if (slotOrigin === undefined) return;
+      const usedSlots = new Set(
+        [...alignedPorts.values()].map((offset) => (offset - slotOrigin) / NODE_PIN_SPAN),
+      );
+      const otherPorts: Array<{key: string; index: number}> = [];
+      current.portIndicesBySectionId.forEach((ports, sectionId) => {
+        for (const role of ["incoming", "outgoing"] as const) {
+          const alignment = role === "incoming" ? ports.incomingAlignment : ports.outgoingAlignment;
+          const key = `${sectionId}:${role}`;
+          if (alignment === currentSide && !alignedPorts.has(key)) {
+            otherPorts.push({
+              key,
+              index: role === "incoming" ? ports.incomingPortIndex : ports.outgoingPortIndex,
+            });
+          }
+        }
+      });
+      otherPorts.sort((a, b) => a.index - b.index);
+      let lastSlot = Number.NEGATIVE_INFINITY;
+      otherPorts.forEach(({key, index}) => {
+        const offset = -originalSize / 2 + NODE_PIN_SPAN * (index + 0.5);
+        const idealSlot = (offset - slotOrigin) / NODE_PIN_SPAN;
+        let slot = Math.max(Math.round(idealSlot), lastSlot + 1);
+        while (usedSlots.has(slot)) slot++;
+        if (lastSlot === Number.NEGATIVE_INFINITY) {
+          let lowerSlot = Math.floor(idealSlot);
+          while (usedSlots.has(lowerSlot)) lowerSlot--;
+          if (Math.abs(lowerSlot - idealSlot) < Math.abs(slot - idealSlot)) slot = lowerSlot;
+        }
+        usedSlots.add(slot);
+        alignedPorts.set(key, slotOrigin + slot * NODE_PIN_SPAN);
+        lastSlot = slot;
+      });
+      const requiredHalfSize = Math.max(
+        originalSize / 2,
+        ...[...alignedPorts.values()].map((offset) => Math.abs(offset) + NODE_PIN_SPAN / 2),
+      );
+      const size = Math.ceil((2 * requiredHalfSize) / NODE_PIN_SPAN) * NODE_PIN_SPAN;
+      const expansion = (size - originalSize) / (2 * NODE_PIN_SPAN);
+      current.portIndicesBySectionId.forEach((ports, sectionId) => {
+        for (const role of ["incoming", "outgoing"] as const) {
+          const alignment = role === "incoming" ? ports.incomingAlignment : ports.outgoingAlignment;
+          const index = role === "incoming" ? ports.incomingPortIndex : ports.outgoingPortIndex;
+          const offset = alignedPorts.get(`${sectionId}:${role}`);
+          const onAxis = vertical
+            ? alignment === PortAlignment.Top || alignment === PortAlignment.Bottom
+            : alignment === PortAlignment.Left || alignment === PortAlignment.Right;
+          const adjusted =
+            offset !== undefined
+              ? (offset + size / 2) / NODE_PIN_SPAN - 0.5
+              : onAxis
+                ? index + expansion
+                : index;
+          if (role === "incoming") ports.incomingPortIndex = adjusted;
+          else ports.outgoingPortIndex = adjusted;
+        }
+      });
+      if (vertical) current.width = size;
+      else current.height = size;
+      return;
+    }
+    if (shifts[0] === 0) return;
     let requiredHalfSize = originalSize / 2;
     current.portIndicesBySectionId.forEach((ports) => {
       const consider = (alignment: PortAlignment, index: number) => {

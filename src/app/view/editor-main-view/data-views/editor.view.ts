@@ -909,7 +909,23 @@ export class EditorView implements SVGMouseControllerObserver {
   }
 
   onScaleNetzgrafik(factor: number, scaleCenter: Vec2D) {
-    this.positionTransformationService.scaleNetzgrafikArea(factor, scaleCenter, EditorView.svgName);
+    const selectedNodes = this.nodeService.getSelectedNodes();
+    const scaledNodeIds = new Set(
+      (selectedNodes.length < 2 ? this.nodeService.getNodes() : selectedNodes).map((node) =>
+        node.getId(),
+      ),
+    );
+    this.corridorView.startNodeDrag();
+    try {
+      const center = this.positionTransformationService.scaleNetzgrafikArea(
+        factor,
+        scaleCenter,
+        EditorView.svgName,
+      );
+      this.corridorView.scaleMovedNodes(factor, center, scaledNodeIds);
+    } finally {
+      this.corridorView.endNodeDrag();
+    }
   }
 
   zoomFactorChanged(newZoomFactor: number) {
