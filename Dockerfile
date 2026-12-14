@@ -6,7 +6,7 @@ RUN npm clean-install
 COPY src/ ./src
 RUN npm run build
 
-FROM ghcr.io/nginx/nginx-unprivileged:1.31.10-alpine-slim
+FROM ghcr.io/nginx/nginx-unprivileged:1.31.11-alpine-slim
 
 COPY --from=ghcr.io/kyubisation/angular-server-side-configuration:22.1.1 /usr/bin/ngssc /usr/sbin/ngssc
 
