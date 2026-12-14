@@ -363,6 +363,88 @@ export class CorridorRouter {
     return {position: position.copy(), width, height, portIndicesBySectionId};
   }
 
+  static alignAdjacentVirtualNodePorts(
+    previous: VirtualNodeLayout,
+    current: VirtualNodeLayout,
+    previousPassages: VirtualNodePassage[],
+    currentPassages: VirtualNodePassage[],
+  ): void {
+    const vertical =
+      previous.position.getX() === current.position.getX() &&
+      previous.position.getY() !== current.position.getY();
+    const horizontal =
+      previous.position.getY() === current.position.getY() &&
+      previous.position.getX() !== current.position.getX();
+    if (!vertical && !horizontal) return;
+
+    const previousSide = this.getPortAlignment(previous.position, current.position);
+    const currentSide = this.getPortAlignment(current.position, previous.position);
+    const portAtNeighbor = (
+      layout: VirtualNodeLayout,
+      passage: VirtualNodePassage,
+      neighbor: Vec2D,
+      side: PortAlignment,
+    ): number | undefined => {
+      const ports = layout.portIndicesBySectionId.get(passage.sectionId);
+      if (!ports) return undefined;
+      if (Vec2D.equal(passage.previousPosition, neighbor) && ports.incomingAlignment === side) {
+        return ports.incomingPortIndex;
+      }
+      if (Vec2D.equal(passage.nextPosition, neighbor) && ports.outgoingAlignment === side) {
+        return ports.outgoingPortIndex;
+      }
+      return undefined;
+    };
+    const currentBySection = new Map(
+      currentPassages.map((passage) => [passage.sectionId, passage]),
+    );
+    const shifts: number[] = [];
+    previousPassages.forEach((passage) => {
+      const other = currentBySection.get(passage.sectionId);
+      if (!other) return;
+      const from = portAtNeighbor(previous, passage, current.position, previousSide);
+      const to = portAtNeighbor(current, other, previous.position, currentSide);
+      if (from === undefined || to === undefined) return;
+      const previousSize = vertical ? previous.width : previous.height;
+      const currentSize = vertical ? current.width : current.height;
+      shifts.push(
+        -previousSize / 2 +
+          NODE_PIN_SPAN * (from + 0.5) -
+          (-currentSize / 2 + NODE_PIN_SPAN * (to + 0.5)),
+      );
+    });
+    if (shifts.length === 0 || shifts.some((shift) => shift !== shifts[0]) || shifts[0] === 0) {
+      return;
+    }
+
+    const originalSize = vertical ? current.width : current.height;
+    let requiredHalfSize = originalSize / 2;
+    current.portIndicesBySectionId.forEach((ports) => {
+      const consider = (alignment: PortAlignment, index: number) => {
+        if (alignment !== currentSide) return;
+        const offset = -originalSize / 2 + NODE_PIN_SPAN * (index + 0.5) + shifts[0];
+        requiredHalfSize = Math.max(requiredHalfSize, Math.abs(offset) + NODE_PIN_SPAN / 2);
+      };
+      consider(ports.incomingAlignment, ports.incomingPortIndex);
+      consider(ports.outgoingAlignment, ports.outgoingPortIndex);
+    });
+    const size = Math.ceil((2 * requiredHalfSize) / NODE_PIN_SPAN) * NODE_PIN_SPAN;
+    const expansion = (size - originalSize) / (2 * NODE_PIN_SPAN);
+    const shift = shifts[0] / NODE_PIN_SPAN;
+    current.portIndicesBySectionId.forEach((ports) => {
+      const adjust = (alignment: PortAlignment, index: number) => {
+        const onAxis = vertical
+          ? alignment === PortAlignment.Top || alignment === PortAlignment.Bottom
+          : alignment === PortAlignment.Left || alignment === PortAlignment.Right;
+        return onAxis ? index + expansion + (alignment === currentSide ? shift : 0) : index;
+      };
+      ports.incomingPortIndex = adjust(ports.incomingAlignment, ports.incomingPortIndex);
+      ports.outgoingPortIndex = adjust(ports.outgoingAlignment, ports.outgoingPortIndex);
+    });
+    if (vertical) current.width = size;
+    else current.height = size;
+  }
+
   static getVirtualNodeSize(portCounts: ReadonlyMap<PortAlignment, number>) {
     const verticalPortCount = Math.max(
       portCounts.get(PortAlignment.Top) ?? 0,

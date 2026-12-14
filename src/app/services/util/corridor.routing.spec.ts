@@ -401,6 +401,80 @@ describe("virtual trainrun-section routing", () => {
     });
   });
 
+  it("aligns a shared port across differently sized DrawNodes without overlapping ports", () => {
+    for (const vertical of [true, false]) {
+      for (const reverse of [true, false]) {
+        const firstPosition = new Vec2D(0, 0);
+        const secondPosition = vertical ? new Vec2D(0, 200) : new Vec2D(200, 0);
+        const outside = vertical ? new Vec2D(0, -200) : new Vec2D(-200, 0);
+        const firstPassage = {
+          sectionId: 1,
+          trainrunId: 1,
+          previousPosition: reverse ? secondPosition : outside,
+          nextPosition: reverse ? outside : secondPosition,
+        };
+        const secondPassage = {
+          sectionId: 1,
+          trainrunId: 1,
+          previousPosition: reverse ? outside : firstPosition,
+          nextPosition: reverse ? firstPosition : outside,
+        };
+        const first = CorridorRouter.layoutVirtualNode(firstPosition, [firstPassage]);
+        const second = CorridorRouter.layoutVirtualNode(secondPosition, [secondPassage]);
+        CorridorRouter.alignAdjacentVirtualNodePorts(
+          first,
+          second,
+          [firstPassage],
+          [secondPassage],
+        );
+        const firstPorts = first.portIndicesBySectionId.get(1);
+        const secondPorts = second.portIndicesBySectionId.get(1);
+        const from = reverse ? firstPorts.incomingPortIndex : firstPorts.outgoingPortIndex;
+        const to = reverse ? secondPorts.outgoingPortIndex : secondPorts.incomingPortIndex;
+        const firstSize = vertical ? first.width : first.height;
+        const secondSize = vertical ? second.width : second.height;
+        const offset = (size: number, index: number) => -size / 2 + NODE_PIN_SPAN * (index + 0.5);
+        expect(offset(firstSize, from)).toBe(offset(secondSize, to));
+        expect(Math.abs(secondPorts.incomingPortIndex - secondPorts.outgoingPortIndex)).toBe(1);
+        expect(Math.abs(offset(secondSize, secondPorts.incomingPortIndex))).toBeLessThanOrEqual(
+          (secondSize - NODE_PIN_SPAN) / 2,
+        );
+        expect(Math.abs(offset(secondSize, secondPorts.outgoingPortIndex))).toBeLessThanOrEqual(
+          (secondSize - NODE_PIN_SPAN) / 2,
+        );
+      }
+    }
+  });
+
+  it("does not shift ports when aligned lanes would require conflicting shifts", () => {
+    const firstPosition = new Vec2D(0, 0);
+    const secondPosition = new Vec2D(0, 200);
+    const outside = new Vec2D(0, -200);
+    const firstPassages = [1, 2].map((id) => ({
+      sectionId: id,
+      trainrunId: id,
+      previousPosition: outside,
+      nextPosition: secondPosition,
+    }));
+    const secondPassages = [1, 2].map((id) => ({
+      sectionId: id,
+      trainrunId: id,
+      previousPosition: firstPosition,
+      nextPosition: outside,
+    }));
+    const first = CorridorRouter.layoutVirtualNode(firstPosition, firstPassages);
+    const second = CorridorRouter.layoutVirtualNode(secondPosition, secondPassages, {
+      position: firstPosition,
+      portIndicesBySectionId: new Map(
+        [1, 2].map((id) => [id, first.portIndicesBySectionId.get(id).outgoingPortIndex]),
+      ),
+    });
+    const before = structuredClone(second);
+    CorridorRouter.alignAdjacentVirtualNodePorts(first, second, firstPassages, secondPassages);
+    expect(second.width).toBe(before.width);
+    expect(second.portIndicesBySectionId).toEqual(before.portIndicesBySectionId);
+  });
+
   it("reassigns both virtual ports when a DrawNode is moved around its neighbors", () => {
     const previousPosition = new Vec2D(0, 0);
     const nextPosition = new Vec2D(300, 0);

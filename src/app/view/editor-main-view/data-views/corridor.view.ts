@@ -1712,19 +1712,47 @@ export class CorridorView {
   ) {
     const first = this.findPreviousNodePointIndex(corridor, pointIndex - 1);
     const last = this.findNextNodePointIndex(corridor, pointIndex + 1);
+    const anchorForNeighbor = (neighborIndex: number): Vec2D => {
+      if (
+        neighborIndex <= first ||
+        neighborIndex >= last ||
+        corridor.pathNodeIds[neighborIndex - 1] !== null
+      ) {
+        return position;
+      }
+      const original = originalPoints[pointIndex];
+      const neighbor = originalPoints[neighborIndex];
+      const dx = neighbor.getX() - original.getX();
+      const dy = neighbor.getY() - original.getY();
+      const remainingMovement = (movement: number, gap: number) =>
+        movement * gap > 0
+          ? movement - Math.sign(movement) * Math.min(Math.abs(movement), Math.abs(gap))
+          : movement;
+      return new Vec2D(
+        original.getX() +
+          (Math.abs(dy) > Math.abs(dx)
+            ? remainingMovement(position.getX() - original.getX(), dx)
+            : position.getX() - original.getX()),
+        original.getY() +
+          (Math.abs(dx) > Math.abs(dy)
+            ? remainingMovement(position.getY() - original.getY(), dy)
+            : position.getY() - original.getY()),
+      );
+    };
     const left = this.transformSegmentPoints(
       originalPoints.slice(first, pointIndex + 1),
       originalPoints[first],
-      position,
+      anchorForNeighbor(pointIndex - 1),
     );
     const right = this.transformSegmentPoints(
       originalPoints.slice(pointIndex, last + 1),
-      position,
+      anchorForNeighbor(pointIndex + 1),
       originalPoints[last],
     );
     [...left, ...right.slice(1)].forEach((point, index) => {
       corridor.points[first + index].setData(point.getX(), point.getY());
     });
+    corridor.points[pointIndex].setData(position.getX(), position.getY());
   }
 
   private createDefaultSegment(fromNodeId: number, toNodeId: number): CorridorPathPointDto[] {
@@ -3057,13 +3085,11 @@ export class CorridorView {
 
   private snapDrawNodeToRaster(corridor: Corridor, pointIndex: number) {
     const point = corridor.points[pointIndex];
-    const layout = this.drawNodeLayouts.get(`${corridor.key}:${pointIndex}`);
-    const halfWidth = (layout?.width ?? DRAW_NODE_MIN_SIZE) / 2;
-    const halfHeight = (layout?.height ?? DRAW_NODE_MIN_SIZE) / 2;
+    const halfSize = DRAW_NODE_MIN_SIZE / 2;
     const aligned = NodeService.alginNodeToRaster(
-      new Vec2D(point.getX() - halfWidth, point.getY() - halfHeight),
+      new Vec2D(point.getX() - halfSize, point.getY() - halfSize),
     );
-    point.setData(aligned.getX() + halfWidth, aligned.getY() + halfHeight);
+    point.setData(aligned.getX() + halfSize, aligned.getY() + halfSize);
   }
 
   private renderEndpoints(corridors: Corridor[]) {
@@ -4418,19 +4444,25 @@ export class CorridorView {
           }
         });
       }
-      layouts.set(
-        pointIndex,
-        CorridorRouter.layoutVirtualNode(
-          corridor.points[pointIndex],
-          passages,
-          previousLayout && previousPortIndices.size > 0
-            ? {
-                position: previousLayout.position,
-                portIndicesBySectionId: previousPortIndices,
-              }
-            : undefined,
-        ),
+      const layout = CorridorRouter.layoutVirtualNode(
+        corridor.points[pointIndex],
+        passages,
+        previousLayout && previousPortIndices.size > 0
+          ? {
+              position: previousLayout.position,
+              portIndicesBySectionId: previousPortIndices,
+            }
+          : undefined,
       );
+      if (previousLayout && previousPassages) {
+        CorridorRouter.alignAdjacentVirtualNodePorts(
+          previousLayout,
+          layout,
+          previousPassages,
+          passages,
+        );
+      }
+      layouts.set(pointIndex, layout);
     });
     return layouts;
   }

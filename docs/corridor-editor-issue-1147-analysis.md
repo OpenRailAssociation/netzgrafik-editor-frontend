@@ -41,13 +41,15 @@ export, copying, auto-layout, scaling and stop placement, still needs targeted v
   a subtle drag grid, monotonic 45-degree-capable links between consecutive virtual nodes, and
   persisted per-point lifetime information. Train duplication copies the original section's
   DrawNode assignments rather than creating new points. The auto-layout keyboard shortcut moves
-  corridor geometry with its endpoints using the existing node-movement transformation.
+  corridor geometry with its endpoints using the existing node-movement transformation. DrawNodes
+  snap by their centres independently of their size; aligned neighbours can share aligned virtual
+  ports even when their dimensions differ.
 - Existing functionality includes shared and individual point assignments, four-sided virtual
   routing, pin gestures, conversion to a real node, and persisted corridor geometry.
 - Still open: mixed selection, grouped name/travel-time placement, proportional scaling of
   DrawNodes, complete SVG/PNG/filter verification, dense-bundle and short-link
-  routing validation, and exact SectionHand behaviour. Aligning DrawNodes on the grid does not
-  guarantee that the routed ports align, so a connection may still have a visible kink. Not all
+  routing validation, and exact SectionHand behaviour. Where multiple shared lanes would require
+  different port shifts, their existing ordering is retained and a kink can still remain. Not all
   of the agreed target behaviour is implemented or validated.
 - Legacy points without explicit lifetime metadata retain the previous shared/individual
   distinction: shared points may remain empty; individual points are removed when empty.
