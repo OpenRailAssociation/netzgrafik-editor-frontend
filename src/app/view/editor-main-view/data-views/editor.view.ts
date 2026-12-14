@@ -104,10 +104,16 @@ export class EditorView implements SVGMouseControllerObserver {
     | null = null;
   removeConnectionFromNode: ((connection: Connection, node: Node) => void) | null = null;
   moveSelectedNodes:
-    | ((deltaPositionX: number, deltaPositionY: number, round: number, dragEnd: boolean) => void)
+    | ((
+        deltaPositionX: number,
+        deltaPositionY: number,
+        round: number,
+        dragEnd: boolean,
+        rigid?: boolean,
+      ) => void)
     | null = null;
   moveSelectedNotes:
-    | ((deltaPositionX: number, deltaPositionY: number, round: number) => void)
+    | ((deltaPositionX: number, deltaPositionY: number, round: number, rigid?: boolean) => void)
     | null = null;
   showNodeInformation: ((node: Node) => void) | null = null;
   showTrainrunInformation: ((trainrunSection: TrainrunSection, position: Vec2D) => void) | null =
@@ -275,6 +281,7 @@ export class EditorView implements SVGMouseControllerObserver {
 
   destroyView() {
     this.svgMouseController.destroy();
+    this.positionTransformationService.drawNodeAlignmentHandler = null;
   }
 
   bindAddNode(callback: (positionX: number, positionY: number) => Node) {
@@ -362,13 +369,19 @@ export class EditorView implements SVGMouseControllerObserver {
       deltaPositionY: number,
       round: number,
       dragEnd: boolean,
+      rigid?: boolean,
     ) => void,
   ) {
     this.moveSelectedNodes = callback;
   }
 
   bindMoveSelectedNotes(
-    callback: (deltaPositionX: number, deltaPositionY: number, round: number) => void,
+    callback: (
+      deltaPositionX: number,
+      deltaPositionY: number,
+      round: number,
+      rigid?: boolean,
+    ) => void,
   ) {
     this.moveSelectedNotes = callback;
   }
@@ -656,6 +669,11 @@ export class EditorView implements SVGMouseControllerObserver {
   }
 
   initView() {
+    this.positionTransformationService.drawNodeAlignmentHandler = {
+      getSelected: () => this.corridorView.getSelectedDrawNodesForAlignment(),
+      begin: () => this.corridorView.beginDrawNodeAlignment(),
+      finish: (positions) => this.corridorView.finishDrawNodeAlignment(positions),
+    };
     this.rootContainer = this.svgMouseController.init(
       this.uiInteractionService.getViewboxProperties(EditorView.svgName),
     );
@@ -722,6 +740,7 @@ export class EditorView implements SVGMouseControllerObserver {
     if (this.trainrunSectionPreviewLineView.isDragging()) {
       return;
     }
+    this.corridorView.beginMultiSelection(this.editorMode === EditorMode.CorridorEditing);
     this.isMultiSelectOn = true;
     this.uiInteractionService.setEditorMode(EditorMode.MultiNodeMoving);
     this.multiSelectRenderer.displayBox();
@@ -732,6 +751,7 @@ export class EditorView implements SVGMouseControllerObserver {
       return;
     }
 
+    const selectedDrawNodes = this.corridorView.selectDrawNodesInBox(topLeft, bottomRight);
     const allNodesOfInterest = this.nodeService.getNodes().filter((n: Node) => {
       this.nodeService.unselectNode(n.getId(), false);
       if (this.filterService.filterNode(n)) {
@@ -774,7 +794,7 @@ export class EditorView implements SVGMouseControllerObserver {
       this.noteService.selectNote(n.getId(), false);
     });
 
-    if (allNodesOfInterest.length === 0 && allNotesOfInterest.length === 0) {
+    if (allNodesOfInterest.length === 0 && allNotesOfInterest.length === 0 && !selectedDrawNodes) {
       // try to use multi select trainrunsections
       this.trainrunSectionService.getTrainrunSections().forEach((ts) => {
         ts.unselect();
@@ -820,7 +840,8 @@ export class EditorView implements SVGMouseControllerObserver {
     if (
       this.nodeService.getSelectedNode() === null &&
       this.noteService.getSelectedNote() === null &&
-      this.trainrunSectionService.getSelectedTrainrunSection() === null
+      this.trainrunSectionService.getSelectedTrainrunSection() === null &&
+      !this.corridorView.hasSelectedDrawNodes()
     ) {
       this.uiInteractionService.setEditorMode(EditorMode.NetzgrafikEditing);
       return;
@@ -956,6 +977,9 @@ export class EditorView implements SVGMouseControllerObserver {
   }
 
   setEditorMode(mode: EditorMode) {
+    if (mode !== EditorMode.MultiNodeMoving) {
+      this.corridorView.clearSelectedDrawNodes();
+    }
     if (
       mode !== EditorMode.StreckengrafikEditing &&
       mode !== EditorMode.NetzgrafikEditing &&

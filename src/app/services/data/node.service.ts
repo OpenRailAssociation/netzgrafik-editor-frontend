@@ -356,13 +356,17 @@ export class NodeService implements OnDestroy {
     round: number,
     dragEnd: boolean,
     enforceUpdate = true,
+    preserveRelativePositions = false,
   ) {
     const nodesToUpdate = this.nodesStore.nodes.filter((n) => n.selected());
     nodesToUpdate.forEach((n) => {
-      const newPosition = NodeService.alginNodeToRaster(
-        new Vec2D(n.getPositionX() + deltaPositionX, n.getPositionY() + deltaPositionY),
-        round,
+      const position = new Vec2D(
+        n.getPositionX() + deltaPositionX,
+        n.getPositionY() + deltaPositionY,
       );
+      const newPosition = preserveRelativePositions
+        ? position
+        : NodeService.alginNodeToRaster(position, round);
       this.changeNodePositionWithoutUpdate(
         n.getId(),
         newPosition.getX(),

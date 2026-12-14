@@ -32,6 +32,7 @@ export class NodesView {
   nodeGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   draggable: d3.DragBehavior<SVGElement, NodeViewObject, unknown>;
   dragDomObj: SVGElement | null = null;
+  private blockedMultiDrag = false;
 
   // Cache to prevent re-mesuring words that have been already computed.
   private textWidthCache = new Map<string, number>();
@@ -59,6 +60,10 @@ export class NodesView {
   }
 
   onNodeDragStart(event: NodeDragEvent, _node: Node) {
+    this.blockedMultiDrag =
+      this.editorView.editorMode === EditorMode.MultiNodeMoving &&
+      !this.editorView.corridorView.canMoveSelectedDrawNodes();
+    if (this.blockedMultiDrag) return;
     D3Utils.enableFastRenderingUpdate();
     this.editorView.setDragGridVisible(true);
     this.editorView.corridorView.startNodeDrag();
@@ -81,12 +86,17 @@ export class NodesView {
   }
 
   onNodeDragged(event: NodeDragEvent, node: Node) {
+    if (this.blockedMultiDrag) return;
     this.editorView.enableElementDragging();
     this.doDrag(event, node.getId());
     this.editorView.disableElementDragging();
   }
 
   onNodeDragEnd(event: NodeDragEvent, node: Node) {
+    if (this.blockedMultiDrag) {
+      this.blockedMultiDrag = false;
+      return;
+    }
     D3Utils.disableFastRenderingUpdate();
     this.editorView.setDragGridVisible(false);
 
@@ -1040,12 +1050,25 @@ export class NodesView {
     const currentMousePosition = this.editorView.svgMouseController.getCurrentMousePosition(
       event.sourceEvent,
     );
-    const newPosition: Vec2D = Vec2D.sub(currentMousePosition, this.dragPreviousMousePosition);
+    let newPosition: Vec2D = Vec2D.sub(currentMousePosition, this.dragPreviousMousePosition);
     newPosition.setData(newPosition.getX(), newPosition.getY());
 
-    this.editorView.moveSelectedNodes(newPosition.getX(), newPosition.getY(), round, dragEnd);
-    this.editorView.moveSelectedNotes(newPosition.getX(), newPosition.getY(), round);
-    this.editorView.corridorView.updateMovedNodes();
+    const rigid =
+      this.editorView.editorMode === EditorMode.MultiNodeMoving &&
+      this.editorView.corridorView.hasSelectedDrawNodes();
+    if (rigid) {
+      newPosition = this.editorView.corridorView.quantizeMultiDrag(newPosition);
+      round = 1;
+    }
+    this.editorView.moveSelectedNodes(
+      newPosition.getX(),
+      newPosition.getY(),
+      round,
+      dragEnd,
+      rigid,
+    );
+    this.editorView.moveSelectedNotes(newPosition.getX(), newPosition.getY(), round, rigid);
+    this.editorView.corridorView.updateMovedNodes(rigid ? newPosition : undefined);
 
     // update the drag mouse position (previous for next dragging step)
     this.dragPreviousMousePosition = currentMousePosition;

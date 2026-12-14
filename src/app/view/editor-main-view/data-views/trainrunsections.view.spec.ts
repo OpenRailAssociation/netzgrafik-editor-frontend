@@ -706,6 +706,98 @@ describe("TrainrunSection-View", () => {
     expect(targetIndices[1]).toBeGreaterThan(targetIndices[2]);
   });
 
+  it("sizes real nodes for routed DrawNode ports without changing their saved data", () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const root = d3.select<SVGSVGElement, undefined>(svg).append("g");
+    spyOn(editorView.svgMouseController, "init").and.returnValue(root);
+    spyOn(editorView, "doCullCheckPositionsInViewport").and.returnValue(true);
+    editorView.initView();
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const view = editorView.corridorView;
+    const node = nodeService.getNodeFromId(1);
+    const original = structuredClone(node.getDto());
+    const originalWidth = node.getNodeWidth();
+    const originalHeight = node.getNodeHeight();
+    const center = view["nodeCenter"](node);
+    const others = [0, 2].map((id) => nodeService.getNodeFromId(id));
+    const setDrawNodes = (x: number, y: number) =>
+      dataService.setTopologyData({
+        corridorSegments: others.map((other) => ({
+          sourceNodeId: node.getId(),
+          targetNodeId: other.getId(),
+          sourcePosition: center.toPointDto(),
+          targetPosition: view["nodeCenter"](other).toPointDto(),
+          drawNodes: [{x, y}],
+          manual: true,
+        })),
+      });
+    setDrawNodes(center.getX(), center.getY() + 500);
+
+    view.prepareRouting(trainrunSectionService.getTrainrunSections());
+
+    const sections = [0, 1, 2, 3, 4].map((id) =>
+      trainrunSectionService.getTrainrunSectionFromId(id),
+    );
+    const ports = sections.map((section) => {
+      const portId =
+        section.getSourceNodeId() === node.getId()
+          ? section.getSourcePortId()
+          : section.getTargetPortId();
+      return view.getRoutingPort(node, node.getPort(portId));
+    });
+    expect(ports.every((port) => port.getPositionAlignment() === PortAlignment.Bottom)).toBeTrue();
+    expect(node.getNodeWidth()).toBeGreaterThan(originalWidth);
+    ports.forEach((port, index) => {
+      const point = SimpleTrainrunSectionRouter.getPortPositionForTrainrunSectionRouting(
+        node,
+        port,
+      );
+      expect(point.getX()).toBeGreaterThan(node.getPositionX());
+      expect(point.getX()).toBeLessThan(node.getPositionX() + node.getNodeWidth());
+      const section = sections[index];
+      const path = section.getRoutedPath();
+      const endpoint = section.getSourceNodeId() === node.getId() ? path[0] : path[path.length - 1];
+      expect(endpoint.toPointDto()).toEqual(point.toPointDto());
+    });
+    expect(+root.select<SVGRectElement>(`rect.node_root[id="${node.getId()}"]`).attr("width")).toBe(
+      node.getNodeWidth(),
+    );
+    expect(node.getDto()).toEqual(original);
+
+    setDrawNodes(center.getX() + 500, center.getY());
+    view.prepareRouting(trainrunSectionService.getTrainrunSections());
+    expect(node.getNodeWidth()).toBe(originalWidth);
+    expect(node.getNodeHeight()).toBeGreaterThan(originalHeight);
+    sections.forEach((section) => {
+      const portId =
+        section.getSourceNodeId() === node.getId()
+          ? section.getSourcePortId()
+          : section.getTargetPortId();
+      const port = view.getRoutingPort(node, node.getPort(portId));
+      expect(port.getPositionAlignment()).toBe(PortAlignment.Right);
+      const point = SimpleTrainrunSectionRouter.getPortPositionForTrainrunSectionRouting(
+        node,
+        port,
+      );
+      expect(point.getY()).toBeLessThan(
+        node.getPositionY() + node.getNodeHeight() - node.getNodeTextAreaHeight(),
+      );
+    });
+    expect(
+      +root.select<SVGRectElement>(`rect.node_root[id="${node.getId()}"]`).attr("height"),
+    ).toBe(node.getNodeHeight());
+    expect(node.getDto()).toEqual(original);
+
+    dataService.setTopologyData({corridorSegments: []});
+    view.prepareRouting(trainrunSectionService.getTrainrunSections());
+    expect(node.getNodeWidth()).toBe(originalWidth);
+    expect(+root.select<SVGRectElement>(`rect.node_root[id="${node.getId()}"]`).attr("width")).toBe(
+      originalWidth,
+    );
+    expect(node.getNodeHeight()).toBe(originalHeight);
+    expect(node.getDto()).toEqual(original);
+  });
+
   it("uses only the trainrun paths belonging to each corridor edge", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const sections = [1, 2, 0].map((id) => trainrunSectionService.getTrainrunSectionFromId(id));
@@ -1235,6 +1327,185 @@ describe("TrainrunSection-View", () => {
     expect(scaled.retainWhenEmpty).toBeTrue();
     undoService.undo();
     expect(dataService.getTopologyData()).toEqual(before);
+  });
+
+  it("selects visible DrawNodes in a box and moves them rigidly with selected nodes, with undo", () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const root = d3.select<SVGSVGElement, undefined>(svg).append("g");
+    spyOn(editorView.svgMouseController, "init").and.returnValue(root);
+    spyOn(editorView, "doCullCheckPositionsInViewport").and.returnValue(true);
+    editorView.initView();
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const view = editorView.corridorView;
+    const source = nodeService.getNodeFromId(0);
+    const target = nodeService.getNodeFromId(1);
+    const sourcePosition = view["nodeCenter"](source);
+    const targetPosition = view["nodeCenter"](target);
+    dataService.setTopologyData({
+      corridorSegments: [
+        {
+          sourceNodeId: source.getId(),
+          targetNodeId: target.getId(),
+          sourcePosition: sourcePosition.toPointDto(),
+          targetPosition: targetPosition.toPointDto(),
+          drawNodes: [
+            {x: 400, y: 200},
+            {x: 600, y: 300},
+          ],
+          manual: true,
+        },
+      ],
+    });
+    editorView.editorMode = EditorMode.MultiNodeMoving;
+    view.beginMultiSelection(true);
+    view.display([]);
+    expect(view.selectDrawNodesInBox(new Vec2D(350, 150), new Vec2D(450, 250))).toBeTrue();
+    expect(root.selectAll("g.corridor-drawnode.selected").size()).toBe(1);
+    nodeService.selectNode(source.getId(), false);
+    dataService.getNetzgrafikDto();
+    const before = structuredClone(dataService.getTopologyData());
+    const x = source.getPositionX();
+    const y = source.getPositionY();
+    view.startNodeDrag();
+    nodeService.moveSelectedNodes(45, 28, 1, false);
+    view.updateMovedNodes(new Vec2D(45, 28));
+    view.endNodeDrag();
+    const moved = dataService.getTopologyData().corridorSegments[0].drawNodes;
+    expect(moved[0]).toEqual(jasmine.objectContaining({x: 445, y: 228}));
+    expect(source.getPositionX()).toBe(x + 45);
+    expect(source.getPositionY()).toBe(y + 28);
+    undoService.undo();
+    expect(dataService.getTopologyData()).toEqual(before);
+    expect(nodeService.getNodeFromId(source.getId()).getPositionX()).toBe(x);
+    expect(nodeService.getNodeFromId(source.getId()).getPositionY()).toBe(y);
+  });
+
+  it("drags a multi-selected DrawNode together with a selected node", () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    document.body.appendChild(svg);
+    const root = d3.select<SVGSVGElement, undefined>(svg).append("g");
+    spyOn(editorView.svgMouseController, "init").and.returnValue(root);
+    spyOn(editorView, "doCullCheckPositionsInViewport").and.returnValue(true);
+    spyOn(editorView.trainrunSectionPreviewLineView, "getVariantIsWritable").and.returnValue(true);
+    editorView.initView();
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const view = editorView.corridorView;
+    const source = nodeService.getNodeFromId(0);
+    const target = nodeService.getNodeFromId(1);
+    dataService.setTopologyData({
+      corridorSegments: [
+        {
+          sourceNodeId: source.getId(),
+          targetNodeId: target.getId(),
+          sourcePosition: view["nodeCenter"](source).toPointDto(),
+          targetPosition: view["nodeCenter"](target).toPointDto(),
+          drawNodes: [{x: 400, y: 200}],
+          manual: true,
+        },
+      ],
+    });
+    editorView.editorMode = EditorMode.MultiNodeMoving;
+    view.beginMultiSelection(true);
+    view.display([]);
+    view.selectDrawNodesInBox(new Vec2D(350, 150), new Vec2D(450, 250));
+    nodeService.selectNode(source.getId(), false);
+    dataService.getNetzgrafikDto();
+    const before = structuredClone(dataService.getTopologyData());
+    const x = source.getPositionX();
+    const y = source.getPositionY();
+    root
+      .select<SVGGElement>("g.corridor-drawnode")
+      .node()
+      .dispatchEvent(
+        new MouseEvent("mousedown", {
+          bubbles: true,
+          clientX: 400,
+          clientY: 200,
+          button: 0,
+          view: window,
+        }),
+      );
+    window.dispatchEvent(
+      new MouseEvent("mousemove", {
+        bubbles: true,
+        clientX: 445,
+        clientY: 228,
+        buttons: 1,
+        view: window,
+      }),
+    );
+    window.dispatchEvent(
+      new MouseEvent("mouseup", {
+        bubbles: true,
+        clientX: 445,
+        clientY: 228,
+        button: 0,
+        view: window,
+      }),
+    );
+    expect(source.getPositionX()).toBe(x + 45);
+    expect(source.getPositionY()).toBe(y + 28);
+    expect(dataService.getTopologyData().corridorSegments[0].drawNodes[0]).toEqual(
+      jasmine.objectContaining({x: 445, y: 228}),
+    );
+    undoService.undo();
+    expect(dataService.getTopologyData()).toEqual(before);
+    svg.remove();
+  });
+
+  it("aligns selected DrawNodes and real nodes at all four outer edges", () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const root = d3.select<SVGSVGElement, undefined>(svg).append("g");
+    spyOn(editorView.svgMouseController, "init").and.returnValue(root);
+    spyOn(editorView, "doCullCheckPositionsInViewport").and.returnValue(true);
+    editorView.initView();
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const view = editorView.corridorView;
+    const source = nodeService.getNodeFromId(0);
+    const target = nodeService.getNodeFromId(1);
+    dataService.setTopologyData({
+      corridorSegments: [
+        {
+          sourceNodeId: source.getId(),
+          targetNodeId: target.getId(),
+          sourcePosition: view["nodeCenter"](source).toPointDto(),
+          targetPosition: view["nodeCenter"](target).toPointDto(),
+          drawNodes: [
+            {x: 400, y: 200},
+            {x: 600, y: 300},
+          ],
+          manual: true,
+        },
+      ],
+    });
+    editorView.editorMode = EditorMode.MultiNodeMoving;
+    view.beginMultiSelection(true);
+    view.display([]);
+    view.selectDrawNodesInBox(new Vec2D(300, 100), new Vec2D(700, 400));
+    nodeService.selectNode(source.getId(), false);
+    const transform = editorView["positionTransformationService"];
+    const actions = [
+      () => editorView.editorKeyEvents["onArrowLeft"](),
+      () => transform.alignSelectedElementsToRightBorder(),
+      () => transform.alignSelectedElementsToTopBorder(),
+      () => transform.alignSelectedElementsToBottomBorder(),
+    ];
+    actions.forEach((action, index) => {
+      action();
+      view.display([]);
+      const selected = view.getSelectedDrawNodesForAlignment();
+      expect(selected.length).toBe(2);
+      const nodeEdge = [
+        source.getPositionX(),
+        source.getPositionX() + source.getNodeWidth(),
+        source.getPositionY(),
+        source.getPositionY() + source.getNodeHeight(),
+      ][index];
+      selected.forEach((item) => {
+        const edge = [item.x, item.x + item.width, item.y, item.y + item.height][index];
+        expect(edge).toBeCloseTo(nodeEdge);
+      });
+    });
   });
 
   it("deforms a partially selected corridor while keeping its other endpoint fixed", () => {
@@ -2385,9 +2656,9 @@ describe("TrainrunSection-View", () => {
     view.setDrawNodeGroup(root.append("g"));
     view["active"] = true;
     view["renderDrawNodes"]();
-    svg.querySelector("g.corridor-drawnode").dispatchEvent(
-      new MouseEvent("mousedown", {bubbles: true, button: 0, view: window}),
-    );
+    svg
+      .querySelector("g.corridor-drawnode")
+      .dispatchEvent(new MouseEvent("mousedown", {bubbles: true, button: 0, view: window}));
     expect(warning).toHaveBeenCalled();
     expect(view["drawNodeDragStartPosition"]).toBeNull();
     expect(point.toPointDto()).toEqual({x: 500, y: 300});
@@ -2641,18 +2912,41 @@ describe("TrainrunSection-View", () => {
       );
     try {
       down();
-      move(32);
+      move(2);
       expect(svg.querySelector<SVGPathElement>("path.edge_line").getAttribute("d")).toBe(
         originalPath,
       );
+      move(3);
+      expect(svg.querySelector<SVGPathElement>("path.edge_line").getAttribute("d")).not.toBe(
+        originalPath,
+      );
       expect(svg.querySelectorAll("g.corridor-drawnode")).toHaveSize(0);
+      move(32);
+      expect(svg.querySelector<SVGPathElement>("path.edge_line").getAttribute("d")).not.toBe(
+        originalPath,
+      );
+      expect(svg.querySelectorAll("g.corridor-drawnode")).toHaveSize(0);
+      const sample = (line: SVGPathElement) =>
+        Array.from({length: 101}, (_, index) =>
+          line.getPointAtLength((line.getTotalLength() * index) / 100),
+        );
+      const beforeThreshold = sample(svg.querySelector<SVGPathElement>("path.edge_line"));
       move(33);
       expect(svg.querySelector<SVGPathElement>("path.edge_line").getAttribute("d")).not.toBe(
         originalPath,
       );
       expect(svg.querySelectorAll("g.corridor-drawnode")).toHaveSize(1);
+      const afterThreshold = sample(svg.querySelector<SVGPathElement>("path.edge_line"));
+      const biggestJump = Math.max(
+        ...beforeThreshold.map((before) =>
+          Math.min(
+            ...afterThreshold.map((after) => Math.hypot(before.x - after.x, before.y - after.y)),
+          ),
+        ),
+      );
+      expect(biggestJump).toBeLessThan(8);
       move(20);
-      expect(svg.querySelector<SVGPathElement>("path.edge_line").getAttribute("d")).toBe(
+      expect(svg.querySelector<SVGPathElement>("path.edge_line").getAttribute("d")).not.toBe(
         originalPath,
       );
       expect(svg.querySelectorAll("g.corridor-drawnode")).toHaveSize(0);
@@ -2666,6 +2960,9 @@ describe("TrainrunSection-View", () => {
         }),
       );
       expect(record).not.toHaveBeenCalled();
+      expect(svg.querySelector<SVGPathElement>("path.edge_line").getAttribute("d")).toBe(
+        originalPath,
+      );
       expect(dataService.getTopologyData().corridorSegments.flatMap((s) => s.drawNodes)).toEqual(
         [],
       );

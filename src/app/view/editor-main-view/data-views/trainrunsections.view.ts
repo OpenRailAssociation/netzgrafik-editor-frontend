@@ -1325,7 +1325,7 @@ export class TrainrunSectionsView {
           d3
             .drag<SVGPathElement, TrainrunSectionViewObject>()
             .container(() => this.trainrunSectionGroup.node())
-            .clickDistance(4)
+            .clickDistance(3)
             .filter(
               (event: MouseEvent) =>
                 enableEvents &&
@@ -1339,12 +1339,14 @@ export class TrainrunSectionsView {
             )
             .on("start", (event, item) => {
               event.sourceEvent.stopPropagation();
-              this.sectionDragStartPosition = new Vec2D(event.x, event.y);
+              const position = new Vec2D(event.x, event.y);
+              this.sectionDragStartPosition =
+                this.editorView.corridorView.getDragScreenPosition(position);
               this.editorView.corridorView.beginSectionDrawNodeDrag(
                 item.trainrunSection,
-                new Vec2D(event.x, event.y),
+                position,
                 undefined,
-                this.editorView.corridorView.getDragScreenPosition(new Vec2D(event.x, event.y)),
+                this.sectionDragStartPosition,
               );
             })
             .on("drag", (event) => {
@@ -1358,13 +1360,14 @@ export class TrainrunSectionsView {
               const start = this.sectionDragStartPosition;
               this.sectionDragStartPosition = null;
               const position = new Vec2D(event.x, event.y);
-              this.editorView.corridorView.endSectionDrawNodeDrag(
-                position,
-                this.editorView.corridorView.getDragScreenPosition(position),
-              );
+              const screenPosition = this.editorView.corridorView.getDragScreenPosition(position);
+              this.editorView.corridorView.endSectionDrawNodeDrag(position, screenPosition);
               if (
                 start &&
-                Math.hypot(position.getX() - start.getX(), position.getY() - start.getY()) < 4 &&
+                Math.hypot(
+                  screenPosition.getX() - start.getX(),
+                  screenPosition.getY() - start.getY(),
+                ) < 3 &&
                 event.sourceEvent instanceof MouseEvent
               ) {
                 this.onTrainrunSectionMouseUp(event.sourceEvent, item.trainrunSection);
@@ -1372,6 +1375,73 @@ export class TrainrunSectionsView {
             }),
         );
     }
+  }
+
+  getSectionDragPath(section: TrainrunSection): Vec2D[] {
+    return this.transformPath(section);
+  }
+
+  previewSectionDrag(section: TrainrunSection, start: Vec2D, position: Vec2D, path: Vec2D[]): void {
+    let nearestIndex = -1;
+    let nearestRatio = 0;
+    let nearestDistance = Infinity;
+    for (let index = 0; index < path.length - 1; index++) {
+      const a = path[index];
+      const b = path[index + 1];
+      const dx = b.getX() - a.getX();
+      const dy = b.getY() - a.getY();
+      const lengthSquared = dx * dx + dy * dy;
+      if (lengthSquared === 0) continue;
+      const ratio = Math.max(
+        0,
+        Math.min(
+          1,
+          ((start.getX() - a.getX()) * dx + (start.getY() - a.getY()) * dy) / lengthSquared,
+        ),
+      );
+      const distance = Math.hypot(
+        start.getX() - a.getX() - ratio * dx,
+        start.getY() - a.getY() - ratio * dy,
+      );
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearestIndex = index;
+        nearestRatio = ratio;
+      }
+    }
+    if (nearestIndex < 0) return;
+
+    const a = path[nearestIndex];
+    const b = path[nearestIndex + 1];
+    const ratios = [...Array.from({length: 7}, (_, index) => (index + 1) / 8), nearestRatio]
+      .filter((ratio) => ratio > 0 && ratio < 1)
+      .sort((first, second) => first - second);
+    const displacement = Vec2D.sub(position, start);
+    const preview = [
+      ...path.slice(0, nearestIndex + 1),
+      ...ratios.map((ratio) => {
+        const progress =
+          ratio <= nearestRatio ? ratio / nearestRatio : (1 - ratio) / (1 - nearestRatio);
+        const weight = progress * progress * (3 - 2 * progress);
+        return new Vec2D(
+          a.getX() + (b.getX() - a.getX()) * ratio + displacement.getX() * weight,
+          a.getY() + (b.getY() - a.getY()) * ratio + displacement.getY() * weight,
+        );
+      }),
+      ...path.slice(nearestIndex + 1),
+    ];
+    this.setSectionDragPreview(section, preview);
+  }
+
+  clearSectionDragPreview(section: TrainrunSection): void {
+    this.setSectionDragPreview(section, this.transformPath(section));
+  }
+
+  private setSectionDragPreview(section: TrainrunSection, path: Vec2D[]): void {
+    this.trainrunSectionGroup
+      .selectAll<SVGPathElement, TrainrunSectionViewObject>(StaticDomTags.EDGE_LINE_DOM_REF)
+      .filter((item) => item.trainrunSection === section)
+      .attr("d", D3Utils.getPathAsSVGString(path));
   }
 
   createTrainrunsectionSemicircleAtNode(

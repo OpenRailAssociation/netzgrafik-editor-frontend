@@ -199,13 +199,26 @@ export class EditorMainViewComponent implements AfterViewInit, OnDestroy {
     );
 
     this.editorView.bindMoveSelectedNodes(
-      (deltaPositionX: number, deltaPositionY: number, round: number, dragEnd: boolean) =>
-        this.nodeService.moveSelectedNodes(deltaPositionX, deltaPositionY, round, dragEnd),
+      (
+        deltaPositionX: number,
+        deltaPositionY: number,
+        round: number,
+        dragEnd: boolean,
+        rigid = false,
+      ) =>
+        this.nodeService.moveSelectedNodes(
+          deltaPositionX,
+          deltaPositionY,
+          round,
+          dragEnd,
+          true,
+          rigid,
+        ),
     );
 
     this.editorView.bindMoveSelectedNotes(
-      (deltaPositionX: number, deltaPositionY: number, round: number) =>
-        this.noteService.moveSelectedNotes(deltaPositionX, deltaPositionY, round),
+      (deltaPositionX: number, deltaPositionY: number, round: number, rigid = false) =>
+        this.noteService.moveSelectedNotes(deltaPositionX, deltaPositionY, round, rigid),
     );
 
     this.editorView.bindAddTrainrunSectionWithSourceTarget(

@@ -22,6 +22,7 @@ import {LevelOfDetail} from "../../../services/ui/level.of.detail.service";
 type NoteDragEvent = d3.D3DragEvent<SVGElement, NodeViewObject, unknown>;
 
 export class NotesView {
+  private blockedMultiDrag = false;
   dragPreviousMousePosition: Vec2D;
   notesGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   draggable: d3.DragBehavior<SVGElement, NoteViewObject, unknown>;
@@ -495,6 +496,13 @@ export class NotesView {
   }
 
   onNoteDragStart(event: NoteDragEvent) {
+    this.blockedMultiDrag =
+      this.editorView.editorMode === EditorMode.MultiNodeMoving &&
+      !this.editorView.corridorView.canMoveSelectedDrawNodes();
+    if (this.blockedMultiDrag) return;
+    if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
+      this.editorView.corridorView.startNodeDrag();
+    }
     const domObj = D3Utils.getMouseEventCurrentTarget(event.sourceEvent);
     this.dragDomObj = domObj;
     d3.select(domObj).classed(StaticDomTags.TAG_HOVER, true);
@@ -506,30 +514,50 @@ export class NotesView {
   }
 
   onNoteDragged(event: NoteDragEvent, note: Note) {
+    if (this.blockedMultiDrag) return;
     this.editorView.enableElementDragging();
     this.doDrag(event, note.getId());
     this.editorView.disableElementDragging();
   }
 
   onNoteDragEnd(event: NoteDragEvent, note: Note) {
+    if (this.blockedMultiDrag) {
+      this.blockedMultiDrag = false;
+      return;
+    }
     this.editorView.startUndoRecording();
     const domObj = this.dragDomObj;
     this.dragDomObj = null;
     d3.select(domObj).classed(StaticDomTags.TAG_HOVER, false);
     d3.select(domObj).classed(StaticDomTags.TAG_DRAGGING, false);
     this.doDrag(event, note.getId(), NOTE_POSITION_BASIC_RASTER, true);
+    if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
+      this.editorView.corridorView.endNodeDrag();
+    }
   }
 
   private doDrag(event: NoteDragEvent, noteId: number, round = 1, dragEnd = false) {
     const currentMousePosition = this.editorView.svgMouseController.getCurrentMousePosition(
       event.sourceEvent,
     );
-    const newPosition: Vec2D = Vec2D.sub(currentMousePosition, this.dragPreviousMousePosition);
+    let newPosition: Vec2D = Vec2D.sub(currentMousePosition, this.dragPreviousMousePosition);
     newPosition.setData(newPosition.getX(), newPosition.getY());
 
     if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
-      this.editorView.moveSelectedNodes(newPosition.getX(), newPosition.getY(), round, dragEnd);
-      this.editorView.moveSelectedNotes(newPosition.getX(), newPosition.getY(), round);
+      const rigid = this.editorView.corridorView.hasSelectedDrawNodes();
+      if (rigid) {
+        newPosition = this.editorView.corridorView.quantizeMultiDrag(newPosition);
+        round = 1;
+      }
+      this.editorView.moveSelectedNodes(
+        newPosition.getX(),
+        newPosition.getY(),
+        round,
+        dragEnd,
+        rigid,
+      );
+      this.editorView.moveSelectedNotes(newPosition.getX(), newPosition.getY(), round, rigid);
+      this.editorView.corridorView.updateMovedNodes(rigid ? newPosition : undefined);
     } else {
       this.editorView.moveNote(noteId, newPosition, round, dragEnd);
     }

@@ -736,6 +736,7 @@ export class EditorKeyEvents {
       this.nodeService.unselectAllNodes();
       this.noteService.unselectAllNotes();
       this.trainrunSectionService.unselectAllTrainrunSections();
+      this.corridorView.clearSelectedDrawNodes();
     }
     return true;
   }

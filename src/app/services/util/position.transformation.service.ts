@@ -14,6 +14,20 @@ import {
 } from "src/app/models/operation.model";
 import {Note} from "../../models/note.model";
 
+export interface DrawNodeAlignmentItem {
+  key: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface DrawNodeAlignmentHandler {
+  getSelected(): DrawNodeAlignmentItem[];
+  begin(): boolean;
+  finish(positions: Map<string, Vec2D>): void;
+}
+
 @Injectable({
   providedIn: "root",
 })
@@ -26,6 +40,7 @@ export class PositionTransformationService {
     private readonly viewportCullService: ViewportCullService,
   ) {}
   readonly operation = new EventEmitter<Operation>();
+  drawNodeAlignmentHandler: DrawNodeAlignmentHandler | null = null;
 
   private scaleFullNetzgrafikArea(
     factor: number,
@@ -209,6 +224,7 @@ export class PositionTransformationService {
   }
 
   alignSelectedElementsToLeftBorder() {
+    if (this.alignWithDrawNodes("left")) return;
     const nodes: Node[] = this.nodeService.getSelectedNodes();
 
     let leftX: number | undefined = undefined;
@@ -232,6 +248,7 @@ export class PositionTransformationService {
   }
 
   alignSelectedElementsToRightBorder() {
+    if (this.alignWithDrawNodes("right")) return;
     const nodes: Node[] = this.nodeService.getSelectedNodes();
 
     let rightX: number | undefined = undefined;
@@ -255,6 +272,7 @@ export class PositionTransformationService {
   }
 
   alignSelectedElementsToTopBorder() {
+    if (this.alignWithDrawNodes("top")) return;
     const nodes: Node[] = this.nodeService.getSelectedNodes();
 
     let topY: number | undefined = undefined;
@@ -278,6 +296,7 @@ export class PositionTransformationService {
   }
 
   alignSelectedElementsToBottomBorder() {
+    if (this.alignWithDrawNodes("bottom")) return;
     const nodes: Node[] = this.nodeService.getSelectedNodes();
 
     let bottomY: number | undefined = undefined;
@@ -298,5 +317,50 @@ export class PositionTransformationService {
     }
 
     this.updateRendering();
+  }
+
+  private alignWithDrawNodes(direction: "left" | "right" | "top" | "bottom"): boolean {
+    const handler = this.drawNodeAlignmentHandler;
+    const drawNodes = handler?.getSelected() ?? [];
+    if (!handler || !drawNodes.length) return false;
+    if (!handler.begin()) return true;
+
+    const nodes = this.nodeService.getSelectedNodes();
+    const horizontal = direction === "left" || direction === "right";
+    const farSide = direction === "right" || direction === "bottom";
+    const edges = [
+      ...nodes.map((node) =>
+        horizontal
+          ? node.getPositionX() + (farSide ? node.getNodeWidth() : 0)
+          : node.getPositionY() + (farSide ? node.getNodeHeight() : 0),
+      ),
+      ...drawNodes.map((node) =>
+        horizontal ? node.x + (farSide ? node.width : 0) : node.y + (farSide ? node.height : 0),
+      ),
+    ];
+    const edge = farSide ? Math.max(...edges) : Math.min(...edges);
+    nodes.forEach((node) => {
+      node.setPosition(
+        horizontal ? edge - (farSide ? node.getNodeWidth() : 0) : node.getPositionX(),
+        horizontal ? node.getPositionY() : edge - (farSide ? node.getNodeHeight() : 0),
+      );
+      this.operation.emit(new NodeOperation(OperationType.update, node));
+    });
+    const positions = new Map(
+      drawNodes.map((node) => [
+        node.key,
+        new Vec2D(
+          horizontal
+            ? edge + (farSide ? -node.width / 2 : node.width / 2)
+            : node.x + node.width / 2,
+          horizontal
+            ? node.y + node.height / 2
+            : edge + (farSide ? -node.height / 2 : node.height / 2),
+        ),
+      ]),
+    );
+    handler.finish(positions);
+    this.updateRendering();
+    return true;
   }
 }
