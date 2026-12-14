@@ -77,7 +77,7 @@
     "angular-eslint": "^22.8.0",
     "browserstack-local": "^1.5.17",
     "eslint": "^10.16.0",
-    "eslint-config-prettier": "^10.1.9",
+    "eslint-config-prettier": "^10.2.0",
     "istanbul-lib-instrument": "^6.0.3",
     "jasmine-core": "6.3.0",
     "jasmine-spec-reporter": "~7.0.0",
