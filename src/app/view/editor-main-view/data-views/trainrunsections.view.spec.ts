@@ -2771,6 +2771,7 @@ describe("TrainrunSection-View", () => {
     const before = savedSegment();
     view["findNodeContainingPosition"] = () => null;
     view["renderSectionDrawNodeRoutes"] = () => view["applyCorridorRoutes"]();
+    spyOn(view, "getDragScreenPosition").and.callFake((position) => position.copy());
     const start = new Vec2D(450, 180);
 
     view.beginSectionDrawNodeDrag(sections[0], start);
@@ -2890,6 +2891,7 @@ describe("TrainrunSection-View", () => {
     const point = path.getPointAtLength(path.getTotalLength() / 2);
     const screen = point.matrixTransform(path.getScreenCTM());
     const record = spyOn(undoService, "recordCurrentVersion").and.callThrough();
+    const grid = spyOn(editorView, "setDragGridVisible");
     const move = (offset: number) =>
       window.dispatchEvent(
         new MouseEvent("mousemove", {
@@ -2921,30 +2923,18 @@ describe("TrainrunSection-View", () => {
         originalPath,
       );
       expect(svg.querySelectorAll("g.corridor-drawnode")).toHaveSize(0);
+      expect(grid).toHaveBeenCalledWith(true);
       move(32);
       expect(svg.querySelector<SVGPathElement>("path.edge_line").getAttribute("d")).not.toBe(
         originalPath,
       );
       expect(svg.querySelectorAll("g.corridor-drawnode")).toHaveSize(0);
-      const sample = (line: SVGPathElement) =>
-        Array.from({length: 101}, (_, index) =>
-          line.getPointAtLength((line.getTotalLength() * index) / 100),
-        );
-      const beforeThreshold = sample(svg.querySelector<SVGPathElement>("path.edge_line"));
       move(33);
       expect(svg.querySelector<SVGPathElement>("path.edge_line").getAttribute("d")).not.toBe(
         originalPath,
       );
       expect(svg.querySelectorAll("g.corridor-drawnode")).toHaveSize(1);
-      const afterThreshold = sample(svg.querySelector<SVGPathElement>("path.edge_line"));
-      const biggestJump = Math.max(
-        ...beforeThreshold.map((before) =>
-          Math.min(
-            ...afterThreshold.map((after) => Math.hypot(before.x - after.x, before.y - after.y)),
-          ),
-        ),
-      );
-      expect(biggestJump).toBeLessThan(8);
+      expect(svg.querySelector("g.corridor-drawnode.preview")).not.toBeNull();
       move(20);
       expect(svg.querySelector<SVGPathElement>("path.edge_line").getAttribute("d")).not.toBe(
         originalPath,
@@ -2960,6 +2950,7 @@ describe("TrainrunSection-View", () => {
         }),
       );
       expect(record).not.toHaveBeenCalled();
+      expect(grid).toHaveBeenCalledWith(false);
       expect(svg.querySelector<SVGPathElement>("path.edge_line").getAttribute("d")).toBe(
         originalPath,
       );
@@ -2975,6 +2966,8 @@ describe("TrainrunSection-View", () => {
       expect(dataService.getTopologyData().corridorSegments.flatMap((s) => s.drawNodes)).toEqual(
         [],
       );
+      const previewRoute = section.getRoutedPath().map((point) => point.toPointDto());
+      const previewPosition = view["sectionDrawNodeDrag"].preview.toPointDto();
       window.dispatchEvent(
         new MouseEvent("mouseup", {
           bubbles: true,
@@ -2988,6 +2981,8 @@ describe("TrainrunSection-View", () => {
       expect(points).toContain(
         jasmine.objectContaining({shared: false, trainrunSectionIds: [section.getId()]}),
       );
+      expect(points).toContain(jasmine.objectContaining(previewPosition));
+      expect(section.getRoutedPath().map((point) => point.toPointDto())).toEqual(previewRoute);
       undoService.undo();
       expect(dataService.getTopologyData().corridorSegments.flatMap((s) => s.drawNodes)).toEqual(
         [],
@@ -2995,6 +2990,38 @@ describe("TrainrunSection-View", () => {
     } finally {
       svg.remove();
     }
+  });
+
+  it("uses screen-space tolerance for both port alignments and falls back to the grid", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const section = trainrunSectionService.getTrainrunSectionFromId(1);
+    const view = editorView.corridorView;
+    view["currentTrainrunSections"] = [section];
+    view["updateCorridors"]([section]);
+    const corridor = view["findCorridorForEdge"](
+      section.getSourceNodeId(),
+      section.getTargetNodeId(),
+    );
+    const point = new Vec2D(102, 200);
+    corridor.points.splice(1, 0, point);
+    corridor.pathNodeIds.splice(0, 0, null);
+    view["sectionsUsingDrawNode"] = () => [section];
+    view["getDragScreenPosition"] = (position) =>
+      new Vec2D(position.getX() * 2, position.getY() * 2);
+    view["getDrawNodeSnapGuides"] = () => [
+      {axis: "x", delta: 103 - point.getX(), from: new Vec2D(0, 0), to: new Vec2D(0, 1)},
+      {axis: "y", delta: 207 - point.getY(), from: new Vec2D(0, 0), to: new Vec2D(1, 0)},
+    ];
+    const guides = jasmine.createSpy("renderDrawNodeSnapGuides");
+    view["renderDrawNodeSnapGuides"] = guides;
+    view["snapDrawNodePreview"](corridor, point, point.copy(), undefined, () => {});
+    expect(point.toPointDto()).toEqual({x: 103, y: 208});
+    expect(guides.calls.mostRecent().args[0]).toHaveSize(1);
+
+    point.setData(102, 204);
+    view["snapDrawNodePreview"](corridor, point, point.copy(), undefined, () => {});
+    expect(point.toPointDto()).toEqual({x: 103, y: 207});
+    expect(guides.calls.mostRecent().args[0]).toHaveSize(2);
   });
 
   it("deletes a hovered DrawNode in the normal editor only when no train is selected", () => {
@@ -3855,6 +3882,7 @@ describe("TrainrunSection-View", () => {
     view["renderCorridors"] = render;
     view["persistTopology"] = persist;
     spyOn(editorView, "refreshAfterCorridorChange");
+    const grid = spyOn(editorView, "setDragGridVisible");
     view["renderInteractionPaths"]([corridor]);
     const path = svgElement.querySelector("path.corridor-hit-area");
     const bounds = svgElement.getBoundingClientRect();
@@ -3911,6 +3939,8 @@ describe("TrainrunSection-View", () => {
       }),
     );
     expect(corridor.pathNodeIds).toEqual([null]);
+    expect(grid).toHaveBeenCalledWith(true);
+    const previewPosition = corridor.points[1].toPointDto();
     window.dispatchEvent(
       new MouseEvent("mouseup", {
         bubbles: true,
@@ -3921,6 +3951,8 @@ describe("TrainrunSection-View", () => {
       }),
     );
     expect(persist).toHaveBeenCalledTimes(1);
+    expect(corridor.points[1].toPointDto()).toEqual(previewPosition);
+    expect(grid).toHaveBeenCalledWith(false);
     expect(editorView.refreshAfterCorridorChange).toHaveBeenCalledTimes(1);
 
     view["findNodeContainingPosition"] = () => nodeService.getNodeFromId(0);
@@ -4011,6 +4043,7 @@ describe("TrainrunSection-View", () => {
     );
     expect(dataService.getTopologyData()).toEqual(beforeDrag);
     expect(record).not.toHaveBeenCalled();
+    const previewPosition = corridor.points[1].toPointDto();
     window.dispatchEvent(
       new MouseEvent("mouseup", {
         bubbles: true,
@@ -4024,6 +4057,7 @@ describe("TrainrunSection-View", () => {
     expect(view["draggedDrawNodeSegment"]).toBeNull();
 
     const point = corridor.points[1];
+    expect(point.toPointDto()).toEqual(previewPosition);
     expect((point.getX() - NODE_MIN_WIDTH / 2) % NODE_POSITION_BASIC_RASTER).toBe(0);
     expect((point.getY() - NODE_POSITION_BASIC_RASTER / 2) % NODE_POSITION_BASIC_RASTER).toBe(0);
     expect(dataService.getTopologyData()).not.toEqual(beforeDrag);
@@ -4110,13 +4144,18 @@ describe("TrainrunSection-View", () => {
           view: window,
         }),
       );
+      const snapped = view["getRasterAlignedDrawNodePosition"](
+        new Vec2D(points[1].x + 40, points[1].y + 60),
+      );
+      const deltaX = snapped.getX() - points[1].x;
+      const deltaY = snapped.getY() - points[1].y;
       expect(corridor.points[1].toPointDto()).toEqual({
         x: points[0].x,
-        y: points[0].y + (selected ? 60 : 0),
+        y: points[0].y + (selected ? deltaY : 0),
       });
-      expect(corridor.points[2].toPointDto()).toEqual({x: points[1].x + 40, y: points[1].y + 60});
+      expect(corridor.points[2].toPointDto()).toEqual(snapped.toPointDto());
       expect(corridor.points[3].toPointDto()).toEqual({
-        x: points[2].x + (selected ? 40 : 0),
+        x: points[2].x + (selected ? deltaX : 0),
         y: points[2].y,
       });
       if (drop) {

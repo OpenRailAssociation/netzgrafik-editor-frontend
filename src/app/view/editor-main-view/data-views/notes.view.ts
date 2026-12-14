@@ -6,7 +6,7 @@ import {NodeViewObject} from "./nodeViewObject";
 import {NoteViewObject} from "./noteViewObject";
 import {
   NOTE_ROUND_EDGE_SIZE,
-  NOTE_POSITION_BASIC_RASTER,
+  NODE_POSITION_BASIC_RASTER,
   NOTE_TEXT_AREA_HEIGHT,
   NOTE_TEXT_LEFT_SPACING,
   TEXT_SIZE,
@@ -500,6 +500,7 @@ export class NotesView {
       this.editorView.editorMode === EditorMode.MultiNodeMoving &&
       !this.editorView.corridorView.canMoveSelectedDrawNodes();
     if (this.blockedMultiDrag) return;
+    this.editorView.setDragGridVisible(true);
     if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
       this.editorView.corridorView.startNodeDrag();
     }
@@ -525,12 +526,13 @@ export class NotesView {
       this.blockedMultiDrag = false;
       return;
     }
+    this.editorView.setDragGridVisible(false);
     this.editorView.startUndoRecording();
     const domObj = this.dragDomObj;
     this.dragDomObj = null;
     d3.select(domObj).classed(StaticDomTags.TAG_HOVER, false);
     d3.select(domObj).classed(StaticDomTags.TAG_DRAGGING, false);
-    this.doDrag(event, note.getId(), NOTE_POSITION_BASIC_RASTER, true);
+    this.doDrag(event, note.getId(), NODE_POSITION_BASIC_RASTER, true);
     if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
       this.editorView.corridorView.endNodeDrag();
     }

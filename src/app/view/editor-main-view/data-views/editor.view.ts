@@ -690,7 +690,7 @@ export class EditorView implements SVGMouseControllerObserver {
       .attr("fill", "none")
       .attr("stroke", "var(--COLOR_STRECKENGRAPHIK_LINE_GRID_X, darkgray)")
       .attr("stroke-width", 0.5)
-      .attr("opacity", 0.3);
+      .attr("opacity", 0.375);
     this.dragGrid = this.rootContainer
       .append("rect")
       .attr("class", "editor-drag-grid")

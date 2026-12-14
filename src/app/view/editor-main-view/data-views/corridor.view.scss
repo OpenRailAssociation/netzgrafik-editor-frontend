@@ -49,6 +49,13 @@
   cursor: move;
 }
 
+::ng-deep g.corridor-drawnode.preview rect.corridor-drawnode-area {
+  stroke: $COLOR_Edit;
+  stroke-width: 1.5px;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+
 ::ng-deep g.corridor-drawnode:not(.hover) .corridor-drawnode-section-pin {
   display: none;
 }
