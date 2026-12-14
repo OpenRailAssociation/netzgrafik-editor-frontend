@@ -208,12 +208,11 @@ interface CorridorTrackControl {
   trackCount: TrackCount;
 }
 
-const CORRIDOR_COLOR = "#d3e1ec";
 const CORRIDOR_BAND_FILL_OPACITY = 0.5;
 const CORRIDOR_TRACK_COLORS: Record<TrackCount, string> = {
-  1: "#f4d7d7",
-  2: "#e5e7e9",
-  4: "#f7efc9",
+  1: "var(--COLOR_CORRIDOR_1, #f4d7d7)",
+  2: "var(--COLOR_CORRIDOR_2, #e5e7e9)",
+  4: "var(--COLOR_CORRIDOR_4, #f7efc9)",
 };
 const CORRIDOR_PIN_SNAP_RADIUS = NODE_PIN_SPAN * 1.25;
 const DRAW_NODE_CREATION_THRESHOLD = 32;
@@ -483,9 +482,11 @@ export class CorridorView {
     }
   }
 
-  display(trainrunSections: TrainrunSection[]) {
-    this.currentTrainrunSections = trainrunSections;
-    this.updateCorridors(trainrunSections);
+  display(trainrunSections: TrainrunSection[], routesPrepared = false) {
+    if (!routesPrepared) {
+      this.currentTrainrunSections = trainrunSections;
+      this.updateCorridors(trainrunSections);
+    }
     if (this.editorView.editorMode !== EditorMode.CorridorEditing) {
       this.backgroundGroup.attr("display", "none");
       const editing = this.editorView.editorMode === EditorMode.NetzgrafikEditing;
@@ -507,7 +508,7 @@ export class CorridorView {
     this.drawNodePinGroup?.attr("display", null);
     this.handleGroup.attr("display", null);
     this.trackControlGroup.attr("display", null);
-    this.renderCorridors();
+    this.renderCorridors(routesPrepared);
   }
 
   prepareRouting(trainrunSections: TrainrunSection[]) {
@@ -537,15 +538,6 @@ export class CorridorView {
 
   getRoutingPort(node: Node, port: Port): TrainrunSectionRoutingPort {
     return this.endpointRoutingPorts.get(`${node.getId()}:${port.getId()}`) ?? port;
-  }
-
-  isTransitionInCorridor(firstPort: Port, secondPort: Port): boolean {
-    const firstSection = firstPort.getTrainrunSection();
-    const secondSection = secondPort.getTrainrunSection();
-    return [...this.corridors.values()].some(
-      (corridor) =>
-        corridor.sections.includes(firstSection) && corridor.sections.includes(secondSection),
-    );
   }
 
   enablePointerEvents() {
@@ -1756,17 +1748,29 @@ export class CorridorView {
     return corridor.pathNodeIds[pointIndex - 1] ?? null;
   }
 
-  private renderCorridors() {
+  private renderCorridors(routesPrepared = false) {
     const corridors = [...this.corridors.values()];
-    const routingSignature = (section: TrainrunSection) =>
-      [...(section.getRoutedPath() ?? section.getPath()), ...(section.getRoutedMainSegment() ?? [])]
-        .map((point) => point.toString())
-        .join("|");
-    const previousRoutes = this.currentTrainrunSections.map(routingSignature);
-    this.applyCorridorRoutes();
-    this.editorView.transitionsView.refreshRoutes();
-    this.editorView.connectionsView.refreshRoutes();
+    let routesChanged = false;
+    if (!routesPrepared) {
+      const routingSignature = (section: TrainrunSection) =>
+        [
+          ...(section.getRoutedPath() ?? section.getPath()),
+          ...(section.getRoutedMainSegment() ?? []),
+        ]
+          .map((point) => point.toString())
+          .join("|");
+      const previousRoutes = this.currentTrainrunSections.map(routingSignature);
+      this.applyCorridorRoutes();
+      this.editorView.transitionsView.refreshRoutes();
+      this.editorView.connectionsView.refreshRoutes();
+      routesChanged = this.currentTrainrunSections.some(
+        (section, index) => previousRoutes[index] !== routingSignature(section),
+      );
+    }
 
+    const bandSegments = new Map(
+      corridors.map((corridor) => [corridor, this.getCorridorBandSegments(corridor)]),
+    );
     const backgroundJoin = this.backgroundGroup
       .selectAll<SVGGElement, Corridor>("g.corridor-band-group")
       .data(corridors, (corridor) => corridor.key);
@@ -1777,7 +1781,10 @@ export class CorridorView {
       const selected = corridor.key === this.selectedCorridorKey;
       d3.select(groups[index])
         .selectAll<SVGPathElement, CorridorBandSegment>("path.corridor-band")
-        .data(this.getVisibleCorridorBandSegments(corridor), (segment) => segment.key)
+        .data(
+          this.getVisibleCorridorBandSegments(corridor, bandSegments.get(corridor)),
+          (segment) => segment.key,
+        )
         .join("path")
         .attr("class", "corridor-band")
         .attr("d", (segment) => createCorridorBundlePath(segment.routes, NODE_PIN_SPAN))
@@ -1800,11 +1807,7 @@ export class CorridorView {
     });
 
     if (this.editorView.trainrunSectionsView.trainrunSectionGroup) {
-      if (
-        this.currentTrainrunSections.some(
-          (section, index) => previousRoutes[index] !== routingSignature(section),
-        )
-      ) {
+      if (routesChanged) {
         this.editorView.trainrunSectionsView.renderRoutedTrainrunSections(
           this.currentTrainrunSections,
         );
@@ -1823,15 +1826,15 @@ export class CorridorView {
             ) !== this.draggedDrawNodeSegment.key,
         );
     }
-    this.renderCorridorNodeBands(corridors);
-    this.renderInteractionPaths(corridors);
+    this.renderCorridorNodeBands(corridors, bandSegments);
+    this.renderInteractionPaths(corridors, bandSegments);
     this.renderDrawNodes();
     const emptyCorridors = corridors.filter(
       (corridor) => !this.getOccupiedSection(this.getCorridorEdgeKeys(corridor)),
     );
     this.renderEndpoints(emptyCorridors);
-    this.renderTransitionPins(emptyCorridors);
-    this.renderTrackControls(corridors);
+    this.renderTransitionPins(emptyCorridors, bandSegments);
+    this.renderTrackControls(corridors, bandSegments);
     this.renderPreviewLine();
     this.enablePointerEvents();
   }
@@ -1848,10 +1851,13 @@ export class CorridorView {
     return this.editorView.getCorridorTrackCount(segment.resourceId);
   }
 
-  private renderTrackControls(corridors: Corridor[]) {
+  private renderTrackControls(
+    corridors: Corridor[],
+    bandSegments?: ReadonlyMap<Corridor, CorridorBandSegment[]>,
+  ) {
     const nodeClearance = CORRIDOR_PIN_HIT_RADIUS + 2;
     const controls: CorridorTrackControl[] = corridors.flatMap((corridor) => {
-      const bands = this.getCorridorBandSegments(corridor);
+      const bands = bandSegments?.get(corridor) ?? this.getCorridorBandSegments(corridor);
       const nodeIds = this.getCorridorNodeIds(corridor);
       return nodeIds.slice(1).flatMap((targetNodeId, index) => {
         const sourceNodeId = nodeIds[index];
@@ -2232,19 +2238,28 @@ export class CorridorView {
     this.editorView.refreshAfterCorridorChange();
   }
 
-  private renderCorridorNodeBands(corridors: Corridor[]) {
-    const bands = corridors
-      .flatMap((corridor) => this.getCorridorNodeBands(corridor))
-      .filter((band) =>
-        this.editorView.doCullCheckPositionsInViewport(band.route, band.width / 2 + NODE_PIN_SPAN),
-      );
+  private renderCorridorNodeBands(
+    corridors: Corridor[],
+    bandSegments?: ReadonlyMap<Corridor, CorridorBandSegment[]>,
+  ) {
+    const bands =
+      this.editorView.editorMode === EditorMode.CorridorEditing
+        ? corridors
+            .flatMap((corridor) => this.getCorridorNodeBands(corridor, bandSegments?.get(corridor)))
+            .filter((band) =>
+              this.editorView.doCullCheckPositionsInViewport(
+                band.route,
+                band.width / 2 + NODE_PIN_SPAN,
+              ),
+            )
+        : [];
     this.editorView.transitionsView.transitionsGroup
       .selectAll<SVGPathElement, CorridorNodeBand>("path.corridor-node-band")
       .data(bands, (band) => band.key)
       .join("path")
       .attr("class", "corridor-node-band")
       .attr("d", (band) => band.path)
-      .attr("fill", CORRIDOR_COLOR)
+      .attr("fill", "var(--COLOR_DRAWNODE, #d3e1ec)")
       .attr("fill-opacity", CORRIDOR_BAND_FILL_OPACITY)
       .attr("opacity", 1)
       .classed(
@@ -2261,9 +2276,11 @@ export class CorridorView {
       .classed("hover", (band) => band.corridorKey === this.hoveredCorridorKey);
   }
 
-  private getCorridorNodeBands(corridor: Corridor): CorridorNodeBand[] {
+  private getCorridorNodeBands(
+    corridor: Corridor,
+    segments = this.getCorridorBandSegments(corridor),
+  ): CorridorNodeBand[] {
     const nodeIds = this.getCorridorNodeIds(corridor);
-    const segments = this.getCorridorBandSegments(corridor);
     return nodeIds.slice(1, -1).flatMap((nodeId, index) => {
       if (!this.hasNode(nodeId)) {
         return [];
@@ -2310,7 +2327,10 @@ export class CorridorView {
     });
   }
 
-  private renderInteractionPaths(corridors: Corridor[]) {
+  private renderInteractionPaths(
+    corridors: Corridor[],
+    bandSegments?: ReadonlyMap<Corridor, CorridorBandSegment[]>,
+  ) {
     const pathJoin = this.interactionGroup
       .selectAll<SVGPathElement, Corridor>("path.corridor-hit-area")
       .data(corridors, (corridor) => corridor.key);
@@ -2357,7 +2377,7 @@ export class CorridorView {
       })
       .merge(pathJoin)
       .attr("display", this.active ? null : "none")
-      .attr("d", (corridor) => this.getCorridorPath(corridor))
+      .attr("d", (corridor) => this.getCorridorPath(corridor, bandSegments?.get(corridor)))
       .classed(
         "dragging",
         (corridor) =>
@@ -2591,9 +2611,11 @@ export class CorridorView {
       .attr("width", (drawNode) => drawNode.width)
       .attr("height", (drawNode) => drawNode.height)
       .attr("rx", NODE_ROUND_EDGE_SIZE)
-      .attr("fill", CORRIDOR_COLOR)
+      .attr("fill", "var(--COLOR_DRAWNODE, #d3e1ec)")
       .attr("fill-opacity", 1)
-      .attr("stroke", "none");
+      .attr("stroke", this.active ? "var(--COLOR_DRAWNODE_OUTLINE, #829ba9)" : "none")
+      .attr("stroke-width", this.active ? 1 : null)
+      .attr("stroke-opacity", this.active ? 0.7 : null);
     const pinGroups = this.drawNodePinGroup
       ? this.drawNodePinGroup
           .selectAll<SVGGElement, DrawNode>("g.corridor-drawnode-pins")
@@ -3282,11 +3304,19 @@ export class CorridorView {
     d3.selectAll(StaticDomTags.PREVIEW_LINE_DOM_REF).remove();
   }
 
-  private renderTransitionPins(corridors: Corridor[]) {
+  private renderTransitionPins(
+    corridors: Corridor[],
+    bandSegments?: ReadonlyMap<Corridor, CorridorBandSegment[]>,
+  ) {
     const pins = corridors
       .filter((corridor) => corridor.key === this.selectedCorridorKey)
       .flatMap((corridor) => {
-        const bands = new Map(this.getCorridorNodeBands(corridor).map((band) => [band.key, band]));
+        const bands = new Map(
+          this.getCorridorNodeBands(corridor, bandSegments?.get(corridor)).map((band) => [
+            band.key,
+            band,
+          ]),
+        );
         return corridor.pathNodeIds.flatMap((nodeId, index) => {
           if (nodeId === null || !this.hasNode(nodeId)) {
             return [];
@@ -4447,14 +4477,17 @@ export class CorridorView {
     ];
   }
 
-  private getCorridorPath(corridor: Corridor): string {
-    return this.getVisibleCorridorBandSegments(corridor)
+  private getCorridorPath(corridor: Corridor, segments?: CorridorBandSegment[]): string {
+    return this.getVisibleCorridorBandSegments(corridor, segments)
       .map((segment) => createCorridorBundlePath(segment.routes, NODE_PIN_SPAN))
       .join("");
   }
 
-  private getVisibleCorridorBandSegments(corridor: Corridor): CorridorBandSegment[] {
-    return this.getCorridorBandSegments(corridor).filter((segment) =>
+  private getVisibleCorridorBandSegments(
+    corridor: Corridor,
+    segments = this.getCorridorBandSegments(corridor),
+  ): CorridorBandSegment[] {
+    return segments.filter((segment) =>
       this.editorView.doCullCheckPositionsInViewport(segment.routes.flat(), NODE_PIN_SPAN),
     );
   }

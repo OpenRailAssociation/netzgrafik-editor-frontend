@@ -305,19 +305,6 @@ export class TransitionsView {
     transitionsGroup
       .merge(grpEnter)
       .selectAll<SVGPathElement, TransitionViewObject>(`.${StaticDomTags.TRANSITION_LINE_CLASS}`)
-      .attr("display", (item: TransitionViewObject) => {
-        if (!this.corridorMode) {
-          return null;
-        }
-        const node = this.editorView.getNodeFromTransition(item.transition);
-        return this.editorView.corridorView.isTransitionInCorridor(
-          node.getPort(item.transition.getPortId1()),
-          node.getPort(item.transition.getPortId2()),
-        )
-          ? null
-          : "none";
-      })
-      .attr("opacity", this.corridorMode ? 0.25 : null)
       .style("pointer-events", this.corridorMode ? "none" : null);
 
     if (!this.editorView.isElementDragging()) {

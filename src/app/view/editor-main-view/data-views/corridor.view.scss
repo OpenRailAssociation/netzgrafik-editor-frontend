@@ -19,6 +19,12 @@
   opacity: 1;
 }
 
+::ng-deep path.corridor-band.hover:not(.selected):not(.dragging),
+::ng-deep path.corridor-node-band.hover:not(.selected) {
+  fill: $COLOR_Edit;
+  fill-opacity: 0.25;
+}
+
 ::ng-deep g.corridor-drawnode.hover rect.corridor-drawnode-area {
   stroke: $COLOR_Edit;
   stroke-width: 3px;
@@ -87,11 +93,6 @@
   pointer-events: none;
 }
 
-::ng-deep path.corridor-hit-area:hover {
-  fill: $COLOR_Edit;
-  fill-opacity: 0.25;
-}
-
 ::ng-deep path.corridor-band.dragging {
   fill: $COLOR_GRAYEDOUT;
   opacity: 1;
@@ -110,10 +111,6 @@
 
 ::ng-deep .corridor-drawnode-dimmed {
   opacity: 0.25 !important;
-}
-
-::ng-deep path.corridor-hit-area.dragging:hover {
-  fill: transparent;
 }
 
 ::ng-deep polygon.corridor-transition-pin.hover {

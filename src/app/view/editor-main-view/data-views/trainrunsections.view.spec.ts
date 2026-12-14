@@ -53,6 +53,8 @@ import {D3Utils} from "./d3.utils";
 import {TrainrunSectionTabComponent} from "../../dialogs/trainrun-and-section-dialog/trainrunsection-tab/trainrun-section-tab.component";
 import {TrainrunSectionTimesService} from "../../../services/data/trainrun-section-times.service";
 import {DragTransitionInfo, PreviewLineMode} from "./trainrunsection.previewline.view";
+import {ThemeFach} from "../../themes/theme-fach";
+import {ThemeFachDark} from "../../themes/theme-fach-dark";
 
 describe("TrainrunSection-View", () => {
   let dataService: DataService;
@@ -211,7 +213,7 @@ describe("TrainrunSection-View", () => {
     });
   });
 
-  it("places corridor bands above the shared train view without blocking interaction", () => {
+  it("places corridor bands behind train lines while keeping interaction controls above them", () => {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     const root = d3.select<SVGSVGElement, undefined>(svg).append("g");
     spyOn(editorView.svgMouseController, "init").and.returnValue(root);
@@ -223,6 +225,7 @@ describe("TrainrunSection-View", () => {
     const pinGroup = root.select<SVGGElement>("g.corridor-editor-drawnode-pins").node();
     const bandGroup = root.select<SVGGElement>("g.corridor-editor-background").node();
     const interactionGroup = root.select<SVGGElement>("g.corridor-editor-interaction").node();
+    const trackGroup = root.select<SVGGElement>("g.corridor-editor-track-controls").node();
     expect(
       drawNodeGroup.compareDocumentPosition(trainGroup) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -230,12 +233,85 @@ describe("TrainrunSection-View", () => {
       trainGroup.compareDocumentPosition(pinGroup) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
-      trainGroup.compareDocumentPosition(bandGroup) & Node.DOCUMENT_POSITION_FOLLOWING,
+      bandGroup.compareDocumentPosition(drawNodeGroup) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      bandGroup.compareDocumentPosition(trainGroup) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(bandGroup.getAttribute("pointer-events")).toBe("none");
     expect(
       bandGroup.compareDocumentPosition(interactionGroup) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    expect(
+      trainGroup.compareDocumentPosition(trackGroup) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("prepares routes once per section update and reuses band geometry during rendering", () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const root = d3.select<SVGSVGElement, undefined>(svg).append("g");
+    spyOn(editorView.svgMouseController, "init").and.returnValue(root);
+    spyOn(editorView, "doCullCheckPositionsInViewport").and.returnValue(true);
+    editorView.initView();
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const topology = structuredClone(dataService.getTopologyData());
+    const segment = topology.corridorSegments.find(
+      (item) => item.sourceNodeId === 0 && item.targetNodeId === 1,
+    );
+    segment.drawNodes = [{x: 210, y: 180, shared: false, trainrunSectionIds: [0]}];
+    dataService.setTopologyData(topology);
+    const view = editorView.corridorView;
+    const sections = trainrunSectionService.getTrainrunSections();
+    editorView.editorMode = EditorMode.CorridorEditing;
+    view.setActive(true);
+
+    const updateCorridors = jasmine
+      .createSpy("updateCorridors")
+      .and.callFake(view["updateCorridors"].bind(view));
+    const applyRoutes = jasmine
+      .createSpy("applyCorridorRoutes")
+      .and.callFake(view["applyCorridorRoutes"].bind(view));
+    const calculateBands = jasmine
+      .createSpy("getCorridorBandSegments")
+      .and.callFake(view["getCorridorBandSegments"].bind(view));
+    view["updateCorridors"] = updateCorridors;
+    view["applyCorridorRoutes"] = applyRoutes;
+    view["getCorridorBandSegments"] = calculateBands;
+    const refreshTransitions = spyOn(editorView.transitionsView, "refreshRoutes").and.callThrough();
+    const refreshConnections = spyOn(editorView.connectionsView, "refreshRoutes").and.callThrough();
+
+    try {
+      editorView.trainrunSectionsView.displayTrainrunSection(sections);
+      view.display(sections, true);
+      expect(updateCorridors).toHaveBeenCalledTimes(1);
+      expect(applyRoutes).toHaveBeenCalledTimes(1);
+      expect(refreshTransitions).toHaveBeenCalledTimes(1);
+      expect(refreshConnections).toHaveBeenCalledTimes(1);
+      expect(calculateBands).toHaveBeenCalledTimes(view["corridors"].size);
+      const routes = sections.map((section) =>
+        D3Utils.getPathAsSVGString(section.getRoutedPath() ?? section.getPath()),
+      );
+      const bands = Array.from(svg.querySelectorAll<SVGPathElement>("path.corridor-band")).map(
+        (band) => band.getAttribute("d"),
+      );
+
+      view.display(sections);
+      expect(updateCorridors).toHaveBeenCalledTimes(2);
+      expect(applyRoutes).toHaveBeenCalledTimes(2);
+      expect(calculateBands).toHaveBeenCalledTimes(view["corridors"].size * 2);
+      expect(
+        sections.map((section) =>
+          D3Utils.getPathAsSVGString(section.getRoutedPath() ?? section.getPath()),
+        ),
+      ).toEqual(routes);
+      expect(
+        Array.from(svg.querySelectorAll<SVGPathElement>("path.corridor-band")).map((band) =>
+          band.getAttribute("d"),
+        ),
+      ).toEqual(bands);
+    } finally {
+      view.setActive(false);
+    }
   });
 
   it("renders the reconnected section immediately after undocking a transition", () => {
@@ -380,6 +456,38 @@ describe("TrainrunSection-View", () => {
     const segment = corridorView["getVisibleCorridorBandSegments"](corridor)[0];
     expect(band.getAttribute("fill-opacity")).toBe("0.5");
     expect(band.getAttribute("d")).toBe(createCorridorBundlePath(segment.routes, NODE_PIN_SPAN));
+    const originalStyles = document.documentElement.style.cssText;
+    try {
+      band.classList.remove("selected");
+      new ThemeFach();
+      const lightFill = d3.color(getComputedStyle(band).fill).rgb();
+      const lightColors = [1, 2, 4].map((count) =>
+        d3
+          .color(document.documentElement.style.getPropertyValue(`--COLOR_CORRIDOR_${count}`))
+          .rgb(),
+      );
+      new ThemeFachDark();
+      const darkFill = d3.color(getComputedStyle(band).fill).rgb();
+      const darkColors = [1, 2, 4].map((count) =>
+        d3
+          .color(document.documentElement.style.getPropertyValue(`--COLOR_CORRIDOR_${count}`))
+          .rgb(),
+      );
+      expect(darkFill.r + darkFill.g + darkFill.b).toBeLessThan(
+        (lightFill.r + lightFill.g + lightFill.b) * 0.6,
+      );
+      expect(new Set(darkColors.map((color) => color.toString())).size).toBe(3);
+      darkColors.forEach((color, index) => {
+        expect(color.r + color.g + color.b).toBeLessThan(
+          (lightColors[index].r + lightColors[index].g + lightColors[index].b) * 0.6,
+        );
+      });
+      new ThemeFach();
+      expect(getComputedStyle(band).fill).toBe(lightFill.toString());
+    } finally {
+      document.documentElement.style.cssText = originalStyles;
+      band.classList.add("selected");
+    }
     const sectionElement = svg.querySelector<SVGGElement>(
       `g.root_container_edges[id="${section.getId()}"]`,
     );
@@ -797,6 +905,41 @@ describe("TrainrunSection-View", () => {
       "0:1",
       "1:2",
     ]);
+  });
+
+  it("does not render corridor node bands when DrawNodes update in the normal editor", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const segments = dataService
+      .getTopologyData()
+      .corridorSegments.filter(
+        (segment) =>
+          (segment.sourceNodeId === 0 && segment.targetNodeId === 1) ||
+          (segment.sourceNodeId === 1 && segment.targetNodeId === 2),
+      );
+    dataService.setTopologyData({
+      corridorSegments: segments.map((segment) => ({...segment, manual: true})),
+    });
+    spyOn(editorView, "doCullCheckPositionsInViewport").and.returnValue(true);
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const root = d3.select<SVGSVGElement, undefined>(svg);
+    const view = editorView.corridorView;
+    view.setBackgroundGroup(root.append("g"));
+    view.setInteractionGroup(root.append("g"));
+    view.setHandleGroup(root.append("g"));
+    view.setTrackControlGroup(root.append("g"));
+    editorView.transitionsView.setGroup(root.append("g"));
+    view["currentTrainrunSections"] = [];
+    view["updateCorridors"]([]);
+
+    editorView.editorMode = EditorMode.CorridorEditing;
+    view["renderCorridors"]();
+    expect(svg.querySelector("path.corridor-node-band")).not.toBeNull();
+
+    editorView.editorMode = EditorMode.NetzgrafikEditing;
+    view["renderCorridors"]();
+    expect(svg.querySelector("path.corridor-node-band")).toBeNull();
+    view["renderCorridors"]();
+    expect(svg.querySelector("path.corridor-node-band")).toBeNull();
   });
 
   it("shows all selected corridor controls and changes every segment together", () => {
@@ -2354,6 +2497,31 @@ describe("TrainrunSection-View", () => {
       drawNode.compareDocumentPosition(trainGroup.node()) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     try {
+      const style = document.documentElement.style;
+      const originalStyles = style.cssText;
+      try {
+        const area = drawNode.querySelector<SVGRectElement>("rect.corridor-drawnode-area");
+        new ThemeFach();
+        const lightFill = d3.color(getComputedStyle(area).fill).rgb();
+        new ThemeFachDark();
+        const darkFill = d3.color(getComputedStyle(area).fill).rgb();
+        expect(darkFill.r + darkFill.g + darkFill.b).toBeLessThan(
+          (lightFill.r + lightFill.g + lightFill.b) * 0.6,
+        );
+        new ThemeFach();
+        expect(getComputedStyle(area).fill).toBe(lightFill.toString());
+      } finally {
+        style.cssText = originalStyles;
+      }
+      const area = drawNode.querySelector<SVGRectElement>("rect.corridor-drawnode-area");
+      expect(area.getAttribute("stroke")).toBe("none");
+      view["active"] = true;
+      view["renderDrawNodes"]();
+      expect(area.getAttribute("stroke")).toBe("var(--COLOR_DRAWNODE_OUTLINE, #829ba9)");
+      expect(area.getAttribute("stroke-width")).toBe("1");
+      view["active"] = false;
+      view["renderDrawNodes"]();
+      expect(area.getAttribute("stroke")).toBe("none");
       const bounds = svg.getBoundingClientRect();
       drawNode.dispatchEvent(new MouseEvent("mouseenter"));
       expect(drawNode.classList.contains("hover")).toBeTrue();

@@ -343,28 +343,29 @@ describe("Transitions-View", () => {
     expect(sections.every((section) => section.getRoutedPath() !== null)).toBeTrue();
   });
 
-  it("shows trainrun transitions in corridor mode only within a connected corridor group", () => {
+  it("shows trainrun transitions at full opacity in corridor mode without enabling editing", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
-    const transition = nodeService.getNodeFromId(1).getTransitions()[0];
+    const transitions = nodeService.getNodeFromId(1).getTransitions();
     const svgElement = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     const svg = d3.select<SVGSVGElement, undefined>(svgElement);
     const view = new TransitionsView(editorView);
     view.setGroup(svg.append("g"));
-    const connected = spyOn(editorView.corridorView, "isTransitionInCorridor").and.returnValue(
-      true,
-    );
+    expect(transitions.length).toBeGreaterThan(1);
+    view.createTransitions(transitions, null, [], false);
     view.setCorridorMode(true);
-    view.createTransitions([transition], null, [], false);
-    expect(svg.select("path.transition_line").attr("display")).toBeNull();
-    expect(svg.select("path.transition_line").attr("opacity")).toBe("0.25");
-    expect(svg.select("path.transition_line").style("pointer-events")).toBe("none");
-    connected.and.returnValue(false);
-    view.createTransitions([transition], null, [], false);
-    expect(svg.select("path.transition_line").attr("display")).toBe("none");
+    view.createTransitions(transitions, null, [], false);
+    const lines = svg.selectAll<SVGPathElement, unknown>("path.transition_line");
+    expect(lines.size()).toBeGreaterThan(1);
+    lines.each(function () {
+      expect(this.getAttribute("display")).toBeNull();
+      expect(this.getAttribute("opacity")).toBeNull();
+      expect(this.style.pointerEvents).toBe("none");
+    });
     view.setCorridorMode(false);
-    view.createTransitions([transition], null, [], false);
+    view.createTransitions(transitions, null, [], false);
     expect(svg.select("path.transition_line").attr("display")).toBeNull();
     expect(svg.select("path.transition_line").attr("opacity")).toBeNull();
+    expect(svg.select("path.transition_line").style("pointer-events")).not.toBe("none");
   });
 
   it("uses the same DrawNode-aware ports for connections as for trainrun sections", () => {

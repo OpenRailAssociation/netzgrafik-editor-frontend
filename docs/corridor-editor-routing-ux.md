@@ -44,6 +44,8 @@ flowchart TD
 
 Port order must remain deterministic between adjacent DrawNodes, avoiding arbitrary jumps and unnecessary crossings. Temporary layout assignments must not overwrite saved business ports. At real Nodes, the Section connection and visible business transition use the same temporary assignment.
 
+For each trainrun-section update, the editor prepares corridor routing once and reuses it when drawing the corridor. Band geometry is reused within each render pass; viewport culling still applies to visible elements.
+
 ## Four sides, shared routing
 
 ```text
@@ -60,7 +62,10 @@ Entry and exit can use any side; neighboring geometry and router rules determine
 
 ## Interactions
 
-In the normal editor, drag a train line to create an individual point or join an existing point on the same segment. Hover a DrawNode to reveal white, train-coloured pins; the selected train's pin uses the edit colour. Drag a pin away to detach that train or onto another point to reattach it. In both modes DrawNode areas are behind train lines, pins above them; trainless points appear only in Corridor mode. A display filter hides DrawNodes without changing routes. In Corridor mode the corridor bands are above train paths.
+In the normal editor, drag a train line to create an individual point or join an existing point on the same segment. Hover a DrawNode to reveal white, train-coloured pins; the selected train's pin uses the edit colour. Drag a pin away to detach that train or onto another point to reattach it. In both modes corridor bands and DrawNode areas are behind train lines, pins above them; trainless points appear only in Corridor mode. A display filter hides DrawNodes without changing routes.
+
+DrawNode areas and the red, gray and yellow track-count bands use darker, subdued colours in dark themes while retaining the existing light-theme colours.
+In corridor mode, a thin outline distinguishes each DrawNode from the corridor band; it is absent in the normal editor.
 
 Line and corridor-body drags show a new point only after moving more than 32 screen pixels from the start. Returning within that radius removes the new-point preview; releasing there creates no point. The 32-pixel threshold does not apply when detaching or reattaching a train at an existing DrawNode.
 

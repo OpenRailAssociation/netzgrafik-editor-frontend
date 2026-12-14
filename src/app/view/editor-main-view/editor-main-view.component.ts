@@ -569,7 +569,7 @@ export class EditorMainViewComponent implements AfterViewInit, OnDestroy {
       .pipe(takeUntil(this.destroyed))
       .subscribe((updatedTrainrunSections) => {
         this.editorView.trainrunSectionsView.displayTrainrunSection(updatedTrainrunSections);
-        this.editorView.corridorView.display(updatedTrainrunSections);
+        this.editorView.corridorView.display(updatedTrainrunSections, true);
         this.editorView.postDisplayRendering();
       });
 

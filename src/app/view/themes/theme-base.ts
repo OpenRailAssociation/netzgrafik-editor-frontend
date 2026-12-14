@@ -17,7 +17,14 @@ export class ThemeBase {
     this.backgroundColor = backgroundColor;
     this.backgroundStreckengraphikColor = backgroundStreckengraphikColor;
     this.isDark = isDark;
-    ThemeBase.setColors(ThemeBase.getGlobalColors(backgroundColor, backgroundStreckengraphikColor));
+    ThemeBase.setColors([
+      ...ThemeBase.getGlobalColors(backgroundColor, backgroundStreckengraphikColor),
+      `COLOR_DRAWNODE: ${isDark ? "#647484" : "#d3e1ec"}`,
+      `COLOR_DRAWNODE_OUTLINE: ${isDark ? "#788f9e" : "#829ba9"}`,
+      `COLOR_CORRIDOR_1: ${isDark ? "#5b3237" : "#f4d7d7"}`,
+      `COLOR_CORRIDOR_2: ${isDark ? "#464f55" : "#e5e7e9"}`,
+      `COLOR_CORRIDOR_4: ${isDark ? "#625934" : "#f7efc9"}`,
+    ]);
   }
 
   static getGlobalColors(
