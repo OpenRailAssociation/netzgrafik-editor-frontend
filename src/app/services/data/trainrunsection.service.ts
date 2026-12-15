@@ -911,7 +911,7 @@ export class TrainrunSectionService implements OnDestroy {
     timeStructure: LeftAndRightTimeStructure,
     trainrunSection: TrainrunSection,
     precision = 0,
-  ): boolean {
+  ) {
     const firstTrainrunSection =
       this.trainrunService.getFirstNonStopTrainrunSection(trainrunSection);
     const firstSourceNode = firstTrainrunSection.getSourceNode();
@@ -955,7 +955,7 @@ export class TrainrunSectionService implements OnDestroy {
       lastTrainrunSection,
       "targetToSource",
     );
-    const backwardResult = this.setTimeStructureInDirection({
+    this.setTimeStructureInDirection({
       chainDepartureTime: targetDepartureTime,
       chainTravelTime: backwardTravelTime,
       iterator: this.trainrunService.getNonStopIterator(lastTargetNode, lastTrainrunSection),
@@ -972,7 +972,6 @@ export class TrainrunSectionService implements OnDestroy {
     this.trainrunSectionsUpdated();
     this.nodeService.connectionsUpdated();
     this.operation.emit(new TrainrunUpdateOperation(trainrunSection.getTrainrun(), ["times"]));
-    return forwardResult.wasAdjusted || backwardResult.wasAdjusted;
   }
 
   private setTimeStructureInDirection({
@@ -991,7 +990,6 @@ export class TrainrunSectionService implements OnDestroy {
     canonicalSymmetricTravelTimes?: Map<number, number>;
   }): {
     symmetricTravelTimes: Map<number, number>;
-    wasAdjusted: boolean;
   } {
     const pairs = Array.from(iterator);
     const sections = pairs.map((pair) => pair.getDirectedTrainrunSectionProxy());
@@ -1016,18 +1014,6 @@ export class TrainrunSectionService implements OnDestroy {
       precision,
       canonicalSymmetricTravelTimes,
     });
-    const allocatedChainTravelTime = sectionTravelTimes.reduce(
-      (sum, travelTime) => sum + travelTime,
-      0,
-    );
-    // When the requested total travel time across the chain cannot be met:
-    // - mixed chains keep canonical symmetric times and redistribute the remainder;
-    // - a zero baseline is split evenly; otherwise existing proportions are retained;
-    // - minimum travel times can force the result above the request;
-    // - a fully symmetric reverse pass reuses forward times and reports the mismatch.
-    const wasAdjusted =
-      Math.abs(chainTravelTime - allocatedChainTravelTime) > 0.5 / Math.pow(10, precision);
-
     let departureTime = chainDepartureTime;
     sectionTravelTimes.forEach((travelTime, index) => {
       const section = sections[index];
@@ -1045,7 +1031,7 @@ export class TrainrunSectionService implements OnDestroy {
     fixedSectionIndices.forEach((index) => {
       symmetricTravelTimes.set(sections[index].trainrunSection.getId(), sectionTravelTimes[index]);
     });
-    return {symmetricTravelTimes, wasAdjusted};
+    return {symmetricTravelTimes};
   }
 
   /**
