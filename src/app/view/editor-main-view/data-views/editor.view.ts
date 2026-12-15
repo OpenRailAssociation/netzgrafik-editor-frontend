@@ -62,6 +62,7 @@ export class EditorView implements SVGMouseControllerObserver {
   editorKeyEvents: EditorKeyEvents;
   rootContainer: d3.Selection<SVGGElement, undefined, Element, undefined>;
   private dragGrid: d3.Selection<SVGRectElement, undefined, Element, undefined> | undefined;
+  private dragSnapOutline: d3.Selection<SVGRectElement, undefined, Element, undefined> | undefined;
   nodesView: NodesView;
   transitionsView: TransitionsView;
   connectionsView: ConnectionsView;
@@ -697,6 +698,17 @@ export class EditorView implements SVGMouseControllerObserver {
       .attr("fill", "url(#editor-drag-grid)")
       .attr("pointer-events", "none")
       .attr("display", "none");
+    this.dragSnapOutline = this.rootContainer
+      .append("rect")
+      .attr("class", `editor-drag-snap-outline ${StaticDomTags.REMOVE_ON_EXPORT}`)
+      .attr("fill", "none")
+      .attr("stroke", "var(--COLOR_Edit)")
+      .attr("stroke-width", 1.5)
+      .attr("stroke-dasharray", "4 4")
+      .attr("opacity", 0.45)
+      .attr("rx", 4)
+      .attr("pointer-events", "none")
+      .attr("display", "none");
     this.notesView.setGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
     this.corridorView.setBackgroundGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
     this.corridorView.setDrawNodeGroup(this.rootContainer.append(StaticDomTags.GROUP_SVG));
@@ -714,6 +726,7 @@ export class EditorView implements SVGMouseControllerObserver {
   }
 
   setDragGridVisible(visible: boolean) {
+    if (!visible) this.hideDragSnapOutline();
     if (!this.dragGrid) {
       return;
     }
@@ -721,6 +734,20 @@ export class EditorView implements SVGMouseControllerObserver {
       this.updateDragGridBounds(this.uiInteractionService.getViewboxProperties(EditorView.svgName));
     }
     this.dragGrid.attr("display", visible ? null : "none");
+  }
+
+  showDragSnapOutline(x: number, y: number, width: number, height: number) {
+    this.dragSnapOutline
+      ?.raise()
+      .attr("x", x)
+      .attr("y", y)
+      .attr("width", width)
+      .attr("height", height)
+      .attr("display", null);
+  }
+
+  hideDragSnapOutline() {
+    this.dragSnapOutline?.attr("display", "none");
   }
 
   private updateDragGridBounds(viewbox: ViewboxProperties) {

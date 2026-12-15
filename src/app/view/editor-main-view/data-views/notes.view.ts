@@ -16,6 +16,7 @@ import {D3Utils} from "./d3.utils";
 import {PreviewLineMode} from "./trainrunsection.previewline.view";
 import {EditorMode} from "../../editor-menu/editor-mode";
 import {LevelOfDetail} from "../../../services/ui/level.of.detail.service";
+import {NodeService} from "../../../services/data/node.service";
 
 // See -> https://www.npmjs.com/package/ngx-editor
 
@@ -517,7 +518,16 @@ export class NotesView {
   onNoteDragged(event: NoteDragEvent, note: Note) {
     if (this.blockedMultiDrag) return;
     this.editorView.enableElementDragging();
-    this.doDrag(event, note.getId());
+    this.doDrag(event, note);
+    const position = NodeService.alginNodeToRaster(
+      new Vec2D(note.getPositionX(), note.getPositionY()),
+    );
+    this.editorView.showDragSnapOutline(
+      position.getX(),
+      position.getY(),
+      NotesView.extractTextBasedWidth(note),
+      NotesView.extractTextBasedHeight(note),
+    );
     this.editorView.disableElementDragging();
   }
 
@@ -532,13 +542,13 @@ export class NotesView {
     this.dragDomObj = null;
     d3.select(domObj).classed(StaticDomTags.TAG_HOVER, false);
     d3.select(domObj).classed(StaticDomTags.TAG_DRAGGING, false);
-    this.doDrag(event, note.getId(), NODE_POSITION_BASIC_RASTER, true);
+    this.doDrag(event, note, NODE_POSITION_BASIC_RASTER, true);
     if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
       this.editorView.corridorView.endNodeDrag();
     }
   }
 
-  private doDrag(event: NoteDragEvent, noteId: number, round = 1, dragEnd = false) {
+  private doDrag(event: NoteDragEvent, note: Note, round = 1, dragEnd = false) {
     const currentMousePosition = this.editorView.svgMouseController.getCurrentMousePosition(
       event.sourceEvent,
     );
@@ -548,7 +558,18 @@ export class NotesView {
     if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
       const rigid = this.editorView.corridorView.hasSelectedDrawNodes();
       if (rigid) {
-        newPosition = this.editorView.corridorView.quantizeMultiDrag(newPosition);
+        if (dragEnd) {
+          const position = Vec2D.add(
+            new Vec2D(note.getPositionX(), note.getPositionY()),
+            newPosition,
+          );
+          if (this.editorView.corridorView.hasMovedSelectedDrawNodes(newPosition)) {
+            newPosition = Vec2D.add(
+              newPosition,
+              Vec2D.sub(NodeService.alginNodeToRaster(position), position),
+            );
+          }
+        }
         round = 1;
       }
       this.editorView.moveSelectedNodes(
@@ -556,12 +577,17 @@ export class NotesView {
         newPosition.getY(),
         round,
         dragEnd,
-        rigid,
+        rigid || !dragEnd,
       );
-      this.editorView.moveSelectedNotes(newPosition.getX(), newPosition.getY(), round, rigid);
+      this.editorView.moveSelectedNotes(
+        newPosition.getX(),
+        newPosition.getY(),
+        round,
+        rigid || !dragEnd,
+      );
       this.editorView.corridorView.updateMovedNodes(rigid ? newPosition : undefined);
     } else {
-      this.editorView.moveNote(noteId, newPosition, round, dragEnd);
+      this.editorView.moveNote(note.getId(), newPosition, round, dragEnd);
     }
 
     // update the drag mouse position (previous for next dragging step)

@@ -21,6 +21,7 @@ import {
 import {Vec2D} from "../../../utils/vec2D";
 import {D3Utils} from "./d3.utils";
 import {NodeViewObject} from "./nodeViewObject";
+import {NodeService} from "../../../services/data/node.service";
 import {ConnectionsView} from "./connections.view";
 import {EditorMode} from "../../editor-menu/editor-mode";
 import {LevelOfDetail} from "../../../services/ui/level.of.detail.service";
@@ -89,6 +90,15 @@ export class NodesView {
     if (this.blockedMultiDrag) return;
     this.editorView.enableElementDragging();
     this.doDrag(event, node.getId());
+    const position = NodeService.alginNodeToRaster(
+      new Vec2D(node.getPositionX(), node.getPositionY()),
+    );
+    this.editorView.showDragSnapOutline(
+      position.getX(),
+      position.getY(),
+      node.getNodeWidth(),
+      node.getNodeHeight(),
+    );
     this.editorView.disableElementDragging();
   }
 
@@ -1057,7 +1067,19 @@ export class NodesView {
       this.editorView.editorMode === EditorMode.MultiNodeMoving &&
       this.editorView.corridorView.hasSelectedDrawNodes();
     if (rigid) {
-      newPosition = this.editorView.corridorView.quantizeMultiDrag(newPosition);
+      if (dragEnd) {
+        const node = this.editorView.getNodeFromId(nodeId);
+        const position = Vec2D.add(
+          new Vec2D(node.getPositionX(), node.getPositionY()),
+          newPosition,
+        );
+        if (this.editorView.corridorView.hasMovedSelectedDrawNodes(newPosition)) {
+          newPosition = Vec2D.add(
+            newPosition,
+            Vec2D.sub(NodeService.alginNodeToRaster(position), position),
+          );
+        }
+      }
       round = 1;
     }
     this.editorView.moveSelectedNodes(
@@ -1065,9 +1087,14 @@ export class NodesView {
       newPosition.getY(),
       round,
       dragEnd,
-      rigid,
+      rigid || !dragEnd,
     );
-    this.editorView.moveSelectedNotes(newPosition.getX(), newPosition.getY(), round, rigid);
+    this.editorView.moveSelectedNotes(
+      newPosition.getX(),
+      newPosition.getY(),
+      round,
+      rigid || !dragEnd,
+    );
     this.editorView.corridorView.updateMovedNodes(rigid ? newPosition : undefined);
 
     // update the drag mouse position (previous for next dragging step)

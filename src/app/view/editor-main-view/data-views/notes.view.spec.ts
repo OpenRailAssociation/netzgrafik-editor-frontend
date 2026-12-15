@@ -192,6 +192,7 @@ describe("Notes-View", () => {
       const view = new NotesView(editorView);
       editorView.editorMode = mode;
       const grid = spyOn(editorView, "setDragGridVisible");
+      const outline = spyOn(editorView, "showDragSnapOutline");
       spyOn(editorView.svgMouseController, "getCurrentMousePosition").and.callFake(
         (event: MouseEvent) => new Vec2D(event.clientX, event.clientY),
       );
@@ -212,6 +213,7 @@ describe("Notes-View", () => {
           new MouseEvent("mousemove", {bubbles: true, clientX: 50, buttons: 1, view: window}),
         );
         expect(note.getPositionX()).toBe(50);
+        expect(outline.calls.mostRecent().args[0]).toBe(64);
         window.dispatchEvent(
           new MouseEvent("mouseup", {bubbles: true, clientX: 50, button: 0, view: window}),
         );

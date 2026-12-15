@@ -149,6 +149,7 @@ export class TrainrunSectionViewObject {
       activeTrafficSideType +
       "_" +
       editorView.isTemporaryDisableFilteringOfItemsInViewEnabled() +
+      (editorView.isElementDragging() ? "_dragging" : "") +
       "_" +
       (editorView.editorMode === EditorMode.CorridorEditing) +
       "_" +

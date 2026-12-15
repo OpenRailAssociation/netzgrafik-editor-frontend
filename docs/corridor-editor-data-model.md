@@ -157,7 +157,7 @@ New:    topology.corridors[] → corridorSegments[]
 
 Each Section uses the DrawNodes assigned to it on the segment. For each DrawNode, the router computes virtual entry/exit sides and ordered ports, routes links and a virtual transition using the normal router rules, then combines them into one visual Section path. The real Node's business ports and transitions remain authoritative.
 
-A hovered DrawNode shows per-train pins for detaching a train or moving it between DrawNodes on the same real segment. Dragging the DrawNode itself can merge it with another DrawNode on that segment when they overlap or are separated horizontally or vertically by at most one grid cell. The merge is previewed live and committed on release.
+A hovered DrawNode shows per-train pins for detaching a train or moving it between DrawNodes on the same real segment. Moving or drawing a DrawNode shows a dotted outline around both DrawNodes when their occupied grid cells overlap or are horizontally or vertically adjacent on that segment. Both points and their assignments remain separate during the drag. Release commits the merge; dragging apart cancels the preview.
 
 In both modes semi-transparent DrawNode areas are behind train paths, while their hover pins remain above. In the normal editor trainless points are hidden. In Corridor mode the corridor bands remain above the train paths and trainless points remain available for planning. The display filter hides DrawNodes without changing the route.
 
