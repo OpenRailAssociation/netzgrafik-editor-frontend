@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.13.8](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/compare/netzgrafik-editor-frontend-v2.13.7...netzgrafik-editor-frontend-v2.13.8) (2026-12-08)
+
+
+### Bug Fixes
+
+* include every connected trainrun part in OD graph ([7aa88c1](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/commit/7aa88c11f2556f06c8bc72a854900ade80f07cb3))
+
 ## [2.13.7](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/compare/netzgrafik-editor-frontend-v2.13.6...netzgrafik-editor-frontend-v2.13.7) (2026-12-02)
 
 

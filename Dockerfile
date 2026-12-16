@@ -1,4 +1,4 @@
-FROM node:26.13-alpine AS build
+FROM node:26.14-alpine AS build
 
 WORKDIR /build
 COPY *.json *.js ./
@@ -6,7 +6,7 @@ RUN npm clean-install
 COPY src/ ./src
 RUN npm run build
 
-FROM ghcr.io/nginx/nginx-unprivileged:1.31.10-alpine-slim
+FROM ghcr.io/nginx/nginx-unprivileged:1.31.11-alpine-slim
 
 COPY --from=ghcr.io/kyubisation/angular-server-side-configuration:22.1.1 /usr/bin/ngssc /usr/sbin/ngssc
 
