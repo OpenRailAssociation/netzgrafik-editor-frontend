@@ -962,6 +962,119 @@ describe("TrainrunSectionTimesService", () => {
     });
   });
 
+  for (const side of ["left", "right"] as const) {
+    for (const reversed of [false, true]) {
+      it(`restores ${side} symmetry with all locks closed, reversed=${reversed}`, () => {
+        const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+        if (reversed) {
+          trainrunSectionTimesService.setNodesOrdered([ts.getTargetNode(), ts.getSourceNode()]);
+        }
+        trainrunSectionTimesService.setTrainrunSection(ts);
+        if (side === "left") {
+          trainrunSectionTimesService.onLeftNodeSymmetryToggle(false);
+          trainrunSectionTimesService.getTimeStructure().travelTime = 20;
+          trainrunSectionTimesService.onTravelTimeChanged();
+        } else {
+          trainrunSectionTimesService.onRightNodeSymmetryToggle(false);
+          trainrunSectionTimesService.getTimeStructure().bottomTravelTime = 20;
+          trainrunSectionTimesService.onBottomTravelTimeChanged();
+        }
+        Object.assign(trainrunSectionTimesService.getLockStructure(), {
+          leftLock: true,
+          rightLock: true,
+          travelTimeLock: true,
+        });
+        trainrunSectionTimesService.updateTrainrunSectionTimeLock();
+        const fixedArrival =
+          trainrunSectionTimesService.getTimeStructure()[
+            side === "left" ? "leftArrivalTime" : "rightArrivalTime"
+          ];
+
+        if (side === "left") {
+          trainrunSectionTimesService.onLeftNodeSymmetryToggle(true);
+        } else {
+          trainrunSectionTimesService.onRightNodeSymmetryToggle(true);
+        }
+        trainrunSectionTimesService.setTrainrunSection(ts);
+
+        const times = trainrunSectionTimesService.getTimeStructure();
+        expect(times[side === "left" ? "leftArrivalTime" : "rightArrivalTime"]).toBe(fixedArrival);
+        expect((times.leftArrivalTime + times.leftDepartureTime) % 60).toBe(0);
+        expect((times.rightArrivalTime + times.rightDepartureTime) % 60).toBe(0);
+        expect(times.travelTime).toBe(times.bottomTravelTime);
+        expect((times.leftDepartureTime + times.travelTime) % 60).toBe(times.rightArrivalTime);
+        expect((times.rightDepartureTime + times.bottomTravelTime) % 60).toBe(
+          times.leftArrivalTime,
+        );
+        expect(trainrunSectionTimesService.getLockStructure()).toEqual({
+          leftLock: true,
+          rightLock: true,
+          travelTimeLock: true,
+        });
+        expect(trainrunSectionTimesService.getShowWarningTwoLocks()).toBeFalse();
+      });
+    }
+  }
+
+  it("adjusts an open travel time when restoring symmetry opposite a locked node", () => {
+    const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+    ts.setSourceSymmetry(false);
+    trainrunSectionTimesService.setTrainrunSection(ts);
+    trainrunSectionTimesService.onRightNodeSymmetryToggle(false);
+    trainrunSectionTimesService.getTimeStructure().bottomTravelTime = 20;
+    trainrunSectionTimesService.onBottomTravelTimeChanged();
+    Object.assign(trainrunSectionTimesService.getLockStructure(), {
+      leftLock: true,
+      rightLock: false,
+      travelTimeLock: false,
+    });
+    trainrunSectionTimesService.updateTrainrunSectionTimeLock();
+
+    trainrunSectionTimesService.onRightNodeSymmetryToggle(true);
+    trainrunSectionTimesService.setTrainrunSection(ts);
+
+    expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
+      leftDepartureTime: 12,
+      leftArrivalTime: 48,
+      rightDepartureTime: 38,
+      rightArrivalTime: 22,
+      travelTime: 10,
+      bottomTravelTime: 10,
+    });
+    expect(trainrunSectionTimesService.getSymmetryStructure().leftSymmetry).toBeFalse();
+  });
+
+  it("restores right symmetry without coupling an asymmetric left node", () => {
+    const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+    ts.setSourceSymmetry(false);
+    trainrunSectionTimesService.setTrainrunSection(ts);
+    trainrunSectionTimesService.onRightNodeSymmetryToggle(false);
+    trainrunSectionTimesService.getTimeStructure().bottomTravelTime = 20;
+    trainrunSectionTimesService.onBottomTravelTimeChanged();
+    Object.assign(trainrunSectionTimesService.getLockStructure(), {
+      leftLock: true,
+      rightLock: true,
+      travelTimeLock: true,
+    });
+    trainrunSectionTimesService.updateTrainrunSectionTimeLock();
+
+    trainrunSectionTimesService.onRightNodeSymmetryToggle(true);
+    trainrunSectionTimesService.setTrainrunSection(ts);
+
+    expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
+      leftDepartureTime: 12,
+      leftArrivalTime: 58,
+      rightDepartureTime: 38,
+      rightArrivalTime: 22,
+      travelTime: 10,
+      bottomTravelTime: 20,
+    });
+    expect(trainrunSectionTimesService.getSymmetryStructure()).toEqual({
+      leftSymmetry: false,
+      rightSymmetry: true,
+    });
+  });
+
   // Regression test for https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/issues/1141
   it("toggle symmetry on non-stop node", () => {
     // IC1 has two sections, grab 'em

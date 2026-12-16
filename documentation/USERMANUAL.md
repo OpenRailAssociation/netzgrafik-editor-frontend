@@ -172,6 +172,8 @@ automatically adjusted rather than preventing all changes:
   Otherwise, the opposite node's time is adjusted, even if its lock is closed.
 - Enabled symmetries are maintained during edits and propagation. At asymmetric nodes,
   propagation follows the edited direction without mirroring the node's arrival and departure.
+- When symmetry is re-enabled at a node, its arrival time is kept and its departure time
+  is made symmetric, even if the node is locked. Other times follow the lock rules above.
 - Direct travel-time edits adjust the right node if both node locks are open or both
   are closed. If exactly one node lock is open, that node is adjusted. With symmetry
   enabled at both ends, forward and backward travel times remain equal.

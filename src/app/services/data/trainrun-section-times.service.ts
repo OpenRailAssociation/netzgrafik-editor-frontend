@@ -563,16 +563,18 @@ export class TrainrunSectionTimesService {
 
   /* Symmetry */
   onLeftNodeSymmetryToggle(symmetry: boolean) {
+    const restoringSymmetry = symmetry && !this.symmetryStructure.leftSymmetry;
     this.symmetryStructure.leftSymmetry = symmetry;
-    this.updateTrainrunSectionSymmetry();
+    this.updateTrainrunSectionSymmetry(restoringSymmetry ? leftToRightStructureKeys : undefined);
   }
 
   onRightNodeSymmetryToggle(symmetry: boolean) {
+    const restoringSymmetry = symmetry && !this.symmetryStructure.rightSymmetry;
     this.symmetryStructure.rightSymmetry = symmetry;
-    this.updateTrainrunSectionSymmetry();
+    this.updateTrainrunSectionSymmetry(restoringSymmetry ? rightToLeftStructureKeys : undefined);
   }
 
-  private updateTrainrunSectionSymmetry() {
+  private updateTrainrunSectionSymmetry(restoredSymmetryKeys?: LeftAndRightStructureKeys) {
     const {leftSection, rightSection} =
       this.trainrunSectionHelper.getLeftRightDirectedSectionProxies(
         this.selectedTrainrunSection,
@@ -582,12 +584,11 @@ export class TrainrunSectionTimesService {
     leftSection.setTailSymmetry(leftSymmetry);
     rightSection.setHeadSymmetry(rightSymmetry);
 
-    // Asymmetry stops time propagation: if the right side is asymmetric and
-    // times are propagated left-to-right, time propagation will stop at the
-    // right arrival time and will not update the bottom half. We need to
-    // propagate time starting from the asymmetric side towards the symmetric
-    // side.
-    if (rightSymmetry) {
+    if (restoredSymmetryKeys && this.isSingleSection()) {
+      // Keep the arrival at the restored node and recalculate its symmetric counterpart.
+      this.editNodeTime(restoredSymmetryKeys, restoredSymmetryKeys.tailArrivalTime);
+    } else if (rightSymmetry) {
+      // The legacy path starts from the asymmetric side towards the symmetric side.
       this.onDirectTravelTimeChanged(leftToRightStructureKeys);
     } else {
       this.onDirectTravelTimeChanged(rightToLeftStructureKeys);
