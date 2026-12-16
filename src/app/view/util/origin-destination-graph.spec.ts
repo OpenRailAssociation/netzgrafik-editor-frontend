@@ -257,11 +257,11 @@ describe("Origin-destination graph", () => {
         const few = fewest.get(destination);
         expect(path[0]).toBeLessThanOrEqual(fast[0] + 1e-8);
         expect(path[0]).toBeLessThanOrEqual(few[0] + 1e-8);
-        expect(fast[3]).toBeLessThanOrEqual(path[3] + 1e-8);
-        expect(fast[3]).toBeLessThanOrEqual(few[3] + 1e-8);
+        expect(fast[2]).toBeLessThanOrEqual(path[2] + 1e-8);
+        expect(fast[2]).toBeLessThanOrEqual(few[2] + 1e-8);
         expect(few[1]).toBeLessThanOrEqual(path[1]);
         expect(few[1]).toBeLessThanOrEqual(fast[1]);
-        [path, fast, few].forEach(([cost, transfers, , travelTime]) => {
+        [path, fast, few].forEach(([cost, transfers, travelTime]) => {
           expect(cost).toBeCloseTo(travelTime + penalty * transfers, 8);
         });
       });
@@ -309,20 +309,20 @@ describe("Origin-destination graph", () => {
     expect(computeOptimalPaths(0, neighbors, vertices, successors, "totalCost").get(9)).toEqual([
       13,
       1,
-      [20, 21],
       8,
+      [20, 21],
     ]);
     expect(computeOptimalPaths(0, neighbors, vertices, successors, "travelTime").get(9)).toEqual([
       16,
       2,
-      [30, 31, 32],
       6,
+      [30, 31, 32],
     ]);
     expect(computeOptimalPaths(0, neighbors, vertices, successors, "transfers").get(9)).toEqual([
       20,
       0,
-      [10],
       20,
+      [10],
     ]);
     expect(computeShortestPaths(0, neighbors, vertices, successors).get(9)).toEqual([
       13,
@@ -360,14 +360,14 @@ describe("Origin-destination graph", () => {
     expect(computeOptimalPaths(0, neighbors, vertices, successors, "transfers").get(9)).toEqual([
       6,
       0,
-      [1],
       6,
+      [1],
     ]);
     expect(computeOptimalPaths(0, neighbors, vertices, successors, "travelTime").get(9)).toEqual([
       6,
       0,
-      [1],
       6,
+      [1],
     ]);
   });
 });

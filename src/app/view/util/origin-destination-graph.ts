@@ -157,7 +157,7 @@ export const topoSort = (graph: Map<Vertex, [Vertex, number][]>): Vertex[] => {
 };
 
 export type ODObjective = "totalCost" | "travelTime" | "transfers";
-type ODPath = [totalCost: number, transfers: number, sectionIds: number[], travelTime: number];
+type ODPath = [totalCost: number, transfers: number, travelTime: number, sectionIds: number[]];
 type PathMetrics = [totalCost: number, transfers: number, travelTime: number];
 
 // Compare additive path metrics lexicographically, retaining the existing total-cost tie break.
@@ -246,12 +246,12 @@ export const computeOptimalPaths = (
       // Convenience edges have no scheduled time and contribute zero duration.
       const duration =
         vertex.time === undefined || neighbor.time === undefined ? 0 : neighbor.time - vertex.time;
-      const nextTime = travelTime + duration;
+      const nextTravelTime = travelTime + duration;
       if (
         prevDist === undefined ||
-        isBetterPath(nextCost, nextConnections, nextTime, prevDist, objective)
+        isBetterPath(nextCost, nextConnections, nextTravelTime, prevDist, objective)
       ) {
-        dist.set(neighbor, [nextCost, nextConnections, nextTime]);
+        dist.set(neighbor, [nextCost, nextConnections, nextTravelTime]);
         prev.set(neighbor, vertex);
       }
     });
@@ -281,7 +281,7 @@ export const computeOptimalPaths = (
       }
       current = predecessor;
     }
-    res.set(nodeId, [cost, connections, tsIds.reverse(), travelTime]);
+    res.set(nodeId, [cost, connections, travelTime, tsIds.reverse()]);
   });
   return res;
 };
@@ -303,7 +303,7 @@ export const computeShortestPaths = (
     sectionExpansion,
   );
   return new Map(
-    Array.from(paths, ([nodeId, [cost, connections, sections]]) => [
+    Array.from(paths, ([nodeId, [cost, connections, , sections]]) => [
       nodeId,
       [cost, connections, sections],
     ]),

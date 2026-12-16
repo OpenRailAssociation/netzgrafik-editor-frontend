@@ -85,7 +85,7 @@ export class OriginDestinationService {
     const res = new Map<string, [number, number, number]>();
     odNodes.forEach((origin) => {
       computeOptimalPaths(origin.getId(), neighbors, vertices, tsSuccessor, objective).forEach(
-        ([cost, connections, _trainrunSectionIds, travelTime], key) => {
+        ([cost, connections, travelTime], key) => {
           res.set([origin.getId(), key].join(","), [cost, connections, travelTime]);
         },
       );
