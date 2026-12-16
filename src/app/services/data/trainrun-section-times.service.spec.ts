@@ -528,6 +528,7 @@ describe("TrainrunSectionTimesService", () => {
         {leftLock: false, rightLock: false},
         {leftLock: true, rightLock: false},
         {leftLock: false, rightLock: true},
+        {leftLock: true, rightLock: true},
       ]) {
         const locks = {leftLock, rightLock, travelTimeLock: false};
         for (const key of ["travelTime", "bottomTravelTime"] as const) {
@@ -725,6 +726,29 @@ describe("TrainrunSectionTimesService", () => {
     }
   });
 
+  for (const edit of ["node", "travel"] as const) {
+    it(`keeps the existing non-stop ${edit} edit behavior with closed locks`, () => {
+      const ts = trainrunSectionService.getTrainrunSectionFromId(4);
+      trainrunSectionTimesService.setTrainrunSection(ts);
+      Object.assign(trainrunSectionTimesService.getLockStructure(), {
+        leftLock: true,
+        rightLock: true,
+        travelTimeLock: true,
+      });
+      trainrunSectionTimesService.updateTrainrunSectionTimeLock();
+
+      if (edit === "node") {
+        trainrunSectionTimesService.getTimeStructure().leftDepartureTime = 3;
+        trainrunSectionTimesService.onNodeLeftDepartureTimeChanged();
+      } else {
+        trainrunSectionTimesService.getTimeStructure().travelTime = 30;
+        trainrunSectionTimesService.onTravelTimeChanged();
+      }
+
+      expect(trainrunSectionTimesService.getShowWarningTwoLocks()).toBeTrue();
+    });
+  }
+
   describe("update with travel time > 60", () => {
     it("set leftDepartureTime to 15 with rightLock", () => {
       const ts = trainrunSectionService.getTrainrunSectionFromId(1);
@@ -810,6 +834,27 @@ describe("TrainrunSectionTimesService", () => {
       rightArrivalTime: 22,
       travelTime: 10,
       bottomTravelTime: 20,
+    });
+  });
+
+  it("preserves the locked asymmetric endpoint when editing travel time", () => {
+    const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+    ts.setTargetSymmetry(false);
+    trainrunSectionTimesService.setTrainrunSection(ts);
+    trainrunSectionTimesService.getLockStructure().rightLock = true;
+    trainrunSectionTimesService.updateTrainrunSectionTimeLock();
+
+    trainrunSectionTimesService.getTimeStructure().travelTime = 20;
+    trainrunSectionTimesService.onTravelTimeChanged();
+    trainrunSectionTimesService.setTrainrunSection(ts);
+
+    expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
+      leftDepartureTime: 2,
+      leftArrivalTime: 58,
+      rightDepartureTime: 48,
+      rightArrivalTime: 22,
+      travelTime: 20,
+      bottomTravelTime: 10,
     });
   });
 
