@@ -141,3 +141,7 @@ span.smallstation:hover {
 .timeline-gap-with-hidden-node .timeline-hidden-connector::before {
   border-left-style: solid;
 }
+
+input[sbbInput] {
+  min-width: 0;
+}
