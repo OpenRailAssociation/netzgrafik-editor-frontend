@@ -313,6 +313,7 @@
           },
           "trainrun-section-tab": {
             "warningTwoLocks": "Warnung: Zu viele Zeiten sind gelockt!",
+            "warningAdjustedChainTravelTime": "Warnung: Die gewünschte Gesamtfahrzeit wurde angepasst, um Mindestfahrzeiten und Symmetrien einzuhalten.",
             "propagateTimesToLeft": "Zeiten nach links propagieren",
             "propagateTimesToRight": "Zeiten nach rechts propagieren"
           }

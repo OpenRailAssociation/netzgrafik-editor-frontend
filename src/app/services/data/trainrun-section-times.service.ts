@@ -111,7 +111,6 @@ export class TrainrunSectionTimesService {
     travelTime: 0,
     bottomTravelTime: 0,
   };
-
   private nodesOrdered: [] | [Node, Node] = [];
 
   private lockStructure: LeftAndRightLockStructure = {
@@ -120,6 +119,7 @@ export class TrainrunSectionTimesService {
     travelTimeLock: false,
   };
   private showWarningTwoLocks = false;
+  private showWarningAdjustedChainTravelTime = false;
 
   private symmetryStructure: LeftAndRightSymmetryStructure = {
     leftSymmetry: true,
@@ -146,6 +146,9 @@ export class TrainrunSectionTimesService {
   }
 
   public setTrainrunSection(trainrunSection: TrainrunSection) {
+    if (this.selectedTrainrunSection !== trainrunSection) {
+      this.showWarningAdjustedChainTravelTime = false;
+    }
     this.selectedTrainrunSection = trainrunSection;
     this.originalTimeStructure = this.trainrunSectionHelper.getLeftAndRightTimes(
       this.selectedTrainrunSection,
@@ -173,6 +176,10 @@ export class TrainrunSectionTimesService {
 
   public getShowWarningTwoLocks(): boolean {
     return this.showWarningTwoLocks;
+  }
+
+  public getShowWarningAdjustedChainTravelTime(): boolean {
+    return this.showWarningAdjustedChainTravelTime;
   }
 
   public setNodesOrdered(nodesOrdered: [] | [Node, Node]) {
@@ -232,119 +239,6 @@ export class TrainrunSectionTimesService {
     const extraHour = this.timeStructure[key] - (this.timeStructure[key] % 60);
     this.timeStructure[key] = MathUtils.mod60(minutes);
     this.timeStructure[key] += extraHour;
-  }
-
-  private editNonStopDepartureTime(keys: LeftAndRightStructureKeys) {
-    this.showWarningTwoLocks = false;
-    this.roundAllTimes();
-    this.removeOffsetAndBackTransformTimeStructure();
-
-    this.enforceNonNegativeTime(keys.tailDepartureTime);
-
-    if (this.symmetryStructure[keys.tailSymmetry]) {
-      this.timeStructure[keys.tailArrivalTime] = TrainrunsectionHelper.getSymmetricTime(
-        this.timeStructure[keys.tailDepartureTime],
-      );
-    }
-    if (!this.lockStructure[keys.headLock]) {
-      this.timeStructure[keys.headArrivalTime] = MathUtils.mod60(
-        this.timeStructure[keys.tailDepartureTime] + this.timeStructure[keys.travelTime],
-      );
-      if (this.symmetryStructure[keys.headSymmetry]) {
-        this.timeStructure[keys.headDepartureTime] = TrainrunsectionHelper.getSymmetricTime(
-          this.timeStructure[keys.headArrivalTime],
-        );
-        if (!this.symmetryStructure[keys.tailSymmetry]) {
-          if (!this.lockStructure[keys.tailLock]) {
-            this.timeStructure[keys.tailArrivalTime] = MathUtils.mod60(
-              this.timeStructure[keys.headDepartureTime] +
-                this.timeStructure[keys.reverseTravelTime],
-            );
-          } else if (!this.lockStructure.travelTimeLock) {
-            this.updateTravelTimeMinutes(
-              keys.reverseTravelTime,
-              this.timeStructure[keys.tailArrivalTime] - this.timeStructure[keys.headDepartureTime],
-            );
-          } else {
-            this.showWarningTwoLocks = true;
-          }
-        }
-      } else {
-        this.timeStructure[keys.headDepartureTime] = MathUtils.mod60(
-          this.timeStructure[keys.tailArrivalTime] - this.timeStructure[keys.reverseTravelTime],
-        );
-      }
-    } else if (!this.lockStructure.travelTimeLock) {
-      this.updateTravelTimeMinutes(
-        keys.travelTime,
-        this.timeStructure[keys.headArrivalTime] - this.timeStructure[keys.tailDepartureTime],
-      );
-      this.updateTravelTimeMinutes(
-        keys.reverseTravelTime,
-        this.timeStructure[keys.tailArrivalTime] - this.timeStructure[keys.headDepartureTime],
-      );
-    } else {
-      this.showWarningTwoLocks = true;
-    }
-
-    this.updateTrainrunSectionTime();
-    this.applyOffsetAndTransformTimeStructure();
-  }
-
-  private editNonStopArrivalTime(keys: LeftAndRightStructureKeys) {
-    this.showWarningTwoLocks = false;
-    this.roundAllTimes();
-    this.removeOffsetAndBackTransformTimeStructure();
-
-    this.enforceNonNegativeTime(keys.tailArrivalTime);
-
-    if (this.symmetryStructure[keys.tailSymmetry]) {
-      this.timeStructure[keys.tailDepartureTime] = TrainrunsectionHelper.getSymmetricTime(
-        this.timeStructure[keys.tailArrivalTime],
-      );
-    }
-    if (!this.lockStructure[keys.headLock]) {
-      this.timeStructure[keys.headDepartureTime] = MathUtils.mod60(
-        this.timeStructure[keys.tailArrivalTime] - this.timeStructure[keys.reverseTravelTime],
-      );
-      if (this.symmetryStructure[keys.headSymmetry]) {
-        this.timeStructure[keys.headArrivalTime] = TrainrunsectionHelper.getSymmetricTime(
-          this.timeStructure[keys.headDepartureTime],
-        );
-        if (!this.symmetryStructure[keys.tailSymmetry]) {
-          if (!this.lockStructure[keys.tailLock]) {
-            this.timeStructure[keys.tailDepartureTime] = MathUtils.mod60(
-              this.timeStructure[keys.headArrivalTime] - this.timeStructure[keys.travelTime],
-            );
-          } else if (!this.lockStructure.travelTimeLock) {
-            this.updateTravelTimeMinutes(
-              keys.travelTime,
-              this.timeStructure[keys.headArrivalTime] - this.timeStructure[keys.tailDepartureTime],
-            );
-          } else {
-            this.showWarningTwoLocks = true;
-          }
-        }
-      } else {
-        this.timeStructure[keys.headArrivalTime] = MathUtils.mod60(
-          this.timeStructure[keys.headDepartureTime] + this.timeStructure[keys.travelTime],
-        );
-      }
-    } else if (!this.lockStructure.travelTimeLock) {
-      this.updateTravelTimeMinutes(
-        keys.travelTime,
-        this.timeStructure[keys.headArrivalTime] - this.timeStructure[keys.tailDepartureTime],
-      );
-      this.updateTravelTimeMinutes(
-        keys.reverseTravelTime,
-        this.timeStructure[keys.tailArrivalTime] - this.timeStructure[keys.headDepartureTime],
-      );
-    } else {
-      this.showWarningTwoLocks = true;
-    }
-
-    this.updateTrainrunSectionTime();
-    this.applyOffsetAndTransformTimeStructure();
   }
 
   /* Left Departure Time */
@@ -565,16 +459,30 @@ export class TrainrunSectionTimesService {
   onLeftNodeSymmetryToggle(symmetry: boolean) {
     const restoringSymmetry = symmetry && !this.symmetryStructure.leftSymmetry;
     this.symmetryStructure.leftSymmetry = symmetry;
-    this.updateTrainrunSectionSymmetry(restoringSymmetry ? leftToRightStructureKeys : undefined);
+    // Propagate from the asymmetric side towards the symmetric side.
+    const anchor = this.symmetryStructure.rightSymmetry ? "leftDepartureTime" : "leftArrivalTime";
+    this.updateTrainrunSectionSymmetry(
+      anchor,
+      symmetry,
+      restoringSymmetry ? leftToRightStructureKeys : undefined,
+    );
   }
 
   onRightNodeSymmetryToggle(symmetry: boolean) {
     const restoringSymmetry = symmetry && !this.symmetryStructure.rightSymmetry;
     this.symmetryStructure.rightSymmetry = symmetry;
-    this.updateTrainrunSectionSymmetry(restoringSymmetry ? rightToLeftStructureKeys : undefined);
+    this.updateTrainrunSectionSymmetry(
+      "rightArrivalTime",
+      symmetry,
+      restoringSymmetry ? rightToLeftStructureKeys : undefined,
+    );
   }
 
-  private updateTrainrunSectionSymmetry(restoredSymmetryKeys?: LeftAndRightStructureKeys) {
+  private updateTrainrunSectionSymmetry(
+    anchor: NodeTimeKey,
+    enabled: boolean,
+    restoredSymmetryKeys?: LeftAndRightStructureKeys,
+  ) {
     const {leftSection, rightSection} =
       this.trainrunSectionHelper.getLeftRightDirectedSectionProxies(
         this.selectedTrainrunSection,
@@ -584,19 +492,25 @@ export class TrainrunSectionTimesService {
     leftSection.setTailSymmetry(leftSymmetry);
     rightSection.setHeadSymmetry(rightSymmetry);
 
-    if (restoredSymmetryKeys && this.isSingleSection()) {
-      // Keep the arrival at the restored node and recalculate its symmetric counterpart.
-      this.editNodeTime(restoredSymmetryKeys, restoredSymmetryKeys.tailArrivalTime);
-    } else if (rightSymmetry) {
-      // The legacy path starts from the asymmetric side towards the symmetric side.
-      this.onDirectTravelTimeChanged(leftToRightStructureKeys);
-    } else {
-      this.onDirectTravelTimeChanged(rightToLeftStructureKeys);
+    if (this.isSingleSection()) {
+      if (restoredSymmetryKeys) {
+        this.editNodeTime(restoredSymmetryKeys, restoredSymmetryKeys.tailArrivalTime);
+      } else {
+        this.onDirectTravelTimeChanged(
+          rightSymmetry ? leftToRightStructureKeys : rightToLeftStructureKeys,
+        );
+      }
+      TrainrunSectionValidator.validateOneSection(leftSection.trainrunSection);
+      TrainrunSectionValidator.validateOneSection(rightSection.trainrunSection);
+      this.trainrunSectionService.trainrunSectionsUpdated();
+      return;
     }
-
+    if (enabled) {
+      this.applyNodeTimeEdit(anchor);
+      return;
+    }
     TrainrunSectionValidator.validateOneSection(leftSection.trainrunSection);
     TrainrunSectionValidator.validateOneSection(rightSection.trainrunSection);
-
     this.trainrunSectionService.trainrunSectionsUpdated();
   }
 
@@ -774,11 +688,7 @@ export class TrainrunSectionTimesService {
 
   private editNodeTime(keys: LeftAndRightStructureKeys, edited: NodeTimeKey) {
     if (!this.isSingleSection()) {
-      if (edited === keys.tailDepartureTime) {
-        this.editNonStopDepartureTime(keys);
-      } else {
-        this.editNonStopArrivalTime(keys);
-      }
+      this.applyNodeTimeEdit(edited);
       return;
     }
 
@@ -863,7 +773,7 @@ export class TrainrunSectionTimesService {
 
   private editTravelTime(keys: LeftAndRightStructureKeys) {
     if (!this.isSingleSection()) {
-      this.onDirectTravelTimeChanged(keys);
+      this.applyTravelTimeEdit(keys);
       return;
     }
 
@@ -914,6 +824,96 @@ export class TrainrunSectionTimesService {
     this.writeTimeStructure();
   }
 
+  private applyNodeTimeEdit(edited: NodeTimeKey) {
+    this.showWarningTwoLocks = false;
+    this.roundAllTimes();
+    this.removeOffsetAndBackTransformTimeStructure();
+    this.enforceNonNegativeTime(edited);
+    if (this.areBothSidesSymmetric()) {
+      this.timeStructure.bottomTravelTime = this.timeStructure.travelTime;
+    }
+    this.propagateNodeTime(edited, new Set<NodeTimeKey>());
+    this.writeTimeStructure();
+  }
+
+  private propagateNodeTime(edited: NodeTimeKey, visited: Set<NodeTimeKey>) {
+    if (visited.has(edited)) {
+      return;
+    }
+    // A symmetry cycle must not overwrite its starting value.
+    visited.add(edited);
+    const keys = edited.startsWith("left") ? leftToRightStructureKeys : rightToLeftStructureKeys;
+    const departure = edited === keys.tailDepartureTime;
+    const mirrored = departure ? keys.tailArrivalTime : keys.tailDepartureTime;
+    const symmetric = this.symmetryStructure[keys.tailSymmetry];
+    if (symmetric && !visited.has(mirrored)) {
+      this.timeStructure[mirrored] = TrainrunsectionHelper.getSymmetricTime(
+        this.timeStructure[edited],
+      );
+    }
+
+    const opposite = departure ? keys.headArrivalTime : keys.headDepartureTime;
+    const travelTime = departure ? keys.travelTime : keys.reverseTravelTime;
+    if (!visited.has(opposite)) {
+      if (!this.lockStructure.travelTimeLock && this.lockStructure[keys.headLock]) {
+        this.setTravelTimeMinutes(
+          travelTime,
+          departure
+            ? this.timeStructure[opposite] - this.timeStructure[edited]
+            : this.timeStructure[edited] - this.timeStructure[opposite],
+        );
+        if (this.areBothSidesSymmetric()) {
+          this.timeStructure[travelTime === "travelTime" ? "bottomTravelTime" : "travelTime"] =
+            this.timeStructure[travelTime];
+        }
+      } else {
+        const oppositeTime = MathUtils.mod60(
+          this.timeStructure[edited] +
+            (departure ? this.timeStructure[travelTime] : -this.timeStructure[travelTime]),
+        );
+        if (this.lockStructure[keys.headLock] && this.timeStructure[opposite] !== oppositeTime) {
+          this.showWarningTwoLocks = true;
+        }
+        this.timeStructure[opposite] = oppositeTime;
+        this.propagateNodeTime(opposite, visited);
+      }
+    }
+    if (symmetric) {
+      this.propagateNodeTime(mirrored, visited);
+    }
+  }
+
+  private applyTravelTimeEdit(keys: LeftAndRightStructureKeys) {
+    this.showWarningTwoLocks = false;
+    this.roundAllTimes();
+    this.removeOffsetAndBackTransformTimeStructure();
+    this.normalizeTravelTime(keys.travelTime);
+    if (this.areBothSidesSymmetric()) {
+      this.timeStructure[keys.reverseTravelTime] = this.timeStructure[keys.travelTime];
+    }
+    const changeLeft = this.lockStructure.rightLock && !this.lockStructure.leftLock;
+    const forward = keys === leftToRightStructureKeys;
+    const selectedKeys = changeLeft ? leftToRightStructureKeys : rightToLeftStructureKeys;
+    const departure = changeLeft === forward;
+    const edited = departure ? selectedKeys.tailDepartureTime : selectedKeys.tailArrivalTime;
+    const anchor = departure ? selectedKeys.headArrivalTime : selectedKeys.headDepartureTime;
+    const editedTime = MathUtils.mod60(
+      this.timeStructure[anchor] +
+        (departure ? -this.timeStructure[keys.travelTime] : this.timeStructure[keys.travelTime]),
+    );
+    if (
+      this.lockStructure.leftLock &&
+      this.lockStructure.rightLock &&
+      this.lockStructure.travelTimeLock &&
+      this.timeStructure[edited] !== editedTime
+    ) {
+      this.showWarningTwoLocks = true;
+    }
+    this.timeStructure[edited] = editedTime;
+    this.propagateNodeTime(edited, new Set<NodeTimeKey>([anchor]));
+    this.writeTimeStructure();
+  }
+
   private normalizeTravelTime(key: "travelTime" | "bottomTravelTime") {
     if (this.timeStructure[key] < 0) {
       this.timeStructure[key] = MathUtils.mod60(this.timeStructure[key]) || 60;
@@ -933,7 +933,11 @@ export class TrainrunSectionTimesService {
   }
 
   private writeTimeStructure() {
-    this.updateSingleTrainrunSectionTime();
+    if (this.isSingleSection()) {
+      this.updateSingleTrainrunSectionTime();
+    } else {
+      this.updateTrainrunSectionTime();
+    }
     this.applyOffsetAndTransformTimeStructure();
   }
 
@@ -948,14 +952,16 @@ export class TrainrunSectionTimesService {
         this.timeStructure,
       );
       this.trainrunSectionService.trainrunSectionsUpdated();
+      this.showWarningAdjustedChainTravelTime = false;
       return;
     }
 
-    this.trainrunSectionService.setTimeStructureToTrainrunSections(
-      this.timeStructure,
-      this.selectedTrainrunSection,
-      this.filterService.getTimeDisplayPrecision(),
-    );
+    this.showWarningAdjustedChainTravelTime =
+      this.trainrunSectionService.setTimeStructureToTrainrunSections(
+        this.timeStructure,
+        this.selectedTrainrunSection,
+        this.filterService.getTimeDisplayPrecision(),
+      );
   }
 
   private updateSingleTrainrunSectionTime() {
@@ -968,5 +974,6 @@ export class TrainrunSectionTimesService {
       this.timeStructure,
     );
     this.trainrunSectionService.trainrunSectionsUpdated();
+    this.showWarningAdjustedChainTravelTime = false;
   }
 }
