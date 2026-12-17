@@ -3874,7 +3874,7 @@ describe("TrainrunSection-View", () => {
       );
       if (view["active"]) view["selectedCorridorKey"] = corridor.key;
       const first = new Vec2D(500, 300);
-      const second = new Vec2D(750, 300);
+      const second = new Vec2D(752, 300);
       corridor.points.splice(1, 0, first, second);
       corridor.pathNodeIds.splice(0, 0, null, null);
       view["drawNodeMembership"].set(first, {shared: false, trainrunSectionIds: [1]});
@@ -3929,7 +3929,7 @@ describe("TrainrunSection-View", () => {
         expect(corridor.points).toContain(first);
         expect(view["getDrawNodeMembership"](second).trainrunSectionIds).toEqual([2]);
         expect(view["drawNodeMergePreview"]).toBeNull();
-        expect(second.toPointDto()).toEqual({x: 750, y: 300});
+        expect(second.toPointDto()).toEqual({x: 752, y: 300});
         expect(dataService.getTopologyData()).toEqual(before);
         const sourceLayout = view["drawNodeLayouts"].get(`${corridor.key}:1`);
         const targetLayout = view["drawNodeLayouts"].get(`${corridor.key}:2`);
@@ -4017,15 +4017,15 @@ describe("TrainrunSection-View", () => {
       [32, 0, true],
       [0, -32, true],
       [0, 32, true],
-      [-63.99, 0, true],
-      [63.99, 0, true],
-      [0, -63.99, true],
-      [0, 63.99, true],
+      [-63.99, 0, false],
+      [63.99, 0, false],
+      [0, -63.99, false],
+      [0, 63.99, false],
       [-64, 0, false],
       [64, 0, false],
       [0, -64, false],
       [0, 64, false],
-      [32, 31.99, true],
+      [32, 31.99, false],
       [32, 32, false],
     ];
     positions.forEach(([x, y, shouldMerge]) => {

@@ -3578,12 +3578,17 @@ export class CorridorView {
     const sourceLayout = this.drawNodeLayouts.get(`${corridor.key}:${sourceIndex}`);
     const sourceWidth = sourceLayout?.width ?? DRAW_NODE_MIN_SIZE;
     const sourceHeight = sourceLayout?.height ?? DRAW_NODE_MIN_SIZE;
-    const cells = (position: Vec2D, width: number, height: number) => ({
-      left: Math.floor((position.getX() - width / 2) / RASTERING_BASIC_GRID_SIZE),
-      right: Math.ceil((position.getX() + width / 2) / RASTERING_BASIC_GRID_SIZE) - 1,
-      top: Math.floor((position.getY() - height / 2) / RASTERING_BASIC_GRID_SIZE),
-      bottom: Math.ceil((position.getY() + height / 2) / RASTERING_BASIC_GRID_SIZE) - 1,
-    });
+    // Off-grid (alignment-snapped) positions must not inflate the occupied cells.
+    const cells = (position: Vec2D, width: number, height: number) => {
+      const left = Math.round((position.getX() - width / 2) / RASTERING_BASIC_GRID_SIZE);
+      const top = Math.round((position.getY() - height / 2) / RASTERING_BASIC_GRID_SIZE);
+      return {
+        left,
+        right: left + Math.max(1, Math.round(width / RASTERING_BASIC_GRID_SIZE)) - 1,
+        top,
+        bottom: top + Math.max(1, Math.round(height / RASTERING_BASIC_GRID_SIZE)) - 1,
+      };
+    };
     const sourceCells = cells(source, sourceWidth, sourceHeight);
     let target: Vec2D | undefined;
     let closestGap = Infinity;
