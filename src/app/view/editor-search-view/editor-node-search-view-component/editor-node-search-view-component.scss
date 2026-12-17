@@ -42,3 +42,7 @@ span.smallstation {
 span.smallstation:hover {
   color: var(--COLOR_Edit);
 }
+
+input[sbbInput] {
+  min-width: 0;
+}
