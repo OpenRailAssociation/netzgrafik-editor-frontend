@@ -78,6 +78,7 @@ interface CorridorSectionRouteContext {
   section: TrainrunSection;
   waypoints: Array<{pointIndex: number; waypoint: VirtualRoutingWaypoint}>;
   useOrthogonal: boolean;
+  corridorKey?: string;
 }
 
 interface DrawNodeMembership {
@@ -4867,7 +4868,7 @@ export class CorridorView {
             layouts,
           );
           if (waypoints.length > 0) {
-            routeContexts.push({section, waypoints, useOrthogonal});
+            routeContexts.push({section, waypoints, useOrthogonal, corridorKey: corridor.key});
           }
         });
       });
@@ -4897,7 +4898,7 @@ export class CorridorView {
     this.corridors.forEach((corridor) =>
       corridor.sections.forEach((section) => section.routeEdgeAndPlaceText()),
     );
-    routeContexts.forEach((context) => {
+    const routedContexts = routeContexts.map((context) => {
       const ports = endpointPorts.get(context);
       if (!ports) {
         throw new Error(
@@ -4924,12 +4925,29 @@ export class CorridorView {
           getPositionIndex: () => ports.target.positionIndex,
         },
       );
+      return {context, routed};
+    });
+    const mainSegments = routedContexts.map(({routed}) => routed.mainSegment);
+    const contextsByCorridor = new Map<string, number[]>();
+    routedContexts.forEach(({context}, index) => {
+      contextsByCorridor.set(context.corridorKey, [
+        ...(contextsByCorridor.get(context.corridorKey) ?? []),
+        index,
+      ]);
+    });
+    contextsByCorridor.forEach((indices) => {
+      const aligned = CorridorRouter.alignParallelMainSegments(
+        indices.map((index) => mainSegments[index]),
+      );
+      indices.forEach((index, position) => (mainSegments[index] = aligned[position]));
+    });
+    routedContexts.forEach(({context, routed}, index) => {
       const firstLink = routed.linkPaths[0];
       const lastLink = routed.linkPaths[routed.linkPaths.length - 1];
       context.section.setRoutedPath(
         routed.path,
         [firstLink[0], firstLink[1], lastLink[lastLink.length - 2], lastLink[lastLink.length - 1]],
-        routed.mainSegment,
+        mainSegments[index],
       );
       this.trainrunDisplayPaths.set(context.section.getId(), [
         ...routed.linkPaths.map((points, index) => ({

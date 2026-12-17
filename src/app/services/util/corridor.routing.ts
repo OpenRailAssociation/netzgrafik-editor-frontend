@@ -19,6 +19,9 @@ import {
   TrainrunSectionRoutingPort,
 } from "./trainrunsection.routing";
 
+const CORRIDOR_LABEL_MIN_SHARED_LENGTH = 96;
+const CORRIDOR_LABEL_MAX_PERPENDICULAR_DISTANCE = 160;
+
 export interface CorridorRouteParts {
   path: Vec2D[];
   linkPaths: Vec2D[][];
@@ -87,7 +90,7 @@ export class CorridorRouter {
       intermediateWaypoints,
       useOrthogonal,
     );
-    return {...route, mainSegment: this.getMainSegment(route.linkPaths)};
+    return {...route, mainSegment: this.getMainSegment(route.path)};
   }
 
   static routeThroughVirtualNodes(
@@ -597,6 +600,78 @@ export class CorridorRouter {
     return delta.getY() >= 0 ? PortAlignment.Bottom : PortAlignment.Top;
   }
 
+  /**
+   * Trims parallel main segments to the interval they all share, so the text placed
+   * at the middle of each main segment ends up at the same position along the corridor.
+   * Segments without enough shared length keep their own main segment.
+   */
+  static alignParallelMainSegments(
+    segments: [Vec2D, Vec2D][],
+    minSharedLength = CORRIDOR_LABEL_MIN_SHARED_LENGTH,
+    maxPerpendicularDistance = CORRIDOR_LABEL_MAX_PERPENDICULAR_DISTANCE,
+  ): [Vec2D, Vec2D][] {
+    const result = segments.map(([start, end]) => [start.copy(), end.copy()] as [Vec2D, Vec2D]);
+    const items = segments
+      .map(([start, end], index) => {
+        const horizontal = Math.abs(start.getY() - end.getY()) < 1;
+        const vertical = Math.abs(start.getX() - end.getX()) < 1;
+        if (horizontal === vertical) {
+          return null;
+        }
+        const along = (point: Vec2D) => (horizontal ? point.getX() : point.getY());
+        const perpendicular = (horizontal ? start.getY() : start.getX()) as number;
+        return {
+          index,
+          horizontal,
+          perpendicular,
+          low: Math.min(along(start), along(end)),
+          high: Math.max(along(start), along(end)),
+        };
+      })
+      .filter((item) => item !== null)
+      .sort((a, b) => b.high - b.low - (a.high - a.low));
+
+    const assigned = new Set<number>();
+    items.forEach((seed) => {
+      if (assigned.has(seed.index)) {
+        return;
+      }
+      const group = [seed];
+      let low = seed.low;
+      let high = seed.high;
+      items.forEach((candidate) => {
+        if (
+          candidate === seed ||
+          assigned.has(candidate.index) ||
+          candidate.horizontal !== seed.horizontal ||
+          Math.abs(candidate.perpendicular - seed.perpendicular) > maxPerpendicularDistance
+        ) {
+          return;
+        }
+        const nextLow = Math.max(low, candidate.low);
+        const nextHigh = Math.min(high, candidate.high);
+        if (nextHigh - nextLow >= minSharedLength) {
+          group.push(candidate);
+          low = nextLow;
+          high = nextHigh;
+        }
+      });
+      group.forEach((item) => assigned.add(item.index));
+      if (group.length < 2) {
+        return;
+      }
+      group.forEach((item) => {
+        const [start, end] = result[item.index];
+        const forward = item.horizontal ? start.getX() <= end.getX() : start.getY() <= end.getY();
+        const set = (point: Vec2D, value: number) =>
+          item.horizontal ? point.setData(value, point.getY()) : point.setData(point.getX(), value);
+        set(start, forward ? low : high);
+        set(end, forward ? high : low);
+      });
+    });
+    return result;
+  }
+
   private static appendPath(path: Vec2D[], nextPoints: Vec2D[]) {
     nextPoints.forEach((point) => {
       if (path.length === 0 || !Vec2D.equal(path[path.length - 1], point)) {
@@ -605,19 +680,35 @@ export class CorridorRouter {
     });
   }
 
-  private static getMainSegment(paths: Vec2D[][]): [Vec2D, Vec2D] {
-    const firstPath = paths[0];
-    let mainSegment: [Vec2D, Vec2D] = [firstPath[0], firstPath[firstPath.length - 1]];
-    let longestSegment = 0;
-    paths.forEach((path) => {
-      for (let index = 1; index < path.length; index++) {
-        const length = Vec2D.norm(Vec2D.sub(path[index], path[index - 1]));
-        if (length > longestSegment) {
-          longestSegment = length;
-          mainSegment = [path[index - 1], path[index]];
-        }
+  // Collinear consecutive segments (e.g. across draw nodes) count as one straight run.
+  private static getMainSegment(path: Vec2D[]): [Vec2D, Vec2D] {
+    let mainSegment: [Vec2D, Vec2D] = [path[0], path[path.length - 1]];
+    let longestRun = 0;
+    let runStart = 0;
+    for (let index = 1; index < path.length; index++) {
+      const direction = Vec2D.sub(path[index], path[index - 1]);
+      const length = Vec2D.norm(direction);
+      const next =
+        index + 1 < path.length ? Vec2D.sub(path[index + 1], path[index]) : new Vec2D(0, 0);
+      const continues =
+        Vec2D.norm(next) > 0 &&
+        length > 0 &&
+        Math.abs(direction.getX() * next.getY() - direction.getY() * next.getX()) <
+          0.01 * length * Vec2D.norm(next) &&
+        direction.getX() * next.getX() + direction.getY() * next.getY() > 0;
+      if (length === 0 && runStart === index - 1) {
+        runStart = index;
+        continue;
       }
-    });
+      if (!continues) {
+        const runLength = Vec2D.norm(Vec2D.sub(path[index], path[runStart]));
+        if (runLength > longestRun) {
+          longestRun = runLength;
+          mainSegment = [path[runStart], path[index]];
+        }
+        runStart = index;
+      }
+    }
     return [mainSegment[0].copy(), mainSegment[1].copy()];
   }
 }

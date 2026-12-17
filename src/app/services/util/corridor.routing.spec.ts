@@ -598,3 +598,30 @@ describe("virtual trainrun-section routing", () => {
     expect(route.linkPaths[1][0].getY()).toBe(outgoing.getY());
   });
 });
+
+describe("alignParallelMainSegments", () => {
+  const segment = (x1: number, y1: number, x2: number, y2: number): [Vec2D, Vec2D] => [
+    new Vec2D(x1, y1),
+    new Vec2D(x2, y2),
+  ];
+  const dto = (segments: [Vec2D, Vec2D][]) =>
+    segments.map(([a, b]) => [a.getX(), a.getY(), b.getX(), b.getY()]);
+
+  it("trims parallel segments to their shared interval and keeps direction", () => {
+    const aligned = CorridorRouter.alignParallelMainSegments([
+      segment(0, 0, 400, 0),
+      segment(100, 32, 500, 32),
+      segment(450, 64, 50, 64),
+    ]);
+    expect(dto(aligned)).toEqual([
+      [100, 0, 400, 0],
+      [100, 32, 400, 32],
+      [400, 64, 100, 64],
+    ]);
+  });
+
+  it("keeps segments that are not parallel or share too little length", () => {
+    const input = [segment(0, 0, 400, 0), segment(380, 32, 800, 32), segment(0, 0, 0, 300)];
+    expect(dto(CorridorRouter.alignParallelMainSegments(input))).toEqual(dto(input));
+  });
+});
