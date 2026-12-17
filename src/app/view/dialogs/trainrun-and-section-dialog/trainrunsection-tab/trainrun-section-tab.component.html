@@ -319,6 +319,16 @@
     }}
   </button>
   <button
+    class="warning"
+    *ngIf="trainrunSectionTimesService.getShowWarningAdjustedChainTravelTime()"
+    disabled
+  >
+    {{
+      "app.view.dialogs.trainrun-and-section-dialog.trainrun-section-tab.warningAdjustedChainTravelTime"
+        | translate
+    }}
+  </button>
+  <button
     class="FunctionButton"
     tabindex="-1"
     mode="icon"

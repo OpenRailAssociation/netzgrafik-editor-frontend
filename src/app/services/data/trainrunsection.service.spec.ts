@@ -249,6 +249,11 @@ describe("TrainrunSectionService", () => {
         dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
 
         const ts = trainrunSectionService.getTrainrunSectionFromId(id);
+        for (const {id: sectionId} of expectedTrainrunSectionTimes) {
+          const section = trainrunSectionService.getTrainrunSectionFromId(sectionId);
+          section.setSourceSymmetry(false);
+          section.setTargetSymmetry(false);
+        }
         trainrunSectionService.setTimeStructureToTrainrunSections(timeStructure, ts);
 
         for (const {id, ...expectedTimes} of expectedTrainrunSectionTimes) {
@@ -266,5 +271,68 @@ describe("TrainrunSectionService", () => {
         }
       });
     }
+
+    it("allocates finite positive times when every existing chain duration is zero", () => {
+      dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+      const sectionIds = [3, 4];
+      for (const id of sectionIds) {
+        const section = trainrunSectionService.getTrainrunSectionFromId(id);
+        section.setSourceSymmetry(false);
+        section.setTargetSymmetry(false);
+        section.setTravelTime(0);
+        section.setBackwardTravelTime(0);
+      }
+
+      trainrunSectionService.setTimeStructureToTrainrunSections(
+        {
+          leftDepartureTime: 10,
+          rightArrivalTime: 10.2,
+          rightDepartureTime: 20,
+          leftArrivalTime: 20.2,
+          travelTime: 0.2,
+          bottomTravelTime: 0.2,
+        },
+        trainrunSectionService.getTrainrunSectionFromId(4),
+        1,
+      );
+
+      for (const id of sectionIds) {
+        const section = trainrunSectionService.getTrainrunSectionFromId(id);
+        expect(Number.isFinite(section.getTravelTime())).toBeTrue();
+        expect(Number.isFinite(section.getBackwardTravelTime())).toBeTrue();
+        expect(section.getTravelTime()).toBeCloseTo(0.1);
+        expect(section.getBackwardTravelTime()).toBeCloseTo(0.1);
+      }
+    });
+
+    it("enforces the minimum on fixed symmetric sections in a mixed chain", () => {
+      dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+      const adjustableSection = trainrunSectionService.getTrainrunSectionFromId(3);
+      const symmetricSection = trainrunSectionService.getTrainrunSectionFromId(4);
+      adjustableSection.setSourceSymmetry(false);
+      adjustableSection.setTargetSymmetry(true);
+      symmetricSection.setSourceSymmetry(true);
+      symmetricSection.setTargetSymmetry(true);
+      symmetricSection.setTravelTime(0);
+      symmetricSection.setBackwardTravelTime(0);
+
+      const wasAdjusted = trainrunSectionService.setTimeStructureToTrainrunSections(
+        {
+          leftDepartureTime: 10,
+          rightArrivalTime: 10.1,
+          rightDepartureTime: 20,
+          leftArrivalTime: 20.1,
+          travelTime: 0.1,
+          bottomTravelTime: 0.1,
+        },
+        symmetricSection,
+        1,
+      );
+
+      expect(wasAdjusted).toBeTrue();
+      expect(symmetricSection.getTravelTime()).toBeCloseTo(0.1);
+      expect(symmetricSection.getBackwardTravelTime()).toBeCloseTo(0.1);
+      expect(adjustableSection.getTravelTime()).toBeCloseTo(0.1);
+    });
   });
 });
