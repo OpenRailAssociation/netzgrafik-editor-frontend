@@ -51,20 +51,19 @@ The corridor editor makes shared infrastructure and train paths visible and edit
 
 The following describes the **target invariants**, not a guarantee that every existing lifecycle path is already correct.
 
-| Object / field                                  | Responsibility and invariant                                                                                                                              |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TopologyDto.corridors`                         | Holds Corridor groups for the JSON representation. Groups are rebuilt from the segment graph, train endpoints and track counts.                           |
-| `CorridorDto.corridorSegments`                  | Ordered direct segments belonging to a Corridor; a grouping change does not change trainrun topology.                                                     |
-| `CorridorSegmentDto`                            | Shared geometry and infrastructure for an unordered pair of Nodes; at most one segment per pair in the POC, with no separate segment ID.                  |
-| `sourceNodeId`, `targetNodeId`                  | Real endpoints. Their stored order determines the order of `drawNodes`, not travel direction.                                                             |
-| `sourcePosition`, `targetPosition`, `drawNodes` | Geometry; each ordered DrawNode has coordinates and optional Section assignments and `shared` flag, without persistent Node IDs, business ports or stops. |
-| `manual`                                        | `true` marks manually created or edited geometry that survives without trains. Absent or false denotes automatic origin.                                  |
-| `resourceId`                                    | Refers to the segment's own Resource in the root `resources` array. The DTO field is optional for older files.                                            |
-| `trainrunSectionIds`                            | IDs of Sections on this segment; the target is complete and duplicate-free, or `[]` for no trains. Optional for older files.                              |
-| `ResourceDto`                                   | `trackCount` is 1, 2 or 4; `capacity` is a separate business property. Segment resources must be independent.                                             |
-| `CorridorSegmentTopologyDto`                    | Internal flat segment collection used by editing operations; it is not the serialized hierarchy.                                                          |
-| `CorridorPathDto.pathPoints`                    | Legacy grouped path, also used temporarily for routing. Legacy files are expanded to direct segments, not kept as a second authoritative geometry.        |
-| Virtual ports, transitions and routing links    | Derived for layout only; they do not add real stops, Sections or business transitions.                                                                    |
+| Object / field                               | Responsibility and invariant                                                                                                                                                                                                                                                      |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TopologyDto.corridorSegments`               | Flat list of direct segments; the only serialized corridor data. Corridors are not stored.                                                                                                                                                                                        |
+| `CorridorSegmentDto`                         | Shared geometry and infrastructure for an unordered pair of Nodes; at most one segment per pair in the POC, with no separate segment ID.                                                                                                                                          |
+| `sourceNodeId`, `targetNodeId`               | Real endpoints. Their stored order determines the order of `drawNodes`, not travel direction.                                                                                                                                                                                     |
+| `drawNodes`                                  | Geometry; endpoints are derived from the Node centers and not stored (only dangling ends keep `sourcePosition`/`targetPosition`). Each ordered DrawNode has coordinates and optional Section assignments and `shared` flag, without persistent Node IDs, business ports or stops. |
+| `manual`                                     | `true` marks manually created or edited geometry that survives without trains. Absent or false denotes automatic origin.                                                                                                                                                          |
+| `resourceId`                                 | Refers to the segment's own Resource in the root `resources` array. The DTO field is optional for older files.                                                                                                                                                                    |
+| `trainrunSectionIds`                         | IDs of Sections on this segment; the target is complete and duplicate-free, or `[]` for no trains. Optional for older files.                                                                                                                                                      |
+| `ResourceDto`                                | `trackCount` is 1, 2 or 4; `capacity` is a separate business property. Segment resources must be independent.                                                                                                                                                                     |
+| `CorridorSegmentTopologyDto`                 | Internal flat segment collection used by editing operations; same shape as the serialized list.                                                                                                                                                                                   |
+| `CorridorPathDto.pathPoints`                 | Legacy grouped path, also used temporarily for routing. Legacy files are expanded to direct segments, not kept as a second authoritative geometry.                                                                                                                                |
+| Virtual ports, transitions and routing links | Derived for layout only; they do not add real stops, Sections or business transitions.                                                                                                                                                                                            |
 
 ```mermaid
 erDiagram
@@ -91,37 +90,29 @@ This is an excerpt, **not** a complete network file. Section IDs must reference 
     {"id": 56, "capacity": 2, "trackCount": 2}
   ],
   "topology": {
-    "corridors": [
+    "corridorSegments": [
       {
-        "corridorSegments": [
-          {
-            "sourceNodeId": 10,
-            "targetNodeId": 15,
-            "sourcePosition": {"x": 100, "y": 120},
-            "targetPosition": {"x": 300, "y": 180},
-            "drawNodes": [{"x": 220, "y": 40, "trainrunSectionIds": [101], "shared": false}],
-            "manual": true,
-            "resourceId": 55,
-            "trainrunSectionIds": [101, 102]
-          },
-          {
-            "sourceNodeId": 15,
-            "targetNodeId": 20,
-            "sourcePosition": {"x": 300, "y": 180},
-            "targetPosition": {"x": 500, "y": 180},
-            "drawNodes": [],
-            "manual": true,
-            "resourceId": 56,
-            "trainrunSectionIds": [103, 104]
-          }
-        ]
+        "sourceNodeId": 10,
+        "targetNodeId": 15,
+        "drawNodes": [{"x": 220, "y": 40, "trainrunSectionIds": [101], "shared": false}],
+        "manual": true,
+        "resourceId": 55,
+        "trainrunSectionIds": [101, 102]
+      },
+      {
+        "sourceNodeId": 15,
+        "targetNodeId": 20,
+        "drawNodes": [],
+        "manual": true,
+        "resourceId": 56,
+        "trainrunSectionIds": [103, 104]
       }
     ]
   }
 }
 ```
 
-`capacity: 2` does not mean that two tracks imply a capacity of two trains. The old flat `topology.corridors` records and legacy `pathPoints` are accepted on load; new output uses `corridors[].corridorSegments`.
+`capacity: 2` does not mean that two tracks imply a capacity of two trains. Older `topology.corridors` records (flat or nested `corridors[].corridorSegments`) and legacy `pathPoints` are accepted on load; new output uses the flat `topology.corridorSegments`. Corridors are derived at runtime from the segment graph, train endpoints and track counts.
 
 ## 3. Functional requirements and acceptance criteria
 
@@ -211,13 +202,13 @@ Hovered empty segment:      [Node] ╱ [1 2 4] ╱ [Node]  (rotated with line)
 
 ### F. Persistence, display and quality
 
-| ID  | Requirement                                                                                                                                                                                              |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F1  | `topology.corridors[].corridorSegments` stores direct segments with DrawNodes and Resource references. Files without topology or newer fields, flat `corridors`, and older `pathPoints` remain loadable. |
-| F2  | Save/load and undo/redo retain assignments, track counts, order and origin. Repeated serialization must not cause business changes or extra undo steps.                                                  |
-| F3  | Corridor bands, trains, DrawNodes, handles and buttons respect viewport culling; SVG/PNG export uses full rendering.                                                                                     |
-| F4  | Support dark/light themes, zoom, filters, large networks and read-only variants without unreadable or obscured controls.                                                                                 |
-| F5  | Automated tests cover the new data invariants and key user flows. Change an old expectation only when the business rule justifies it; fix real regressions.                                              |
+| ID  | Requirement                                                                                                                                                                                                                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1  | `topology.corridorSegments` stores direct segments with DrawNodes and Resource references; corridors are derived, not stored. Files without topology or newer fields, `corridors` (flat or nested), and older `pathPoints` remain loadable. |
+| F2  | Save/load and undo/redo retain assignments, track counts, order and origin. Repeated serialization must not cause business changes or extra undo steps.                                                                                     |
+| F3  | Corridor bands, trains, DrawNodes, handles and buttons respect viewport culling; SVG/PNG export uses full rendering.                                                                                                                        |
+| F4  | Support dark/light themes, zoom, filters, large networks and read-only variants without unreadable or obscured controls.                                                                                                                    |
+| F5  | Automated tests cover the new data invariants and key user flows. Change an old expectation only when the business rule justifies it; fix real regressions.                                                                                 |
 
 ## 4. #1147 as an integration enabler
 

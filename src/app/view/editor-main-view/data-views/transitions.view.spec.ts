@@ -305,17 +305,13 @@ describe("Transitions-View", () => {
   it("uses a single existing corridor for multiple train sections on JSON load", () => {
     const netzgrafik = NetzgrafikUnitTesting.getUnitTestNetzgrafik();
     netzgrafik.topology = {
-      corridors: [
+      corridorSegments: [
         {
-          corridorSegments: [
-            {
-              sourceNodeId: 0,
-              targetNodeId: 1,
-              sourcePosition: {x: 32, y: 32},
-              targetPosition: {x: 320, y: 32},
-              drawNodes: [{x: 350, y: 300}],
-            },
-          ],
+          sourceNodeId: 0,
+          targetNodeId: 1,
+          sourcePosition: {x: 32, y: 32},
+          targetPosition: {x: 320, y: 32},
+          drawNodes: [{x: 350, y: 300}],
         },
       ],
     };

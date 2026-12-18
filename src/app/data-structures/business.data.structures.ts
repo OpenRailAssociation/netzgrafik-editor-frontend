@@ -340,8 +340,9 @@ export interface CorridorDrawNodeDto extends PointDto {
 export interface CorridorSegmentDto {
   sourceNodeId: number;
   targetNodeId: number;
-  sourcePosition: PointDto;
-  targetPosition: PointDto;
+  /** Legacy, no longer written: endpoints are derived from the node centers. */
+  sourcePosition?: PointDto;
+  targetPosition?: PointDto;
   drawNodes: CorridorDrawNodeDto[];
   manual?: boolean;
   resourceId?: number;
@@ -349,10 +350,14 @@ export interface CorridorSegmentDto {
 }
 
 export interface CorridorPathDto extends CorridorSegmentDto {
+  /** Always set in the editor: resolved from the node centers when loading. */
+  sourcePosition: PointDto;
+  targetPosition: PointDto;
   /** Legacy grouped-path data, also used temporarily for routing. */
   pathPoints?: CorridorPathPointDto[];
 }
 
+/** Legacy grouped format; corridors are derived at runtime and no longer serialized. */
 export interface CorridorDto {
   corridorSegments: CorridorSegmentDto[];
 }
@@ -366,7 +371,7 @@ export interface CorridorPathPointDto {
 }
 
 export interface TopologyDto {
-  corridors: CorridorDto[];
+  corridorSegments: CorridorSegmentDto[];
 }
 
 export interface CorridorSegmentTopologyDto {
@@ -374,7 +379,7 @@ export interface CorridorSegmentTopologyDto {
 }
 
 export interface LegacyTopologyDto {
-  corridors: CorridorPathDto[];
+  corridors: (CorridorPathDto | CorridorDto)[];
 }
 
 /**
@@ -390,7 +395,7 @@ export interface NetzgrafikDto {
   labels: LabelDto[]; // list of all labels - DB table (filterable labels)
   labelGroups: LabelGroupDto[]; // list of all label groups - DB table (filterable groups)
   filterData: FilterDataDto; // reference to the filter settings (predefined filters)
-  topology?: TopologyDto;
+  topology?: TopologyDto; // legacy files may contain LegacyTopologyDto and are read as such
 }
 
 /**
@@ -415,7 +420,7 @@ export const EMPTY_NETZGRAFIK_DTO: NetzgrafikDto = {
     filterSettings: [],
   },
   topology: {
-    corridors: [],
+    corridorSegments: [],
   },
 };
 

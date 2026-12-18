@@ -82,7 +82,7 @@ describe("NetzgrafikDefault", () => {
       topology: inputDto.topology,
     });
     inputDto.resources.forEach((resource) => expect(output.resources).toContain(resource));
-    expect(output.topology.corridors.length).toBeGreaterThan(0);
+    expect(output.topology.corridorSegments.length).toBeGreaterThan(0);
     dataService.loadNetzgrafikDto(structuredClone(output));
     expect(dataService.getNetzgrafikDto()).toEqual(output);
   });

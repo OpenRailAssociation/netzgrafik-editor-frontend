@@ -167,20 +167,17 @@ export class CopyService implements OnDestroy {
     const sectionIds = new Set(copiedNetzgrafik.trainrunSections.map((section) => section.id));
     const existingNodeIds = new Set(this.nodeService.getNodes().map((node) => node.getId()));
     const allNodesCopied = [...existingNodeIds].every((id) => nodeIds.has(id));
-    copiedNetzgrafik.topology.corridors = copiedNetzgrafik.topology.corridors.flatMap(
-      (corridor) => {
-        const groups: typeof copiedNetzgrafik.topology.corridors = [];
-        corridor.corridorSegments.forEach((segment) => {
-          const endpoints = [segment.sourceNodeId, segment.targetNodeId];
-          const include =
-            endpoints.every((id) => nodeIds.has(id) || !existingNodeIds.has(id)) &&
-            (allNodesCopied || endpoints.some((id) => nodeIds.has(id)));
-          if (!include) {
-            groups.push({corridorSegments: []});
-            return;
-          }
-          if (groups.length === 0) groups.push({corridorSegments: []});
-          groups[groups.length - 1].corridorSegments.push({
+    copiedNetzgrafik.topology.corridorSegments = copiedNetzgrafik.topology.corridorSegments.flatMap(
+      (segment) => {
+        const endpoints = [segment.sourceNodeId, segment.targetNodeId];
+        const include =
+          endpoints.every((id) => nodeIds.has(id) || !existingNodeIds.has(id)) &&
+          (allNodesCopied || endpoints.some((id) => nodeIds.has(id)));
+        if (!include) {
+          return [];
+        }
+        return [
+          {
             ...segment,
             drawNodes: segment.drawNodes.flatMap((node) => {
               if (node.trainrunSectionIds === undefined) return [node];
@@ -193,9 +190,8 @@ export class CopyService implements OnDestroy {
               : {
                   trainrunSectionIds: segment.trainrunSectionIds.filter((id) => sectionIds.has(id)),
                 }),
-          });
-        });
-        return groups.filter((group) => group.corridorSegments.length > 0);
+          },
+        ];
       },
     );
   }

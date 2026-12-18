@@ -69,27 +69,21 @@ Persist corridor topology as direct segments in the optional top-level `topology
 {
   "resources": [{"id": 55, "capacity": 2, "trackCount": 2}],
   "topology": {
-    "corridors": [
+    "corridorSegments": [
       {
-        "corridorSegments": [
-          {
-            "sourceNodeId": 10,
-            "targetNodeId": 15,
-            "sourcePosition": {"x": 100, "y": 120},
-            "targetPosition": {"x": 300, "y": 180},
-            "drawNodes": [{"x": 220, "y": 40}],
-            "manual": true,
-            "resourceId": 55,
-            "trainrunSectionIds": [101, 102]
-          }
-        ]
+        "sourceNodeId": 10,
+        "targetNodeId": 15,
+        "drawNodes": [{"x": 220, "y": 40}],
+        "manual": true,
+        "resourceId": 55,
+        "trainrunSectionIds": [101, 102]
       }
     ]
   }
 }
 ```
 
-Older JSON without `topology` remains valid. Flat `corridors` and older grouped records with `pathPoints` are expanded into direct segments when read; new writes group direct segments under `corridors[].corridorSegments`. Segments without `manual: true`, including legacy records with no origin marker, are treated as automatic. Runtime corridor groups are derived from the segment graph, trainrun ends and track counts, independently of segment origin. Trainrun transitions remain stored on their nodes and are not replaced by corridor geometry; corridor endpoints never synthesize transitions.
+Older JSON without `topology` remains valid. `corridors` (flat or nested) and older grouped records with `pathPoints` are expanded into direct segments when read; new writes store the flat `topology.corridorSegments`. Segments without `manual: true`, including legacy records with no origin marker, are treated as automatic. Runtime corridor groups are derived from the segment graph, trainrun ends and track counts, independently of segment origin. Trainrun transitions remain stored on their nodes and are not replaced by corridor geometry; corridor endpoints never synthesize transitions.
 
 ## POC interaction
 
