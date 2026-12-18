@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="210" viewBox="0 0 880 210" role="img" aria-labelledby="title description">
+  <title id="title">Bundle handle sketch</title>
+  <desc id="description">Reconstruction of the user's sketch: a small round pin is replaced with a rounded white handle spanning the height of the train bundle.</desc>
+  <rect width="880" height="210" fill="#ffffff"/>
+  <text x="35" y="34" font-family="sans-serif" font-size="18" fill="#222222">Before: small round pin</text>
+  <text x="465" y="34" font-family="sans-serif" font-size="18" fill="#222222">Requested: bundle-spanning handle</text>
+  <rect x="30" y="65" width="110" height="70" rx="8" fill="#ffffff" stroke="#333333" stroke-width="2"/>
+  <text x="85" y="106" text-anchor="middle" font-family="sans-serif" font-size="16">Node</text>
+  <path d="M140 80 H360 M140 100 H360 M140 120 H360" fill="none" stroke="#6b95b4" stroke-width="3"/>
+  <circle cx="150" cy="100" r="6" fill="#ffffff" stroke="#008a70" stroke-width="2"/>
+  <path d="M388 100 h36 m-9 -7 9 7 -9 7" fill="none" stroke="#555555" stroke-width="2"/>
+  <rect x="460" y="65" width="110" height="70" rx="8" fill="#ffffff" stroke="#333333" stroke-width="2"/>
+  <text x="515" y="106" text-anchor="middle" font-family="sans-serif" font-size="16">Node</text>
+  <path d="M570 80 H820 M570 100 H820 M570 120 H820" fill="none" stroke="#6b95b4" stroke-width="3"/>
+  <rect x="574" y="72" width="12" height="56" rx="6" fill="#ffffff" stroke="#008a70" stroke-width="2"/>
+  <text x="440" y="180" text-anchor="middle" font-family="sans-serif" font-size="15" fill="#444444">Schematic reconstruction, not the original screenshot</text>
+</svg>

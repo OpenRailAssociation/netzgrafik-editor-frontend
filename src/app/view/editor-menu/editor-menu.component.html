@@ -183,6 +183,34 @@
     </ng-container>
   </div>
 
+  <div class="CorridorEditor" [class.isStreckengrafikEditing]="isStreckengrafikEditing()">
+    <button
+      mode="icon"
+      class="ButtonCorridorEditor"
+      [class.CorridorEditing]="isCorridorEditing()"
+      [class.readonly]="isStreckengrafikEditing() || isAnalytics() || !getVariantIsWritable()"
+      [disabled]="isStreckengrafikEditing() || isAnalytics() || !getVariantIsWritable()"
+      (click)="onCorridorEditor()"
+      [title]="
+        isCorridorEditing()
+          ? 'Korridorsicht ausschalten; Ziehen auf einem Segment fügt einen DrawNode hinzu, Shift+Ziehen verschiebt Formpunkte, Esc löscht den ausgewählten Punkt'
+          : 'Korridormodus einschalten'
+      "
+      data-testid="corridor-editor-button"
+    >
+      <svg viewBox="0 0 32 32" width="27" height="27" aria-hidden="true">
+        <path
+          d="M5 25 C10 25 10 7 16 7 S22 25 27 25"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+        ></path>
+        <circle cx="10" cy="17" r="2.5" fill="currentColor"></circle>
+        <circle cx="22" cy="17" r="2.5" fill="currentColor"></circle>
+      </svg>
+    </button>
+  </div>
+
   <div class="MultiNodeMoving" [class.isStreckengrafikEditing]="isStreckengrafikEditing()">
     <ng-container *ngIf="!isMultiNodeMoving()">
       <button

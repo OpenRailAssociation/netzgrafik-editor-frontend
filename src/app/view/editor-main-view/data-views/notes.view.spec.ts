@@ -23,6 +23,10 @@ import {LevelOfDetailService} from "../../../services/ui/level.of.detail.service
 import {ViewportCullService} from "../../../services/ui/viewport.cull.service";
 import {PositionTransformationService} from "../../../services/util/position.transformation.service";
 import {AutoLayoutService} from "../../../services/util/auto-layout.service";
+import * as d3 from "d3";
+import {Vec2D} from "../../../utils/vec2D";
+import {EditorMode} from "../../editor-menu/editor-mode";
+import {NoteViewObject} from "./noteViewObject";
 
 describe("Notes-View", () => {
   let dataService: DataService;
@@ -149,6 +153,7 @@ describe("Notes-View", () => {
       undefined,
       positionTransformationService,
       autoLayoutService,
+      logService,
     );
 
     new EditorView(
@@ -179,5 +184,44 @@ describe("Notes-View", () => {
   it("NotesView.convertText", () => {
     const txt0 = NotesView.convertText("qwertz");
     expect(txt0).toBe("qwertz");
+  });
+
+  [EditorMode.NetzgrafikEditing, EditorMode.CorridorEditing].forEach((mode) => {
+    it(`moves notes smoothly and snaps on release in mode ${mode}`, () => {
+      const note = noteService.addNote(new Vec2D(0, 0));
+      const view = new NotesView(editorView);
+      editorView.editorMode = mode;
+      const grid = spyOn(editorView, "setDragGridVisible");
+      const outline = spyOn(editorView, "showDragSnapOutline");
+      spyOn(editorView.svgMouseController, "getCurrentMousePosition").and.callFake(
+        (event: MouseEvent) => new Vec2D(event.clientX, event.clientY),
+      );
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      document.body.appendChild(svg);
+      const element = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      svg.appendChild(element);
+      d3.select<SVGElement, NoteViewObject>(element).datum({key: "", note}).call(view.draggable);
+      try {
+        element.dispatchEvent(
+          new MouseEvent("mousedown", {bubbles: true, button: 0, view: window}),
+        );
+        window.dispatchEvent(
+          new MouseEvent("mousemove", {bubbles: true, clientX: 20, buttons: 1, view: window}),
+        );
+        expect(note.getPositionX()).toBe(20);
+        window.dispatchEvent(
+          new MouseEvent("mousemove", {bubbles: true, clientX: 50, buttons: 1, view: window}),
+        );
+        expect(note.getPositionX()).toBe(50);
+        expect(outline.calls.mostRecent().args[0]).toBe(64);
+        window.dispatchEvent(
+          new MouseEvent("mouseup", {bubbles: true, clientX: 50, button: 0, view: window}),
+        );
+        expect(note.getPositionX()).toBe(64);
+        expect(grid.calls.allArgs()).toEqual([[true], [false]]);
+      } finally {
+        svg.remove();
+      }
+    });
   });
 });

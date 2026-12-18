@@ -180,6 +180,24 @@
       }
     },
     "view": {
+      "editor-main-view": {
+        "corridor": {
+          "track-count-title": "Nombre maximal de voies sur le segment",
+          "drawnode-train-pin": "Faire glisser le repère pour détacher ou réattacher le train {$train}.",
+          "edit": {
+            "occupied": "Ce corridor est utilisé par des trains. Modifiez d'abord les parcours avant de changer ses extrémités ou de le supprimer."
+          },
+          "delete": {
+            "title": "Supprimer le corridor",
+            "confirm": "Supprimer les segments de corridor sélectionnés et toutes leurs sections de parcours de train ?",
+            "changed": "Le corridor a été modifié. Veuillez réessayer de le supprimer."
+          },
+          "reattach": {
+            "same-node": "Les deux extrémités d'un segment de corridor doivent être des nœuds différents.",
+            "target-exists": "Un corridor existe déjà sur la liaison cible. Sa géométrie et ses propriétés n'ont pas été modifiées."
+          }
+        }
+      },
       "card-grid": {
         "card": {
           "open": "Ouvrir"
@@ -401,6 +419,8 @@
         "display-nodes-without-visible-trainruns": "Afficher les nœuds sans trajets de train (visibles)",
         "display-nodes-with-only-stopping-trainruns": "Afficher les nœuds où les trains s'arrêtent",
         "display-nodes-full-name": "Afficher les noms complets des nœuds",
+        "display-drawnodes": "Afficher les DrawNodes",
+        "corridor-only": "Afficher uniquement les corridors et les nœuds",
         "notes": "Notes",
         "display-notes": "Afficher les notes",
         "reset-display-filter": "Réinitialiser l'affichage des filtres",

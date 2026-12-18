@@ -159,6 +159,19 @@ export class EditorMenuComponent implements OnInit, OnDestroy {
     return this.uiInteractionService.getEditorMode() === EditorMode.TopologyEditing;
   }
 
+  onCorridorEditor() {
+    const editorMode = this.uiInteractionService.getEditorMode();
+    this.uiInteractionService.setEditorMode(
+      editorMode === EditorMode.CorridorEditing
+        ? EditorMode.NetzgrafikEditing
+        : EditorMode.CorridorEditing,
+    );
+  }
+
+  isCorridorEditing(): boolean {
+    return this.uiInteractionService.getEditorMode() === EditorMode.CorridorEditing;
+  }
+
   onNoteEditor() {
     let editorMode = this.uiInteractionService.getEditorMode();
     if (editorMode === EditorMode.NoteEditing) {

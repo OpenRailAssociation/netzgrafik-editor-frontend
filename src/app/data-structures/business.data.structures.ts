@@ -6,6 +6,7 @@ import {
   ConnectionDto,
   OrderingAlgorithm,
   PathDto,
+  PointDto,
   PortDto,
   SectionRenderingStyle,
   TimeLockDto,
@@ -285,7 +286,10 @@ export interface MetadataDto {
 export interface ResourceDto {
   id: number; // unique identifier
   capacity: number; // maximal train allowed on the resource at time
+  trackCount?: TrackCount;
 }
+
+export type TrackCount = 1 | 2 | 4;
 
 /**
  * Represents the filter settings, which can be stored.
@@ -314,6 +318,8 @@ export interface FilterSettingDto {
   filterAllNonStopNodes: boolean; // flag to filter all only non-stop nodes (hide/show)
   displayNodesFullName: boolean; // flag to display the nodes full name instead of the short name
   filterNotes: boolean; // flag to filter notes (hide/show)
+  filterDrawNodes?: boolean; // flag to hide visual corridor DrawNodes
+  corridorOnly?: boolean; // show only corridor segments, nodes and optional DrawNodes
   timeDisplayPrecision: number; // display time precision : default 2 numbers -> 0.1, 0.05
   isTemporaryDisableFilteringOfItemsInView: boolean; // flag to disable temporally all filering (show all)
   temporaryEmptyAndNonStopFilteringSwitchedOff: boolean; // flag to disable temporally all filer empty or non-stop nodes (node) (show all)
@@ -324,6 +330,65 @@ export interface FilterSettingDto {
  */
 export interface FilterDataDto {
   filterSettings: FilterSettingDto[];
+}
+
+/** Segment-owned visual waypoint; it does not create an operational node or transition. */
+export interface CorridorDrawNodeDto extends PointDto {
+  /** Sections using this point; omitted legacy assignments apply to the segment's sections. */
+  trainrunSectionIds?: number[];
+  /** Unless false, newly associated sections are added during topology synchronization. */
+  shared?: boolean;
+  /** Keep an unassigned point during synchronization; defaults to shared !== false. */
+  retainWhenEmpty?: boolean;
+}
+
+/** A direct connection between two real nodes; endpoint order also orders the DrawNodes. */
+export interface CorridorSegmentDto {
+  sourceNodeId: number;
+  targetNodeId: number;
+  /** Retained for legacy or dangling endpoints; real-node positions need not be serialized. */
+  sourcePosition?: PointDto;
+  targetPosition?: PointDto;
+  drawNodes: CorridorDrawNodeDto[];
+  /** A manually created or edited segment may remain without trainrun sections. */
+  manual?: boolean;
+  /** References the segment's track resource, independently of operational capacity. */
+  resourceId?: number;
+  /** Derived at runtime; accepted from older files but not serialized. */
+  trainrunSectionIds?: number[];
+}
+
+export interface CorridorPathDto extends CorridorSegmentDto {
+  /** Always set in the editor: resolved from the node centers when loading. */
+  sourcePosition: PointDto;
+  targetPosition: PointDto;
+  /** Legacy grouped-path data, also used temporarily for routing. */
+  pathPoints?: CorridorPathPointDto[];
+}
+
+/** Legacy grouped format; corridors are derived at runtime and no longer serialized. */
+export interface CorridorDto {
+  corridorSegments: CorridorSegmentDto[];
+}
+
+export interface CorridorPathPointDto {
+  position: PointDto;
+  nodeId?: number;
+  trainrunSectionIds?: number[];
+  shared?: boolean;
+  retainWhenEmpty?: boolean;
+}
+
+export interface TopologyDto {
+  corridorSegments: CorridorSegmentDto[];
+}
+
+export interface CorridorSegmentTopologyDto {
+  corridorSegments: CorridorPathDto[];
+}
+
+export interface LegacyTopologyDto {
+  corridors: (CorridorPathDto | CorridorDto)[];
 }
 
 /**
@@ -339,6 +404,7 @@ export interface NetzgrafikDto {
   labels: LabelDto[]; // list of all labels - DB table (filterable labels)
   labelGroups: LabelGroupDto[]; // list of all label groups - DB table (filterable groups)
   filterData: FilterDataDto; // reference to the filter settings (predefined filters)
+  topology?: TopologyDto; // legacy files may contain LegacyTopologyDto and are read as such
 }
 
 /**
@@ -361,6 +427,9 @@ export const EMPTY_NETZGRAFIK_DTO: NetzgrafikDto = {
   freeFloatingTexts: [],
   filterData: {
     filterSettings: [],
+  },
+  topology: {
+    corridorSegments: [],
   },
 };
 

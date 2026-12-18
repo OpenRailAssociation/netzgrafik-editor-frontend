@@ -148,6 +148,7 @@ describe("3d.Utils.tests", () => {
       undefined,
       positionTransformationService,
       autoLayoutService,
+      logService,
     );
 
     new EditorView(
