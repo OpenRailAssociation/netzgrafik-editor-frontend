@@ -488,7 +488,7 @@ export class TrainrunSectionTimesService {
   }
 
   onTravelTimeChanged() {
-    this.onDirectTravelTimeChanged(leftToRightStructureKeys);
+    this.onDirectTravelTimeChanged(leftToRightStructureKeys, false);
   }
 
   onBottomTravelTimeButtonPlus() {
@@ -512,55 +512,74 @@ export class TrainrunSectionTimesService {
   }
 
   onBottomTravelTimeChanged() {
-    this.onDirectTravelTimeChanged(rightToLeftStructureKeys);
+    this.onDirectTravelTimeChanged(rightToLeftStructureKeys, true);
   }
 
-  private onDirectTravelTimeChanged(keys: LeftAndRightStructureKeys) {
+  /**
+   * Propagates a directly edited travel time (travelTime for a forward edit,
+   * bottomTravelTime for a reverse edit).
+   *
+   * The anchored node keeps its times while the opposite node is recomputed
+   * via the travel time: a forward edit anchors the tail departure, a reverse
+   * edit anchors the head arrival. Only a locked opposite node re-anchors the
+   * edit on the other side; node locks on the anchored side do not block the
+   * edit. The two-locks warning is only shown when the travel time itself is
+   * locked as well.
+   */
+  private onDirectTravelTimeChanged(keys: LeftAndRightStructureKeys, reverseEdit: boolean) {
     this.showWarningTwoLocks = false;
     this.roundAllTimes();
     this.removeOffsetAndBackTransformTimeStructure();
 
     this.normalizeDirectTravelTime(keys.travelTime);
 
-    if (this.symmetryStructure.leftSymmetry && this.symmetryStructure.rightSymmetry) {
+    const tailSymmetry = this.symmetryStructure[keys.tailSymmetry];
+    const headSymmetry = this.symmetryStructure[keys.headSymmetry];
+    if (tailSymmetry && headSymmetry) {
       this.timeStructure[keys.reverseTravelTime] = this.timeStructure[keys.travelTime];
     }
 
-    if (!this.lockStructure[keys.headLock]) {
+    const headLock = this.lockStructure[keys.headLock];
+    const tailLock = this.lockStructure[keys.tailLock];
+    const oppositeNodeLocked = reverseEdit ? tailLock && !headLock : headLock && !tailLock;
+
+    if (reverseEdit === oppositeNodeLocked) {
       this.timeStructure[keys.headArrivalTime] = this.mod60ToDisplayPrecision(
         this.timeStructure[keys.tailDepartureTime] + this.timeStructure[keys.travelTime],
       );
-      if (this.symmetryStructure[keys.headSymmetry]) {
-        this.timeStructure[keys.headDepartureTime] = TrainrunsectionHelper.getSymmetricTime(
-          this.timeStructure[keys.headArrivalTime],
-        );
-      }
-      if (!this.lockStructure[keys.tailLock]) {
-        this.timeStructure[keys.tailArrivalTime] = this.mod60ToDisplayPrecision(
-          this.timeStructure[keys.headDepartureTime] + this.timeStructure[keys.reverseTravelTime],
-        );
-      } else if (!this.lockStructure.travelTimeLock) {
-        this.updateTravelTimeMinutes(
-          keys.reverseTravelTime,
-          this.timeStructure[keys.tailArrivalTime] - this.timeStructure[keys.headDepartureTime],
-        );
-      } else {
-        this.showWarningTwoLocks = true;
-      }
-    } else if (!this.lockStructure[keys.tailLock]) {
+    } else {
       this.timeStructure[keys.tailDepartureTime] = this.mod60ToDisplayPrecision(
         this.timeStructure[keys.headArrivalTime] - this.timeStructure[keys.travelTime],
       );
-      if (this.symmetryStructure[keys.tailSymmetry]) {
-        this.timeStructure[keys.tailArrivalTime] = TrainrunsectionHelper.getSymmetricTime(
-          this.timeStructure[keys.tailDepartureTime],
-        );
-        this.updateTravelTimeMinutes(
-          keys.reverseTravelTime,
-          this.timeStructure[keys.tailArrivalTime] - this.timeStructure[keys.headDepartureTime],
-        );
-      }
+    }
+
+    if (tailSymmetry) {
+      this.timeStructure[keys.tailArrivalTime] = TrainrunsectionHelper.getSymmetricTime(
+        this.timeStructure[keys.tailDepartureTime],
+      );
+    }
+    if (headSymmetry) {
+      this.timeStructure[keys.headDepartureTime] = TrainrunsectionHelper.getSymmetricTime(
+        this.timeStructure[keys.headArrivalTime],
+      );
+    }
+
+    if (tailSymmetry && headSymmetry) {
+      this.updateTravelTimeMinutes(
+        keys.reverseTravelTime,
+        this.timeStructure[keys.tailArrivalTime] - this.timeStructure[keys.headDepartureTime],
+      );
+    } else if (tailSymmetry) {
+      this.timeStructure[keys.headDepartureTime] = this.mod60ToDisplayPrecision(
+        this.timeStructure[keys.tailArrivalTime] - this.timeStructure[keys.reverseTravelTime],
+      );
     } else {
+      this.timeStructure[keys.tailArrivalTime] = this.mod60ToDisplayPrecision(
+        this.timeStructure[keys.headDepartureTime] + this.timeStructure[keys.reverseTravelTime],
+      );
+    }
+
+    if (this.lockStructure.travelTimeLock && (headLock || tailLock)) {
       this.showWarningTwoLocks = true;
     }
 
@@ -631,9 +650,9 @@ export class TrainrunSectionTimesService {
     // propagate time starting from the asymmetric side towards the symmetric
     // side.
     if (rightSymmetry) {
-      this.onDirectTravelTimeChanged(leftToRightStructureKeys);
+      this.onDirectTravelTimeChanged(leftToRightStructureKeys, false);
     } else {
-      this.onDirectTravelTimeChanged(rightToLeftStructureKeys);
+      this.onDirectTravelTimeChanged(rightToLeftStructureKeys, true);
     }
 
     TrainrunSectionValidator.validateOneSection(leftSection.trainrunSection);
