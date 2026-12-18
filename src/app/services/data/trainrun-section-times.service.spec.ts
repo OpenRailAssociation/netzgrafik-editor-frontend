@@ -594,6 +594,64 @@ describe("TrainrunSectionTimesService", () => {
       expect((symmetricTimes.leftArrivalTime + symmetricTimes.leftDepartureTime) % 60).toBe(0);
       expect((symmetricTimes.rightArrivalTime + symmetricTimes.rightDepartureTime) % 60).toBe(0);
     });
+
+    it("keeps automatic travel-time changes continuous from 60 to 59", () => {
+      const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+      trainrunSectionTimesService.setTrainrunSection(ts);
+      trainrunSectionTimesService.getTimeStructure().travelTime = 60;
+      trainrunSectionTimesService.onTravelTimeChanged();
+      const before = {...trainrunSectionTimesService.getTimeStructure()};
+      Object.assign(trainrunSectionTimesService.getLockStructure(), {
+        rightLock: true,
+        travelTimeLock: false,
+      });
+      trainrunSectionTimesService.updateTrainrunSectionTimeLock();
+
+      trainrunSectionTimesService.getTimeStructure().leftDepartureTime = 13;
+      trainrunSectionTimesService.onNodeLeftDepartureTimeChanged();
+      trainrunSectionTimesService.setTrainrunSection(ts);
+
+      expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
+        ...before,
+        leftDepartureTime: 13,
+        leftArrivalTime: 47,
+        travelTime: 59,
+        bottomTravelTime: 59,
+      });
+
+      const symmetricTimes = trainrunSectionTimesService.getTimeStructure();
+      expect((symmetricTimes.leftArrivalTime + symmetricTimes.leftDepartureTime) % 60).toBe(0);
+      expect((symmetricTimes.rightArrivalTime + symmetricTimes.rightDepartureTime) % 60).toBe(0);
+    });
+
+    it("keeps automatic travel-time changes continuous from 130 to 127", () => {
+      const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+      trainrunSectionTimesService.setTrainrunSection(ts);
+      trainrunSectionTimesService.getTimeStructure().travelTime = 130;
+      trainrunSectionTimesService.onTravelTimeChanged();
+      const before = {...trainrunSectionTimesService.getTimeStructure()};
+      Object.assign(trainrunSectionTimesService.getLockStructure(), {
+        rightLock: true,
+        travelTimeLock: false,
+      });
+      trainrunSectionTimesService.updateTrainrunSectionTimeLock();
+
+      trainrunSectionTimesService.getTimeStructure().leftDepartureTime = 15;
+      trainrunSectionTimesService.onNodeLeftDepartureTimeChanged();
+      trainrunSectionTimesService.setTrainrunSection(ts);
+
+      expect(trainrunSectionTimesService.getTimeStructure()).toEqual({
+        ...before,
+        leftDepartureTime: 15,
+        leftArrivalTime: 45,
+        travelTime: 127,
+        bottomTravelTime: 127,
+      });
+
+      const symmetricTimes = trainrunSectionTimesService.getTimeStructure();
+      expect((symmetricTimes.leftArrivalTime + symmetricTimes.leftDepartureTime) % 60).toBe(0);
+      expect((symmetricTimes.rightArrivalTime + symmetricTimes.rightDepartureTime) % 60).toBe(0);
+    });
   });
 
   describe("update with travel time > 60", () => {

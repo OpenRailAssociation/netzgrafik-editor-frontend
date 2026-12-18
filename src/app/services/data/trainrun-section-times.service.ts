@@ -259,9 +259,18 @@ export class TrainrunSectionTimesService {
   }
 
   private updateTravelTimeMinutes(key: "travelTime" | "bottomTravelTime", minutes: number) {
-    const extraHour = this.timeStructure[key] - (this.timeStructure[key] % 60);
-    this.timeStructure[key] = this.mod60ToDisplayPrecision(minutes);
-    this.timeStructure[key] += extraHour;
+    const oldMinutes = this.timeStructure[key];
+    const delta = this.mod60ToDisplayPrecision(minutes) - this.mod60ToDisplayPrecision(oldMinutes);
+    // Wrap delta to [-30, 30] to avoid jumps when crossing the 0/60 boundary
+    const wrappedDelta = delta > 30 ? delta - 60 : delta < -30 ? delta + 60 : delta;
+    let finalMinutes = oldMinutes + wrappedDelta;
+    if (finalMinutes < this.getMinimumTravelTime()) {
+      finalMinutes = Math.max(
+        this.getMinimumTravelTime(),
+        this.mod60ToDisplayPrecision(finalMinutes),
+      );
+    }
+    this.timeStructure[key] = finalMinutes;
   }
 
   private onNodeTailDepartureTimeChanged(keys: LeftAndRightStructureKeys) {
