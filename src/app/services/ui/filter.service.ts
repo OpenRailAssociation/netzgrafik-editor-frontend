@@ -269,6 +269,15 @@ export class FilterService implements OnDestroy {
     return this.activeFilterSetting.filterDrawNodes;
   }
 
+  setCorridorOnly(enabled: boolean) {
+    this.activeFilterSetting.corridorOnly = enabled;
+    this.filterChanged();
+  }
+
+  isCorridorOnlyEnabled(): boolean {
+    return this.activeFilterSetting.corridorOnly;
+  }
+
   isFilteringAllEmptyNodes(): boolean {
     return this.activeFilterSetting.filterAllEmptyNodes;
   }

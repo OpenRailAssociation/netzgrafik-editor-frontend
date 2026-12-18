@@ -420,6 +420,7 @@
         "display-nodes-with-only-stopping-trainruns": "Display nodes with only stopping trainruns",
         "display-nodes-full-name": "Display node full names",
         "display-drawnodes": "Show DrawNodes",
+        "corridor-only": "Show only corridors and nodes",
         "notes": "Notes",
         "display-notes": "Display notes",
         "reset-display-filter": "Reset display filter",

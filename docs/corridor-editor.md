@@ -1,6 +1,6 @@
 # Corridor editor: requirements
 
-> This is the agreed target, not a production release of the POC.
+> This is a working requirements document, not a production release of the POC or an agreement by all #1147 participants. Current uncommitted changes include an unfinished corridor-only filter; its focused test has failed.
 > [Visual overview](./corridor-editor-overview.md) · [Data model](./corridor-editor-data-model.md) · [Implementation roadmap](./corridor-editor-implementation.md) · [Routing and UX sketches](./corridor-editor-routing-ux.md) · [POC](./corridor-editor-poc.md)
 
 ## 1. Goal and scope
@@ -59,7 +59,7 @@ The following describes the **target invariants**, not a guarantee that every ex
 | `drawNodes`                                  | Geometry; endpoints are derived from the Node centers and not stored (only dangling ends keep `sourcePosition`/`targetPosition`). Each ordered DrawNode has coordinates and optional Section assignments and `shared` flag, without persistent Node IDs, business ports or stops. |
 | `manual`                                     | `true` marks manually created or edited geometry that survives without trains. Absent or false denotes automatic origin.                                                                                                                                                          |
 | `resourceId`                                 | Refers to the segment's own Resource in the root `resources` array. The DTO field is optional for older files.                                                                                                                                                                    |
-| `trainrunSectionIds`                         | IDs of Sections on this segment; the target is complete and duplicate-free, or `[]` for no trains. Optional for older files.                                                                                                                                                      |
+| `trainrunSectionIds`                         | Segment-level IDs are derived from the Node pair internally and omitted by current working-tree serialization. DrawNode-level IDs specify the Sections using that point.                                                                                                          |
 | `ResourceDto`                                | `trackCount` is 1, 2 or 4; `capacity` is a separate business property. Segment resources must be independent.                                                                                                                                                                     |
 | `CorridorSegmentTopologyDto`                 | Internal flat segment collection used by editing operations; same shape as the serialized list.                                                                                                                                                                                   |
 | `CorridorPathDto.pathPoints`                 | Legacy grouped path, also used temporarily for routing. Legacy files are expanded to direct segments, not kept as a second authoritative geometry.                                                                                                                                |
@@ -67,8 +67,7 @@ The following describes the **target invariants**, not a guarantee that every ex
 
 ```mermaid
 erDiagram
-    TOPOLOGY ||--o{ CORRIDOR : contains
-    CORRIDOR ||--|{ CORRIDOR_SEGMENT : "contains ordered"
+    TOPOLOGY ||--o{ CORRIDOR_SEGMENT : contains
     NODE ||--o{ CORRIDOR_SEGMENT : "source"
     NODE ||--o{ CORRIDOR_SEGMENT : "target"
     CORRIDOR_SEGMENT ||--o{ DRAW_NODE_POINT : "contains ordered"
@@ -96,16 +95,14 @@ This is an excerpt, **not** a complete network file. Section IDs must reference 
         "targetNodeId": 15,
         "drawNodes": [{"x": 220, "y": 40, "trainrunSectionIds": [101], "shared": false}],
         "manual": true,
-        "resourceId": 55,
-        "trainrunSectionIds": [101, 102]
+        "resourceId": 55
       },
       {
         "sourceNodeId": 15,
         "targetNodeId": 20,
         "drawNodes": [],
         "manual": true,
-        "resourceId": 56,
-        "trainrunSectionIds": [103, 104]
+        "resourceId": 56
       }
     ]
   }
@@ -144,7 +141,7 @@ Train starts/ends at B:                     Branch at B:
 
 | ID  | Requirement                                                                                                                                             |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| B1  | Every direct segment references its **own** Resource and stores its `trainrunSectionIds`; a segment without trains has an empty list.                   |
+| B1  | Every direct segment references its **own** Resource; its Sections are derived from its Node pair rather than stored on the segment.                    |
 | B2  | Valid track counts are `1`, `2`, `4`; new or migrated segments default to `2`. Explicitly invalid saved values must be reported, not silently replaced. |
 | B3  | `trackCount` is the number of physical tracks, not `capacity` or a train occupancy calculation.                                                         |
 | B4  | A split copies the track count to both independently editable segment resources.                                                                        |
@@ -162,10 +159,10 @@ Train starts/ends at B:                     Branch at B:
 | C5  | Moving a real Node adjusts geometry from the drag's initial state, treating horizontal and vertical displacement separately. With the Corridor selected, DrawNodes in the segment move together; otherwise only the grabbed DrawNode moves.                                                                                                                                                                                                                                                                               |
 | C6  | Inserting a real Node splits geometry and affected business Sections. Inserting or deleting a DrawNode alone never creates or deletes a business stop or Section.                                                                                                                                                                                                                                                                                                                                                         |
 | C7  | Dragging a train line more than 32 screen pixels previews a new individual DrawNode and route. Returning within the threshold removes the preview; releasing outside creates the point or merges it according to C9. A Section can also attach to an existing point on the same segment. A click still selects the train and a subsequent click opens its existing detail view.                                                                                                                                           |
-| C8  | Hover highlights a DrawNode and reveals one white, train-coloured pin per assigned Section; a selected train's pin uses the edit colour and a hovered pin grows. Dragging a pin previews that train's route while the original point remains visible. Releasing inside leaves its assignment unchanged; releasing outside detaches it or reattaches it to another point on the same segment. Only the completed detachment of the last Section removes the empty point.                                                   |
+| C8  | Hover reveals pins for visible assigned Sections. Dragging a pin previews detachment or reattachment on the same segment; the original point remains visible during the drag. After the last Section is detached, the point is retained or removed according to `retainWhenEmpty`, defaulting to `shared !== false`.                                                                                                                                                                                                      |
 | C9  | Moving or drawing a DrawNode previews a merge with a DrawNode on the same real segment when their occupied grid cells overlap or are directly adjacent above, below, left or right, including for multi-cell DrawNodes. Diagonal-only contact does not qualify. A dotted outline surrounds both unchanged points; dragging apart cancels it. Releasing commits one DrawNode with the combined assignments, movable as one object and undoable. Hover and Delete remove a point only when no train or Section is selected. |
-| C10 | Legacy DrawNodes without assignments apply to the segment's Sections. Shared points accept newly added Sections; individual points do not. Automatic synchronization preserves empty shared geometry, unlike explicit removal of its final train.                                                                                                                                                                                                                                                                         |
-| C11 | DrawNodes without an assigned train are displayed and editable in Corridor mode, but not in the normal network editor. In both modes their semi-transparent areas are behind train paths, while their hover pins remain above.                                                                                                                                                                                                                                                                                            |
+| C10 | Legacy DrawNodes without assignments apply to the segment's Sections. Shared points accept newly added Sections; previously excluded Sections remain excluded. `retainWhenEmpty` controls the lifetime of an unassigned point and defaults to `shared !== false`.                                                                                                                                                                                                                                                         |
+| C11 | In the current working tree, DrawNodes remain visible independently of the train filter, including points without assigned trains. Moving or deleting one affects all assigned trains, including filtered trains. The separate DrawNode display filter can hide the points without changing their routes.                                                                                                                                                                                                                 |
 
 ### D. Display and interaction
 
@@ -177,7 +174,7 @@ Train starts/ends at B:                     Branch at B:
 | D4  | Each control group is at most **64 SVG coordinate units** long. On segments with TrainrunSections, buttons are horizontal or vertical, never diagonally rotated, and aligned with the actual drawn corridor lane.                                                                                                                                                                                                                                                                                                                                                                     |
 | D5  | On a segment **without** TrainrunSections, buttons are centered on and rotated with the local line. If space is insufficient, avoid overlaps and keep the fallback position clearly attributable.                                                                                                                                                                                                                                                                                                                                                                                     |
 | D6  | Read-only mode blocks changes. Click and keyboard use must not accidentally drag a Corridor or select a Node.                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| D7  | Corridor mode renders the normal TrainrunSection view on corridor routes, including frequency patterns, colors and names according to the normal editor's filters and level of detail. Arrival, departure and travel times and their backgrounds are hidden. Semi-transparent corridor bands are drawn above the view. It adds no duplicate train graphics, and TrainrunSections do not intercept pointer events.                                                                                                                                                                     |
+| D7  | Corridor mode renders the normal TrainrunSection view on corridor routes, including frequency patterns, colors and names according to the normal editor's filters and level of detail. Arrival, departure and travel times and their backgrounds are hidden. Semi-transparent corridor bands are drawn behind the view. It adds no duplicate train graphics, and TrainrunSections do not intercept pointer events.                                                                                                                                                                    |
 | D8  | Real business transitions remain distinguishable from virtual DrawNode transitions. An empty Corridor's transition handle is not a stop/non-stop toggle.                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | D9  | Show stop semicircles as when arrival and departure times are filtered out, using the normal TrainrunSection renderer and level of detail. Direction arrows follow the normal filters and level of detail. The same routed path continues through virtual DrawNodes.                                                                                                                                                                                                                                                                                                                  |
 | D10 | Corridor bands use their normal semi-transparent appearance at rest, including immediately after entering Corridor mode. While creating or dragging a DrawNode, keep the affected segment at its normal brightness and dim unrelated segments and trains to 25% of their normal opacity; restore the normal view when the gesture ends.                                                                                                                                                                                                                                               |
@@ -214,19 +211,19 @@ Hovered empty segment:      [Node] ╱ [1 2 4] ╱ [Node]  (rotated with line)
 
 This comparison does not modify the GitHub issue.
 
-| Issue topic                                                             | Decision / clarification needed                                                                                                                 |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Virtual DrawNode without stops, transfers or times                      | Retain the invariant and distinguish routing geometry from train topology.                                                                      |
-| Four-sided ports, ordering, routing and rendering                       | Reuse Node-compatible rules. Verify the proposed 32×32 and 16 px SectionHand against the POC rather than assuming equivalence.                  |
-| Individual-train geometry or removing one Section from a DrawNode       | Segment-owned DrawNodes carry Section assignments; one Section can bypass a point without a second authoritative geometry store.                |
-| DrawNode only with a train / automatic deletion                         | Manual shared geometry may exist without trains; explicit removal of the final train deletes its DrawNode.                                      |
-| `BaseNode`, DrawNode IDs, saved ports/transitions, `intermediateElbows` | Proposal, not a decision. Agree ownership, identity, migration and lifetime first.                                                              |
-| Candidates, individual DrawHandle, #1334 / #1545                        | Direct line dragging and per-train pins are supported; the issue's separate candidate and handle designs are not implied.                       |
-| Section names, times and collapsed stops                                | Reuse the normal view; hide arrival, departure and travel times in Corridor mode.                                                               |
-| Copy/duplicate                                                          | Resolve the issue's contradiction between not copying DrawNodes and copying trains with elbows; preserve shared segment geometry and resources. |
-| Selection, deletion and reattachment                                    | Distinguish virtual geometry from business Sections. DrawNode deletion alone must not cascade to Sections.                                      |
-| Import/export, layout and scaling                                       | Specify compatibility, migration, copy/paste, undo and treatment of shared geometry.                                                            |
-| Resources and `trackCount`                                              | Add segment ownership, values 1/2/4, Section assignments, split/merge rules and separation from `capacity`.                                     |
+| Issue topic                                                                | Decision / clarification needed                                                                                                                 |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Virtual DrawNode without stops, transfers or times                         | Retain the invariant and distinguish routing geometry from train topology.                                                                      |
+| Four-sided ports, ordering, routing and rendering                          | Reuse Node-compatible rules. Verify the proposed 32×32 and 16 px SectionHand against the POC rather than assuming equivalence.                  |
+| Individual-train geometry or removing one Section from a DrawNode          | Segment-owned DrawNodes carry Section assignments; one Section can bypass a point without a second authoritative geometry store.                |
+| DrawNode only with a train / automatic deletion                            | Planned geometry may exist without trains; `retainWhenEmpty` controls whether an unassigned point remains.                                      |
+| `BaseNode`, DrawNode IDs, saved ports/transitions, `intermediateDrawNodes` | Proposal, not a decision. Agree ownership, identity, migration and lifetime first.                                                              |
+| Candidates, individual DrawHandle, #1334 / #1545                           | Direct line dragging and per-train pins are supported; the issue's separate candidate and handle designs are not implied.                       |
+| Section names, times and collapsed stops                                   | Reuse the normal view; hide arrival, departure and travel times in Corridor mode.                                                               |
+| Copy/duplicate                                                             | Resolve the issue's contradiction between not copying DrawNodes and copying trains with elbows; preserve shared segment geometry and resources. |
+| Selection, deletion and reattachment                                       | Distinguish virtual geometry from business Sections. DrawNode deletion alone must not cascade to Sections.                                      |
+| Import/export, layout and scaling                                          | Specify compatibility, migration, copy/paste, undo and treatment of shared geometry.                                                            |
+| Resources and `trackCount`                                                 | Add segment ownership, values 1/2/4, Section assignments, split/merge rules and separation from `capacity`.                                     |
 
 Proposed issue guardrail: “DrawNodes are reusable routing geometry without business stops. Support shared segment geometry, including segments without trains, assignments of multiple TrainrunSections and lossless migration; do not require a second authoritative per-train geometry.”
 

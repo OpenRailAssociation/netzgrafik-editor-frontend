@@ -18,14 +18,14 @@ Geometry:      [Node A] ═════ ◇ D1 ═════ ◇ D2 ═══�
 
 The drawing is symbolic, not a prescribed crossing or spacing. A segment may contain **no trains**. Stored DrawNode order follows stored endpoints, not travel direction; a train in the opposite direction traverses the points in reverse.
 
-| Component       | Business responsibility                                                                           | Drawing responsibility                                                      |
-| --------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Real Node       | Operational point with saved ports, business transitions and optional stops.                      | Segment and Section endpoint; routing respects the visible connection side. |
-| CorridorSegment | Undirected Node pair with segment-owned geometry, Section assignments and its own track Resource. | Ordered intermediate points; each Section uses its assigned subset.         |
-| DrawNode        | Geometry point within a segment, not a business Node.                                             | Four-sided virtual routing node with temporary ports and transitions.       |
-| TrainrunSection | Business section between real Nodes, including train and time data.                               | One continuous visual path assembled from routed segment points.            |
-| Section router  | Existing connection and transition rules.                                                         | Routes links between real/virtual nodes and through DrawNodes.              |
-| Corridor view   | Interaction with the shared path.                                                                 | Derives groups, bands, handles, buttons and temporary routing assignments.  |
+| Component       | Business responsibility                                                                                               | Drawing responsibility                                                      |
+| --------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Real Node       | Operational point with saved ports, business transitions and optional stops.                                          | Segment and Section endpoint; routing respects the visible connection side. |
+| CorridorSegment | Undirected Node pair with segment-owned geometry and its own track Resource. Sections are derived from the Node pair. | Ordered intermediate points; each Section uses its assigned subset.         |
+| DrawNode        | Geometry point within a segment, not a business Node.                                                                 | Four-sided virtual routing node with temporary ports and transitions.       |
+| TrainrunSection | Business section between real Nodes, including train and time data.                                                   | One continuous visual path assembled from routed segment points.            |
+| Section router  | Existing connection and transition rules.                                                                             | Routes links between real/virtual nodes and through DrawNodes.              |
+| Corridor view   | Interaction with the shared path.                                                                                     | Derives groups, bands, handles, buttons and temporary routing assignments.  |
 
 Virtual ports and transitions are **layout only**: they do not save business Sections or transitions, or change stops or times. Topology edits involving real Nodes still follow business split/merge rules.
 
@@ -62,14 +62,14 @@ Entry and exit can use any side; neighboring geometry and router rules determine
 
 ## Interactions
 
-In the normal editor, drag a train line to create an individual point or join an existing point on the same segment. Hover a DrawNode to reveal white, train-coloured pins; the selected train's pin uses the edit colour. Drag a pin away to detach that train or onto another point to reattach it. In both modes corridor bands and DrawNode areas are behind train lines, pins above them; trainless points appear only in Corridor mode. A display filter hides DrawNodes without changing routes.
+In the normal editor, drag a train line to create an individual point or join an existing point on the same segment. Hover a DrawNode to reveal white, train-coloured pins for visible trains; the selected train's pin uses the edit colour. Drag a pin away to detach that train or onto another point to reattach it. In the current working tree, points remain visible independently of the train filter, including trainless points; moving or deleting a point affects all assigned Sections. A separate display filter hides DrawNodes without changing routes.
 
 DrawNode areas and the red, gray and yellow track-count bands use darker, subdued colours in dark themes while retaining the existing light-theme colours.
 In corridor mode, a thin outline distinguishes each DrawNode from the corridor band; it is absent in the normal editor.
 
 Line and corridor-body drags show a new point only after moving more than 32 screen pixels from the start. Returning within that radius removes the new-point preview; releasing there creates no point. The 32-pixel threshold does not apply when detaching or reattaching a train at an existing DrawNode.
 
-Hover highlights the DrawNode's border and reveals its train pins; a hovered pin grows. Dragging the area moves the DrawNode, while dragging a pin previews that train's route. The original DrawNode remains visible throughout the drag, even if its last train is temporarily outside. Releasing inside leaves its assignment unchanged; releasing outside removes the assignment, deleting the point if no trains remain.
+Hover highlights the DrawNode's border and reveals its train pins; a hovered pin grows. Dragging the area moves the DrawNode, while dragging a pin previews that train's route. The original DrawNode remains visible throughout the drag, even if its last train is temporarily outside. Releasing inside leaves its assignment unchanged; releasing outside removes the assignment. If no trains remain, `retainWhenEmpty` determines whether the point is kept.
 
 Hover also reveals a move handle below left and a conversion button below right, behind the
 three-pixel hover outline. Clicking the

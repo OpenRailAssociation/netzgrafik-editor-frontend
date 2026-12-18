@@ -123,7 +123,7 @@ describe("ResourceService", () => {
     ).toEqual([...allNodeResourceIds, ...corridorIds].sort((a, b) => a - b));
   });
 
-  it("creates independent two-track resources and assigns every section to a corridor segment", () => {
+  it("creates independent resources without serializing derived segment section IDs", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const dto = dataService.getNetzgrafikDto();
     const segments = dto.topology.corridorSegments;
@@ -133,6 +133,10 @@ describe("ResourceService", () => {
       expect(dto.resources.find((resource) => resource.id === segment.resourceId)?.trackCount).toBe(
         2,
       );
+      expect(segment.trainrunSectionIds).toBeUndefined();
+    });
+    dataService.loadNetzgrafikDto(dto);
+    dataService.getTopologyData().corridorSegments.forEach((segment) => {
       expect(segment.trainrunSectionIds).toEqual(
         dto.trainrunSections
           .filter(
@@ -146,9 +150,6 @@ describe("ResourceService", () => {
           .sort((a, b) => a - b),
       );
     });
-    expect(segments.flatMap((segment) => segment.trainrunSectionIds).sort((a, b) => a - b)).toEqual(
-      dto.trainrunSections.map((section) => section.id).sort((a, b) => a - b),
-    );
   });
 
   it("persists a changed track count without changing another corridor segment", () => {

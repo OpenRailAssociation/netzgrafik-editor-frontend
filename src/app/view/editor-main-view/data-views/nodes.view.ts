@@ -33,7 +33,6 @@ export class NodesView {
   nodeGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   draggable: d3.DragBehavior<SVGElement, NodeViewObject, unknown>;
   dragDomObj: SVGElement | null = null;
-  private blockedMultiDrag = false;
 
   // Cache to prevent re-mesuring words that have been already computed.
   private textWidthCache = new Map<string, number>();
@@ -61,10 +60,6 @@ export class NodesView {
   }
 
   onNodeDragStart(event: NodeDragEvent, _node: Node) {
-    this.blockedMultiDrag =
-      this.editorView.editorMode === EditorMode.MultiNodeMoving &&
-      !this.editorView.corridorView.canMoveSelectedDrawNodes();
-    if (this.blockedMultiDrag) return;
     D3Utils.enableFastRenderingUpdate();
     this.editorView.setDragGridVisible(true);
     this.editorView.corridorView.startNodeDrag();
@@ -87,7 +82,6 @@ export class NodesView {
   }
 
   onNodeDragged(event: NodeDragEvent, node: Node) {
-    if (this.blockedMultiDrag) return;
     this.editorView.enableElementDragging();
     this.doDrag(event, node.getId());
     const position = NodeService.alginNodeToRaster(
@@ -103,10 +97,6 @@ export class NodesView {
   }
 
   onNodeDragEnd(event: NodeDragEvent, node: Node) {
-    if (this.blockedMultiDrag) {
-      this.blockedMultiDrag = false;
-      return;
-    }
     D3Utils.disableFastRenderingUpdate();
     this.editorView.setDragGridVisible(false);
 

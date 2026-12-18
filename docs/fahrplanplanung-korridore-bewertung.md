@@ -67,7 +67,7 @@ Vor einer späteren Aktivierung sollte die Funktion als **explizite Fahrplanakti
 
 ## 5. Bezug zu #1147
 
-[#1147](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/issues/1147) untersucht virtuelle DrawNodes, um Zuglinien ohne zusätzlichen betrieblichen Halt zu gestalten. Die Kommentare sind Entwürfe: Ein Beispiel führt separate `elbows[]` auf und skizziert mögliche `intermediateElbows[]`-Referenzen in TrainrunSections. Der Kommentar fragt selbst, ob diese Referenzen nötig sind. Die vollständigen DrawNodes werden in diesem Beispiel nicht in die Section eingebettet.
+[#1147](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/issues/1147) untersucht virtuelle DrawNodes, um Zuglinien ohne zusätzlichen betrieblichen Halt zu gestalten. Die Kommentare sind Entwürfe: Ein Beispiel führt separate `drawNodes[]` auf und skizziert mögliche `intermediateDrawNodes[]`-Referenzen in TrainrunSections. Der Kommentar fragt selbst, ob diese Referenzen nötig sind. Die vollständigen DrawNodes werden in diesem Beispiel nicht in die Section eingebettet.
 
 | Frage                              | #1147 und Kommentar                                                                                             | Einordnung für diesen Ansatz                                                                                                  |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |

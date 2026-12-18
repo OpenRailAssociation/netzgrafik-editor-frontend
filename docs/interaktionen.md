@@ -49,6 +49,9 @@ Tabellenzeilen. **Ziehen** bedeutet: linke Maustaste gedrückt halten, bewegen u
 ![DrawNodes erstellen, bewegen, lösen, umwandeln und löschen](interactions-images/drawnodes.svg)
 
 Ein DrawNode verändert zunächst nur die Darstellung; er ist kein betrieblicher Knoten.
+Im aktuellen Arbeitsstand blendet ein Zugfilter DrawNodes nicht aus: Verschieben oder Löschen
+betrifft auch zugeordnete, ausgefilterte Züge. Der separate DrawNode-Filter blendet die Punkte aus,
+ohne ihre Zugwege zu verändern. Der neue Filter «nur Korridore» ist noch nicht fertig geprüft.
 
 | Bild | Funktion                         | Interaktion und Ergebnis                                                                                                                                                                                                                   |
 | ---- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

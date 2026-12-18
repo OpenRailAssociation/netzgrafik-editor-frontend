@@ -319,6 +319,7 @@ export interface FilterSettingDto {
   displayNodesFullName: boolean; // flag to display the nodes full name instead of the short name
   filterNotes: boolean; // flag to filter notes (hide/show)
   filterDrawNodes?: boolean; // flag to hide visual corridor DrawNodes
+  corridorOnly?: boolean; // show only corridor segments, nodes and optional DrawNodes
   timeDisplayPrecision: number; // display time precision : default 2 numbers -> 0.1, 0.05
   isTemporaryDisableFilteringOfItemsInView: boolean; // flag to disable temporally all filering (show all)
   temporaryEmptyAndNonStopFilteringSwitchedOff: boolean; // flag to disable temporally all filer empty or non-stop nodes (node) (show all)
@@ -331,21 +332,29 @@ export interface FilterDataDto {
   filterSettings: FilterSettingDto[];
 }
 
+/** Segment-owned visual waypoint; it does not create an operational node or transition. */
 export interface CorridorDrawNodeDto extends PointDto {
+  /** Sections using this point; omitted legacy assignments apply to the segment's sections. */
   trainrunSectionIds?: number[];
+  /** Unless false, newly associated sections are added during topology synchronization. */
   shared?: boolean;
+  /** Keep an unassigned point during synchronization; defaults to shared !== false. */
   retainWhenEmpty?: boolean;
 }
 
+/** A direct connection between two real nodes; endpoint order also orders the DrawNodes. */
 export interface CorridorSegmentDto {
   sourceNodeId: number;
   targetNodeId: number;
-  /** Legacy, no longer written: endpoints are derived from the node centers. */
+  /** Retained for legacy or dangling endpoints; real-node positions need not be serialized. */
   sourcePosition?: PointDto;
   targetPosition?: PointDto;
   drawNodes: CorridorDrawNodeDto[];
+  /** A manually created or edited segment may remain without trainrun sections. */
   manual?: boolean;
+  /** References the segment's track resource, independently of operational capacity. */
   resourceId?: number;
+  /** Derived at runtime; accepted from older files but not serialized. */
   trainrunSectionIds?: number[];
 }
 

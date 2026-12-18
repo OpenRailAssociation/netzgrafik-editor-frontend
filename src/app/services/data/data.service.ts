@@ -322,7 +322,13 @@ export class DataService implements OnDestroy {
         if (segment.sourceNodeId === segment.targetNodeId) {
           throw new Error(`Invalid corridor segment ${segment.sourceNodeId}`);
         }
-        const {pathPoints: _pathPoints, sourcePosition, targetPosition, ...directSegment} = segment;
+        const {
+          pathPoints: _pathPoints,
+          trainrunSectionIds: _trainrunSectionIds,
+          sourcePosition,
+          targetPosition,
+          ...directSegment
+        } = segment;
         // Endpoints are derived from the node centers; only dangling ends keep their position.
         return {
           ...directSegment,

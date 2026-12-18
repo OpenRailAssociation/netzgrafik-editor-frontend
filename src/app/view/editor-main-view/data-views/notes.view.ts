@@ -23,7 +23,6 @@ import {NodeService} from "../../../services/data/node.service";
 type NoteDragEvent = d3.D3DragEvent<SVGElement, NodeViewObject, unknown>;
 
 export class NotesView {
-  private blockedMultiDrag = false;
   dragPreviousMousePosition: Vec2D;
   notesGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   draggable: d3.DragBehavior<SVGElement, NoteViewObject, unknown>;
@@ -497,10 +496,6 @@ export class NotesView {
   }
 
   onNoteDragStart(event: NoteDragEvent) {
-    this.blockedMultiDrag =
-      this.editorView.editorMode === EditorMode.MultiNodeMoving &&
-      !this.editorView.corridorView.canMoveSelectedDrawNodes();
-    if (this.blockedMultiDrag) return;
     this.editorView.setDragGridVisible(true);
     if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
       this.editorView.corridorView.startNodeDrag();
@@ -516,7 +511,6 @@ export class NotesView {
   }
 
   onNoteDragged(event: NoteDragEvent, note: Note) {
-    if (this.blockedMultiDrag) return;
     this.editorView.enableElementDragging();
     this.doDrag(event, note);
     const position = NodeService.alginNodeToRaster(
@@ -532,10 +526,6 @@ export class NotesView {
   }
 
   onNoteDragEnd(event: NoteDragEvent, note: Note) {
-    if (this.blockedMultiDrag) {
-      this.blockedMultiDrag = false;
-      return;
-    }
     this.editorView.setDragGridVisible(false);
     this.editorView.startUndoRecording();
     const domObj = this.dragDomObj;

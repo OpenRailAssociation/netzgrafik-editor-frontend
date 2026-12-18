@@ -420,6 +420,7 @@
         "display-nodes-with-only-stopping-trainruns": "Afficher les nœuds où les trains s'arrêtent",
         "display-nodes-full-name": "Afficher les noms complets des nœuds",
         "display-drawnodes": "Afficher les DrawNodes",
+        "corridor-only": "Afficher uniquement les corridors et les nœuds",
         "notes": "Notes",
         "display-notes": "Afficher les notes",
         "reset-display-filter": "Réinitialiser l'affichage des filtres",

@@ -225,6 +225,9 @@
       <sbb-checkbox [(ngModel)]="displayDrawNodes" (change)="displayDrawNodesChanged()"
         >{{ "app.view.editor-filter-view.display-drawnodes" | translate }}
       </sbb-checkbox>
+      <sbb-checkbox [(ngModel)]="corridorOnly" (change)="corridorOnlyChanged()"
+        >{{ "app.view.editor-filter-view.corridor-only" | translate }}
+      </sbb-checkbox>
     </div>
 
     <br />

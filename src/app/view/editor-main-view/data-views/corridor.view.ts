@@ -264,7 +264,6 @@ export class CorridorView {
   private selectedDrawNodeStartPositions = new Map<string, Vec2D>();
   private selectedDrawNodeDragOffset = new Vec2D();
   private multiDrawNodeDragPosition: Vec2D | null = null;
-  private showEmptyDrawNodesInMultiSelect = false;
   private hoveredDrawNodeKey: string | null = null;
   private previewStartNodeId: number | null = null;
   private previewPosition: Vec2D | null = null;
@@ -508,8 +507,21 @@ export class CorridorView {
       this.currentTrainrunSections = trainrunSections;
       this.updateCorridors(trainrunSections);
     }
+    const corridorOnly = this.editorView.isCorridorOnly();
+    const hidden = corridorOnly ? "none" : null;
+    this.editorView.trainrunSectionsView.trainrunSectionGroup?.attr("display", hidden);
+    this.editorView.transitionsView.transitionsGroup?.attr("display", hidden);
+    this.editorView.connectionsView.connectionsGroup?.attr("display", hidden);
+    this.editorView.notesView.notesGroup?.attr("display", hidden);
     if (this.editorView.editorMode !== EditorMode.CorridorEditing) {
-      this.backgroundGroup.attr("display", "none");
+      this.backgroundGroup.attr("display", corridorOnly ? null : "none");
+      if (corridorOnly) {
+        const corridors = [...this.corridors.values()];
+        const bands = new Map(
+          corridors.map((corridor) => [corridor, this.getCorridorBandSegments(corridor)]),
+        );
+        this.renderCorridorBands(corridors, bands);
+      }
       const editing =
         this.editorView.editorMode === EditorMode.NetzgrafikEditing ||
         this.editorView.editorMode === EditorMode.MultiNodeMoving;
@@ -582,10 +594,6 @@ export class CorridorView {
     }
   }
 
-  beginMultiSelection(showEmptyDrawNodes: boolean) {
-    this.showEmptyDrawNodesInMultiSelect = showEmptyDrawNodes;
-  }
-
   selectDrawNodesInBox(topLeft: Vec2D, bottomRight: Vec2D): boolean {
     this.selectedDrawNodeKeys.clear();
     (this.drawNodeGroup ?? this.interactionGroup)
@@ -614,7 +622,6 @@ export class CorridorView {
 
   clearSelectedDrawNodes() {
     this.selectedDrawNodeKeys.clear();
-    this.showEmptyDrawNodesInMultiSelect = false;
     this.drawNodeGroup
       ?.selectAll<SVGGElement, DrawNode>("g.corridor-drawnode")
       .classed("selected", (node) => this.active && node.corridorKey === this.selectedCorridorKey);
@@ -642,7 +649,6 @@ export class CorridorView {
   }
 
   beginDrawNodeAlignment(): boolean {
-    if (!this.canMoveSelectedDrawNodes()) return false;
     this.startNodeDrag();
     this.editorView.pauseUndoRecording();
     return true;
@@ -663,29 +669,6 @@ export class CorridorView {
     this.editorView.refreshAfterCorridorChange();
     this.editorView.startUndoRecording();
     this.endNodeDrag();
-  }
-
-  canMoveSelectedDrawNodes(): boolean {
-    const blocked = [...this.corridors.values()].some((corridor) =>
-      corridor.points.some((_, index) => {
-        if (!this.selectedDrawNodeKeys.has(`${corridor.key}:${index}`)) return false;
-        const edge = this.drawNodeSegment(corridor, index);
-        return (
-          edge &&
-          corridor.sections.some(
-            (section) =>
-              this.corridorKey(section.getSourceNodeId(), section.getTargetNodeId()) === edge.key &&
-              !this.editorView.filterTrainrunsection(section),
-          )
-        );
-      }),
-    );
-    if (blocked) {
-      this.editorView.controller.showWarning(
-        $localize`:@@app.view.editor-main-view.corridor.drawnode.filtered-move:Show all trains on this corridor before moving a DrawNode.`,
-      );
-    }
-    return !blocked;
   }
 
   scaleMovedNodes(factor: number, center: Vec2D, nodeIds: ReadonlySet<number>) {
@@ -2155,6 +2138,45 @@ export class CorridorView {
     const bandSegments = new Map(
       corridors.map((corridor) => [corridor, this.getCorridorBandSegments(corridor)]),
     );
+    this.renderCorridorBands(corridors, bandSegments);
+
+    if (this.editorView.trainrunSectionsView.trainrunSectionGroup) {
+      if (routesChanged) {
+        this.editorView.trainrunSectionsView.renderRoutedTrainrunSections(
+          this.currentTrainrunSections,
+        );
+      }
+      this.editorView.trainrunSectionsView.trainrunSectionGroup
+        .selectAll<SVGGElement, TrainrunSectionViewObject>(
+          StaticDomTags.EDGE_ROOT_CONTAINER_DOM_REF,
+        )
+        .classed(
+          "corridor-drawnode-dimmed",
+          ({trainrunSection}) =>
+            this.draggedDrawNodeSegment !== null &&
+            this.corridorKey(
+              trainrunSection.getSourceNodeId(),
+              trainrunSection.getTargetNodeId(),
+            ) !== this.draggedDrawNodeSegment.key,
+        );
+    }
+    this.renderCorridorNodeBands(corridors, bandSegments);
+    this.renderInteractionPaths(corridors, bandSegments);
+    this.renderDrawNodes();
+    const emptyCorridors = corridors.filter(
+      (corridor) => !this.getOccupiedSection(this.getCorridorEdgeKeys(corridor)),
+    );
+    this.renderEndpoints(emptyCorridors);
+    this.renderTransitionPins(emptyCorridors, bandSegments);
+    this.renderTrackControls(corridors, bandSegments);
+    this.renderPreviewLine();
+    this.enablePointerEvents();
+  }
+
+  private renderCorridorBands(
+    corridors: Corridor[],
+    bandSegments: ReadonlyMap<Corridor, CorridorBandSegment[]>,
+  ) {
     const backgroundJoin = this.backgroundGroup
       .selectAll<SVGGElement, Corridor>("g.corridor-band-group")
       .data(corridors, (corridor) => corridor.key);
@@ -2190,37 +2212,6 @@ export class CorridorView {
         .classed("dragging", (segment) => this.isDraggedCorridorSegment(corridor, segment.key));
     });
 
-    if (this.editorView.trainrunSectionsView.trainrunSectionGroup) {
-      if (routesChanged) {
-        this.editorView.trainrunSectionsView.renderRoutedTrainrunSections(
-          this.currentTrainrunSections,
-        );
-      }
-      this.editorView.trainrunSectionsView.trainrunSectionGroup
-        .selectAll<SVGGElement, TrainrunSectionViewObject>(
-          StaticDomTags.EDGE_ROOT_CONTAINER_DOM_REF,
-        )
-        .classed(
-          "corridor-drawnode-dimmed",
-          ({trainrunSection}) =>
-            this.draggedDrawNodeSegment !== null &&
-            this.corridorKey(
-              trainrunSection.getSourceNodeId(),
-              trainrunSection.getTargetNodeId(),
-            ) !== this.draggedDrawNodeSegment.key,
-        );
-    }
-    this.renderCorridorNodeBands(corridors, bandSegments);
-    this.renderInteractionPaths(corridors, bandSegments);
-    this.renderDrawNodes();
-    const emptyCorridors = corridors.filter(
-      (corridor) => !this.getOccupiedSection(this.getCorridorEdgeKeys(corridor)),
-    );
-    this.renderEndpoints(emptyCorridors);
-    this.renderTransitionPins(emptyCorridors, bandSegments);
-    this.renderTrackControls(corridors, bandSegments);
-    this.renderPreviewLine();
-    this.enablePointerEvents();
   }
 
   private getSegmentTrackCount(edgeKey: string): TrackCount {
@@ -2928,19 +2919,9 @@ export class CorridorView {
     const drawNodes: DrawNode[] = [...this.corridors.values()]
       .flatMap((corridor) =>
         corridor.points.slice(1, -1).flatMap((position, index) => {
-          const sections = this.sectionsUsingDrawNode(corridor, index + 1);
           if (
             corridor.pathNodeIds[index] !== null ||
-            (this.sectionDrawNodeDrag?.origin && this.sectionDrawNodeDrag.preview === position) ||
-            (!this.active &&
-              !(
-                this.editorView.editorMode === EditorMode.MultiNodeMoving &&
-                this.showEmptyDrawNodesInMultiSelect
-              ) &&
-              this.sectionDrawNodeDrag?.origin !== position &&
-              sections.length === 0) ||
-            (sections.length > 0 &&
-              !sections.some((section) => this.editorView.filterTrainrunsection(section)))
+            (this.sectionDrawNodeDrag?.origin && this.sectionDrawNodeDrag.preview === position)
           ) {
             return [];
           }
@@ -3036,23 +3017,7 @@ export class CorridorView {
           return false;
         }
         if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
-          return this.selectedDrawNodeKeys.has(drawNode.key) && this.canMoveSelectedDrawNodes();
-        }
-        const corridor = this.corridors.get(drawNode.corridorKey);
-        const edge = corridor && this.drawNodeSegment(corridor, drawNode.index);
-        if (
-          corridor &&
-          edge &&
-          corridor.sections.some(
-            (section) =>
-              this.corridorKey(section.getSourceNodeId(), section.getTargetNodeId()) === edge.key &&
-              !this.editorView.filterTrainrunsection(section),
-          )
-        ) {
-          this.editorView.controller.showWarning(
-            $localize`:@@app.view.editor-main-view.corridor.drawnode.filtered-move:Show all trains on this corridor before moving a DrawNode.`,
-          );
-          return false;
+          return this.selectedDrawNodeKeys.has(drawNode.key);
         }
         return true;
       })
@@ -4694,25 +4659,6 @@ export class CorridorView {
       pointIndex >= corridor.points.length - 1 ||
       corridor.pathNodeIds[pointIndex - 1] !== null
     ) {
-      return;
-    }
-    const point = corridor.points[pointIndex];
-    const sections = this.sectionsUsingDrawNode(corridor, pointIndex);
-    const hiddenSections = sections.filter(
-      (section) => !this.editorView.filterTrainrunsection(section),
-    );
-    if (hiddenSections.length > 0) {
-      if (hiddenSections.length === sections.length) return;
-      this.drawNodeMembership.set(point, {
-        ...this.getDrawNodeMembership(point),
-        trainrunSectionIds: hiddenSections.map((section) => section.getId()),
-      });
-      this.markDrawNodeSegmentManual(corridor, pointIndex);
-      this.selectedDrawNodeKey = null;
-      this.hoveredDrawNodeKey = null;
-      this.persistTopology();
-      this.renderCorridors();
-      this.editorView.refreshAfterCorridorChange();
       return;
     }
     this.markDrawNodeSegmentManual(corridor, pointIndex);

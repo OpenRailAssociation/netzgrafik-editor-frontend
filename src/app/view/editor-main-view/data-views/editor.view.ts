@@ -172,6 +172,9 @@ export class EditorView implements SVGMouseControllerObserver {
   areDrawNodesHidden(): boolean {
     return this.filterService.isFilterDrawNodesEnabled();
   }
+  isCorridorOnly(): boolean {
+    return this.filterService.isCorridorOnlyEnabled();
+  }
   replaceIntermediateStopWithNode:
     | ((trainsectionId: number, stopIndex: number, nodeId: number) => void)
     | null = null;
@@ -767,7 +770,6 @@ export class EditorView implements SVGMouseControllerObserver {
     if (this.trainrunSectionPreviewLineView.isDragging()) {
       return;
     }
-    this.corridorView.beginMultiSelection(this.editorMode === EditorMode.CorridorEditing);
     this.isMultiSelectOn = true;
     this.uiInteractionService.setEditorMode(EditorMode.MultiNodeMoving);
     this.multiSelectRenderer.displayBox();
