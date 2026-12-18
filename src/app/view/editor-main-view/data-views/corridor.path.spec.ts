@@ -2,6 +2,7 @@ import {
   buildCorridorPaths,
   corridorPathToSegments,
   createCorridorBandPath,
+  createCorridorBundleFillPath,
   createCorridorBundlePath,
 } from "./corridor.path";
 import {Vec2D} from "../../../utils/vec2D";
@@ -25,6 +26,8 @@ describe("createCorridorBandPath", () => {
     document.body.appendChild(svg);
     expect(path.isPointInFill(new DOMPoint(95, 5))).toBe(true);
     expect(path.isPointInFill(new DOMPoint(105, -5))).toBe(true);
+    expect(path.isPointInFill(new DOMPoint(95, -5))).toBe(true);
+    expect(path.isPointInFill(new DOMPoint(105, 5))).toBe(true);
     expect(path.isPointInFill(new DOMPoint(115, -15))).toBe(false);
     svg.remove();
   });
@@ -49,6 +52,66 @@ describe("createCorridorBandPath", () => {
         .toBe(true);
     });
     expect(path.isPointInFill(new DOMPoint(50, 81))).toBe(false);
+    svg.remove();
+  });
+
+  it("fills the interior of a multi-lane right-angle bend", () => {
+    const routes = [
+      [new Vec2D(0, 0), new Vec2D(100, 0), new Vec2D(100, 100)],
+      [new Vec2D(0, 32), new Vec2D(68, 32), new Vec2D(68, 100)],
+    ];
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    svg.appendChild(path);
+    document.body.appendChild(svg);
+    [routes, [...routes].reverse(), routes.map((route) => [...route].reverse())].forEach(
+      (orientedRoutes) => {
+        path.setAttribute(
+          "d",
+          createCorridorBundlePath(orientedRoutes, 32) +
+            createCorridorBundleFillPath(orientedRoutes),
+        );
+        expect(path.isPointInFill(new DOMPoint(80, 20))).toBeTrue();
+        expect(path.isPointInFill(new DOMPoint(100, 0))).toBeTrue();
+        expect(path.isPointInFill(new DOMPoint(68, 32))).toBeTrue();
+        expect(path.isPointInFill(new DOMPoint(50, 80))).toBeFalse();
+      },
+    );
+    svg.remove();
+  });
+
+  it("does not erase existing bands when train routes cross", () => {
+    const routes = [
+      [new Vec2D(0, 0), new Vec2D(100, 0), new Vec2D(150, 50)],
+      [new Vec2D(0, 32), new Vec2D(70, 32), new Vec2D(150, -20)],
+    ];
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const lanes = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    const bundle = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    svg.append(lanes, bundle);
+    document.body.appendChild(svg);
+    [routes, [...routes].reverse(), routes.map((route) => [...route].reverse())].forEach(
+      (orientedRoutes) => {
+        lanes.setAttribute("d", createCorridorBundlePath(orientedRoutes, 32));
+        bundle.setAttribute(
+          "d",
+          createCorridorBundlePath(orientedRoutes, 32) +
+            createCorridorBundleFillPath(orientedRoutes),
+        );
+        const holes: string[] = [];
+        for (let x = 1; x < 150; x += 2) {
+          for (let y = -31; y < 64; y += 2) {
+            const point = new DOMPoint(x, y);
+            if (lanes.isPointInFill(point) && !bundle.isPointInFill(point)) {
+              holes.push(`${x},${y}`);
+            }
+          }
+        }
+        expect(holes.length)
+          .withContext(`First holes: ${holes.slice(0, 5)}`)
+          .toBe(0);
+      },
+    );
     svg.remove();
   });
 });

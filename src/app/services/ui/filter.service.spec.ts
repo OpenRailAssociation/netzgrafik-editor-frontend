@@ -15,6 +15,7 @@ import {NetzgrafikUnitTesting} from "../../../integration-testing/netzgrafik.uni
 import {FilterService} from "./filter.service";
 import {NetzgrafikColoringService} from "../data/netzgrafikColoring.service";
 import {FilterSetting} from "../../models/filterSettings.model";
+import {EditorFilterViewComponent} from "../../view/editor-filter-view/editor-filter-view.component";
 
 describe("FilterService", () => {
   let dataService: DataService;
@@ -83,6 +84,51 @@ describe("FilterService", () => {
     trainrunSections.forEach((ts: TrainrunSection) =>
       expect(filterService.filterTrainrun(ts.getTrainrun())).toBe(true),
     );
+  });
+
+  it("enables display reset for each corridor filter and resets both without changing train filters", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const component = new EditorFilterViewComponent(
+      dataService,
+      undefined,
+      filterService,
+      undefined,
+    );
+    const category = dataService.getTrainrunCategory(3);
+    filterService.disableFilterTrainrunCategory(category);
+    filterService.setFilterTrainrunLabels([0]);
+
+    [
+      () => filterService.setFilterDrawNodes(true),
+      () => filterService.setCorridorOnly(true),
+      () => {
+        filterService.setFilterDrawNodes(true);
+        filterService.setCorridorOnly(true);
+      },
+    ].forEach((enable) => {
+      enable();
+      expect(component.isDisplayFilteringActive()).toBeFalse();
+      component.onResetDisplayFilter();
+      expect(filterService.isFilterDrawNodesEnabled()).toBeFalse();
+      expect(filterService.isCorridorOnlyEnabled()).toBeFalse();
+      expect(component.displayDrawNodes).toBeTrue();
+      expect(component.corridorOnly).toBeFalse();
+      expect(component.isDisplayFilteringActive()).toBeTrue();
+      expect(filterService.isFilterTrainrunCategoryEnabled(category)).toBeFalse();
+      expect(filterService.getFilterTrainrunLabels()).toEqual([0]);
+    });
+    component.ngOnDestroy();
+  });
+
+  it("counts corridor-only as an active filter and resets it with all filters", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    filterService.setCorridorOnly(true);
+    expect(filterService.isAnyFilterActive()).toBeTrue();
+    filterService.setFilterDrawNodes(true);
+    filterService.resetFiltering();
+    expect(filterService.isCorridorOnlyEnabled()).toBeFalse();
+    expect(filterService.isFilterDrawNodesEnabled()).toBeFalse();
+    expect(filterService.isAnyFilterActive()).toBeFalse();
   });
 
   it("Filter Trainrun Category", () => {

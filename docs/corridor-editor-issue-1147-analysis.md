@@ -2,7 +2,7 @@
 
 ## Purpose and scope
 
-This document compares [#1147: Draw (elbow) nodes](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/issues/1147) with the corridor POC in [PR #1614](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/pull/1614), including uncommitted changes based on `f7160444`. The 18 December assessment uses the issue and comments pasted into the conversation; GitHub could not be accessed to verify later comments, omitted collapsed sections, images or the internal OSRD link. Issue comments and sketches are **proposals**, not decisions by all participants.
+This document compares [#1147: Draw (elbow) nodes](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/issues/1147) with the corridor POC in [PR #1614](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/pull/1614). The 18 December assessment uses the issue and comments pasted into the conversation; GitHub could not be accessed to verify later comments, omitted collapsed sections, images or the internal OSRD link. Issue comments and sketches are **proposals**, not decisions by all participants.
 
 Corridor reattachment handles are restricted to empty Corridors and cannot target occupied segments; deletion of a Corridor containing train Sections is blocked. Different Sections on the same segment can use different subsets of its ordered DrawNodes, with direct line dragging and pin-based detach/reattach. These are visual routes, not separate business Sections. See the [requirements](./corridor-editor.md#c-drawnodes-and-routing) and [data model](./corridor-editor-data-model.md).
 
@@ -35,7 +35,7 @@ stop or timetable event.
 These are product decisions, not a change to the GitHub issue. Existing behaviour, particularly
 export, copying, auto-layout, scaling and stop placement, still needs targeted verification.
 
-For the first phase, the user subsequently chose a different rule: train filters do not hide DrawNodes or split them. Moving or deleting a point affects all assigned trains, including filtered trains. The separate DrawNode display filter can hide points without altering routes. The current uncommitted working tree changes the implementation accordingly; further validation remains necessary.
+For the first phase, the user subsequently chose a different rule: train filters do not hide DrawNodes or split them. Moving or deleting a point affects all assigned trains, including filtered trains. The separate DrawNode display filter and corridor-only mode hide points without altering routes; visible corridor bands continue through them. Further validation remains necessary.
 
 ## Issue discussion from 18 December 2026
 
@@ -44,7 +44,7 @@ The following captures the pasted comments, not a consensus or a complete live i
 | Comment                                    | Main point                                                                                                                                                                                            | Implication for the POC                                                                                                                                                                                               |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Louis: technical sketch                    | Separate identified DrawNodes with ports and transitions, potentially referenced by Sections; questions whether intermediate references are needed.                                                   | Alternative design, not an accepted schema. The POC instead derives virtual routing ports and transitions and retains real Node ports as business data.                                                               |
-| Adrian: initial model and split            | Store reusable visual DrawNodes under `topology.corridorSegments`; separate route geometry from the timetable; split the issue into subtasks.                                                         | The POC uses segment-owned ordered points and per-point Section assignments. A later working-tree change omits redundant segment-level Section IDs when serializing.                                                  |
+| Adrian: initial model and split            | Store reusable visual DrawNodes under `topology.corridorSegments`; separate route geometry from the timetable; split the issue into subtasks.                                                         | The POC uses segment-owned ordered points and per-point Section assignments. Serialization omits redundant segment-level Section IDs.                                                  |
 | Louis: fork and model alternatives         | A DrawNode might represent an infrastructure fork; alternatively put identified points outside Sections and reference them from Sections. Corridor objects need not be introduced now.                | This is a genuine domain disagreement, not just naming. A reference-based model is still a viable alternative; agreement with the issue owner is open.                                                                |
 | Adrian: visual versus operational topology | A DrawNode must only shape the picture. A meaningful fork should be a real Node; a CorridorSegment connects two real Nodes. Keep a broader Corridor term available for a future sequence of segments. | The POC uses real Node endpoint pairs and visual points, but the model does not itself prove a real-world infrastructure route or distinguish parallel edges with identical endpoints.                                |
 | Adrian: SCNF/SBB examples                  | Explore both individual Section geometry with reusable points and a common segment template for many trains.                                                                                          | The POC supports Section-specific subsets of an ordered point list and automatic association of newly added Sections to shared points. It does not provide a complete reusable template product.                      |
@@ -71,7 +71,7 @@ Adrian later discussed simplifying `retainWhenEmpty` to `deleteWhenEmpty` and ma
 - Still open: complete SVG/PNG/filter verification, dense-bundle and short-link routing validation, and further
   scaling cases including multi-segment paths. Not all agreed target behaviour is implemented or
   validated.
-- Mixed Node/DrawNode selection and parallel label alignment have since been implemented for tested cases; broader validation remains open. The in-progress corridor-only filter currently has a failing focused test.
+- Mixed Node/DrawNode selection and parallel label alignment have since been implemented for tested cases; broader validation remains open. Focused corridor-only filter tests pass; visual and export validation remain open.
 - Legacy points without explicit lifetime metadata retain the previous shared/individual
   distinction: shared points may remain empty; individual points are removed when empty.
 
@@ -260,7 +260,7 @@ topology.corridorSegments[]
 resources[]               trackCount?: 1 | 2 | 4; capacity is separate
 ```
 
-Each business `TrainrunSection` still connects real nodes. `CorridorSegmentTopologyDto` is the editor's flat internal form; the current working tree serializes a flat segment list and derives the segment Section list internally. Dangling endpoints may retain positions. Optional fields and legacy input support compatibility, not a guarantee that every intermediate state is already synchronized. See the [data-model document](./corridor-editor-data-model.md) for examples and migration boundaries.
+Each business `TrainrunSection` still connects real nodes. `CorridorSegmentTopologyDto` is the editor's flat internal form; serialization writes a flat segment list and derives the segment Section list internally. Dangling endpoints may retain positions. Optional fields and legacy input support compatibility, not a guarantee that every intermediate state is already synchronized. See the [data-model document](./corridor-editor-data-model.md) for examples and migration boundaries.
 
 The [corridor router](../src/app/services/util/corridor.routing.ts) derives virtual node geometry, per-section port indices and transition paths for drawing. It combines link and transition paths into one route without making those temporary ports or transitions business objects. The branch does not implement the comment's persistent `drawNodes[]` / `intermediateDrawNodes[]` schema.
 
@@ -356,6 +356,6 @@ These are reasons to assess the branch against the desired product semantics, no
 
 ## 7. Current validation and remaining risks
 
-An earlier full run passed 832 tests, but the latest focused run on the current working tree failed the new corridor-only filter test. The changes are unfinished; a complete visual check and export validation remain open. See the [roadmap](./corridor-editor-implementation.md). Local results do not establish remote CI status.
+An earlier full run passed 832 tests. The latest focused run passed 256 filter, corridor-path, TrainrunSections and Transitions tests, including display reset. A complete visual check and export validation remain open. See the [roadmap](./corridor-editor-implementation.md). Local results do not establish remote CI status.
 
 In particular, [`getNetzgrafikDto()`](../src/app/services/data/data.service.ts) currently calls topology synchronization while producing a DTO. Snapshot/undo side effects, resource integrity, rejected-operation atomicity and lifetime outside an active corridor view need investigation before treating the POC as a production-ready foundation.

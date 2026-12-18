@@ -11,6 +11,7 @@ import {TransitionViewObject} from "./transitionViewObject";
 import {LinePatternRefs} from "../../../data-structures/business.data.structures";
 
 export class TransitionsView {
+  transitionsRootGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   transitionsGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   selectedTransitionsGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   editorView: EditorView;
@@ -169,6 +170,7 @@ export class TransitionsView {
 
   setGroup(transitionsGroup: d3.Selection<SVGGElement, undefined, Element, undefined>) {
     transitionsGroup.attr("class", "TransitionsView");
+    this.transitionsRootGroup = transitionsGroup;
     this.transitionsGroup = transitionsGroup.append(StaticDomTags.GROUP_SVG);
     this.transitionsGroup.attr("class", "transitions");
     this.selectedTransitionsGroup = transitionsGroup.append(StaticDomTags.GROUP_SVG);

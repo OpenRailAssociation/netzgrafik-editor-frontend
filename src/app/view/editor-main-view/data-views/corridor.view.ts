@@ -27,6 +27,7 @@ import {
   buildCorridorPaths,
   corridorPathToSegments,
   createCorridorBandPath,
+  createCorridorBundleFillPath,
   createCorridorBundlePath,
   distanceToSegment,
 } from "./corridor.path";
@@ -193,6 +194,7 @@ interface CorridorBandSegment {
   corridorKey: string;
   points: Vec2D[];
   routes: Vec2D[][];
+  sharedRoutes?: Vec2D[][][];
 }
 
 interface CorridorNodeBand {
@@ -509,8 +511,8 @@ export class CorridorView {
     }
     const corridorOnly = this.editorView.isCorridorOnly();
     const hidden = corridorOnly ? "none" : null;
-    this.editorView.trainrunSectionsView.trainrunSectionGroup?.attr("display", hidden);
-    this.editorView.transitionsView.transitionsGroup?.attr("display", hidden);
+    this.editorView.trainrunSectionsView.trainrunSectionRootGroup?.attr("display", hidden);
+    this.editorView.transitionsView.transitionsRootGroup?.attr("display", hidden);
     this.editorView.connectionsView.connectionsGroup?.attr("display", hidden);
     this.editorView.notesView.notesGroup?.attr("display", hidden);
     if (this.editorView.editorMode !== EditorMode.CorridorEditing) {
@@ -2185,15 +2187,61 @@ export class CorridorView {
     const backgroundMerged = backgroundEnter.merge(backgroundJoin);
     backgroundMerged.each((corridor, index, groups) => {
       const selected = corridor.key === this.selectedCorridorKey;
+      const segments = corridor.pathNodeIds.includes(null)
+        ? this.getCorridorBandSegments(corridor, true)
+        : bandSegments.get(corridor);
+      const drawNodeAreas = new Map<string, {path: string; bounds: Vec2D[]}[]>();
+      corridor.points.slice(1, -1).forEach((position, index) => {
+        const pointIndex = index + 1;
+        if (corridor.pathNodeIds[index] !== null) return;
+        const edge = this.drawNodeSegment(corridor, pointIndex);
+        if (!edge) return;
+        const layout = this.drawNodeLayouts.get(`${corridor.key}:${pointIndex}`);
+        const width = layout?.width ?? DRAW_NODE_MIN_SIZE;
+        const height = layout?.height ?? DRAW_NODE_MIN_SIZE;
+        const left = position.getX() - width / 2;
+        const right = position.getX() + width / 2;
+        const top = position.getY() - height / 2;
+        const bottom = position.getY() + height / 2;
+        const radius = Math.min(NODE_ROUND_EDGE_SIZE, width / 2, height / 2);
+        const area = {
+          path: `M${left},${top + radius}L${left},${bottom - radius}Q${left},${bottom} ${left + radius},${bottom}L${right - radius},${bottom}Q${right},${bottom} ${right},${bottom - radius}L${right},${top + radius}Q${right},${top} ${right - radius},${top}L${left + radius},${top}Q${left},${top} ${left},${top + radius}Z`,
+          bounds: [new Vec2D(left, top), new Vec2D(right, bottom)],
+        };
+        const areas = drawNodeAreas.get(edge.key) ?? [];
+        areas.push(area);
+        drawNodeAreas.set(edge.key, areas);
+      });
+      const visibleSegments = this.getVisibleCorridorBandSegments(corridor, segments);
+      const visibleKeys = new Set(visibleSegments.map((segment) => segment.key));
       d3.select(groups[index])
         .selectAll<SVGPathElement, CorridorBandSegment>("path.corridor-band")
         .data(
-          this.getVisibleCorridorBandSegments(corridor, bandSegments.get(corridor)),
+          segments.filter((segment) => {
+            if (visibleKeys.has(segment.key)) return true;
+            const edgeKey = segment.key.slice(0, segment.key.lastIndexOf(":"));
+            return (
+              segment.key === `${edgeKey}:0` &&
+              (drawNodeAreas.get(edgeKey) ?? []).some((area) =>
+                this.editorView.doCullCheckPositionsInViewport(area.bounds),
+              )
+            );
+          }),
           (segment) => segment.key,
         )
         .join("path")
         .attr("class", "corridor-band")
-        .attr("d", (segment) => createCorridorBundlePath(segment.routes, NODE_PIN_SPAN))
+        .attr(
+          "d",
+          (segment) =>
+            createCorridorBundlePath(segment.routes, NODE_PIN_SPAN) +
+            (segment.sharedRoutes ?? []).map(createCorridorBundleFillPath).join("") +
+            (segment.key.endsWith(":0")
+              ? (drawNodeAreas.get(segment.key.slice(0, segment.key.lastIndexOf(":"))) ?? [])
+                  .map((area) => area.path)
+                  .join("")
+              : ""),
+        )
         .attr("fill", (segment) => {
           const edgeKey = segment.key.slice(0, segment.key.lastIndexOf(":"));
           return CORRIDOR_TRACK_COLORS[this.getSegmentTrackCount(edgeKey)];
@@ -2211,7 +2259,6 @@ export class CorridorView {
         )
         .classed("dragging", (segment) => this.isDraggedCorridorSegment(corridor, segment.key));
     });
-
   }
 
   private getSegmentTrackCount(edgeKey: string): TrackCount {
@@ -2916,6 +2963,10 @@ export class CorridorView {
   }
 
   private renderDrawNodes() {
+    if (this.editorView.areDrawNodesHidden()) {
+      this.selectedDrawNodeKeys.clear();
+      this.selectedDrawNodeKey = null;
+    }
     const drawNodes: DrawNode[] = [...this.corridors.values()]
       .flatMap((corridor) =>
         corridor.points.slice(1, -1).flatMap((position, index) => {
@@ -5208,7 +5259,10 @@ export class CorridorView {
     );
   }
 
-  private getCorridorBandSegments(corridor: Corridor): CorridorBandSegment[] {
+  private getCorridorBandSegments(
+    corridor: Corridor,
+    includeDrawNodeTransitions = false,
+  ): CorridorBandSegment[] {
     const nodeIds = this.getCorridorNodeIds(corridor);
     const nodePointIndices = new Map<number, number>([
       [corridor.sourceNodeId, 0],
@@ -5254,17 +5308,28 @@ export class CorridorView {
             indices.some((index, i) => index !== centerlineIndices[i])
           );
         });
-        if (hasIndividualRoutes) {
+        if (hasIndividualRoutes || includeDrawNodeTransitions) {
           const getRoute = (section: TrainrunSection) => {
             const route = this.getTrainrunRoutePath(section);
             return section.getSourceNodeId() === fromNodeId ? route : [...route].reverse();
           };
+          const routes = sections.map(getRoute);
+          const sharedRoutes = new Map<string, Vec2D[][]>();
+          if (includeDrawNodeTransitions) {
+            sections.forEach((section, index) => {
+              const key = orientedIndices(section).join(":");
+              const group = sharedRoutes.get(key) ?? [];
+              group.push(routes[index]);
+              sharedRoutes.set(key, group);
+            });
+          }
           return [
             {
               key: `${this.corridorKey(fromNodeId, toNodeId)}:0`,
               corridorKey: corridor.key,
               points: getRoute(centerlineSection),
-              routes: sections.map(getRoute),
+              routes,
+              ...(includeDrawNodeTransitions ? {sharedRoutes: [...sharedRoutes.values()]} : {}),
             },
           ];
         }
@@ -5279,12 +5344,13 @@ export class CorridorView {
             height: layout?.height ?? DRAW_NODE_MIN_SIZE,
           };
         });
-        segmentPaths = CorridorRouter.routeFreeCorridor(
+        const route = CorridorRouter.routeFreeCorridor(
           this.getCorridorRoutingNode(corridor, fromIndex),
           this.getCorridorRoutingNode(corridor, toIndex),
           waypoints,
           this.editorView.getActiveSectionRenderingStyle() === "orthogonal",
-        ).linkPaths;
+        );
+        segmentPaths = includeDrawNodeTransitions ? [route.path] : route.linkPaths;
         sectionPaths = [];
       }
 

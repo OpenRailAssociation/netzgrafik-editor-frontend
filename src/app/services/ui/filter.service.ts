@@ -872,6 +872,7 @@ export class FilterService implements OnDestroy {
     return (
       !this.isFilterNotesEnabled() &&
       !this.isFilterDrawNodesEnabled() &&
+      !this.isCorridorOnlyEnabled() &&
       this.isFilterDirectionArrowsEnabled() &&
       this.isFilterAsymmetryArrowsEnabled() &&
       this.isFilterArrivalDepartureTimeEnabled() &&

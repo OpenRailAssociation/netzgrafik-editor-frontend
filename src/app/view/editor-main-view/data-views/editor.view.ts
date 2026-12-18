@@ -170,7 +170,7 @@ export class EditorView implements SVGMouseControllerObserver {
     null;
   isFilterNotesEnabled: (() => boolean) | null = null;
   areDrawNodesHidden(): boolean {
-    return this.filterService.isFilterDrawNodesEnabled();
+    return this.filterService.isFilterDrawNodesEnabled() || this.isCorridorOnly();
   }
   isCorridorOnly(): boolean {
     return this.filterService.isCorridorOnlyEnabled();

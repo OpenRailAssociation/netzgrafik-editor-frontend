@@ -39,7 +39,11 @@ import {
   NODE_POSITION_BASIC_RASTER,
   NODE_ROUND_EDGE_SIZE,
 } from "../../rastering/definitions";
-import {createCorridorBundlePath, distanceToSegment} from "./corridor.path";
+import {
+  createCorridorBundleFillPath,
+  createCorridorBundlePath,
+  distanceToSegment,
+} from "./corridor.path";
 import * as d3 from "d3";
 import {ConfirmationDialogParameter} from "../../dialogs/confirmation-dialog/confirmation-dialog.component";
 import {
@@ -280,6 +284,7 @@ describe("TrainrunSection-View", () => {
     dataService.setTopologyData(topology);
     const sections = trainrunSectionService.getTrainrunSections();
     const view = editorView.corridorView;
+    view.prepareRouting(sections);
     const dataBefore = structuredClone(dataService.getNetzgrafikDto().trainrunSections);
     filterService.setCorridorOnly(true);
 
@@ -296,7 +301,7 @@ describe("TrainrunSection-View", () => {
       expect(root.select("g.ConnectionsView").attr("display")).toBe("none");
       expect(root.select("g.NotesView").attr("display")).toBe("none");
       expect(root.select("g.NodesView").attr("display")).not.toBe("none");
-      expect(root.selectAll("g.corridor-drawnode").size()).toBeGreaterThan(0);
+      expect(root.selectAll("g.corridor-drawnode").size()).toBe(0);
       filterService.setFilterDrawNodes(true);
       view.display(sections, true);
       expect(root.selectAll("g.corridor-drawnode").size()).toBe(0);
@@ -311,6 +316,217 @@ describe("TrainrunSection-View", () => {
     expect(root.select("g.corridor-editor-background").attr("display")).toBe("none");
     expect(root.select("g.TrainrunSectionsView").attr("display")).not.toBe("none");
     expect(dataService.getNetzgrafikDto().trainrunSections).toEqual(dataBefore);
+  });
+
+  it("hides DrawNodes in corridor-only mode without losing their geometry or selection rules", () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const root = d3.select<SVGSVGElement, undefined>(svg).append("g");
+    spyOn(editorView.svgMouseController, "init").and.returnValue(root);
+    spyOn(editorView, "doCullCheckPositionsInViewport").and.returnValue(true);
+    editorView.initView();
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const view = editorView.corridorView;
+    const source = nodeService.getNodeFromId(0);
+    const target = nodeService.getNodeFromId(1);
+    const point = {x: 400, y: 200, shared: true, retainWhenEmpty: true};
+    dataService.setTopologyData({
+      corridorSegments: [
+        {
+          sourceNodeId: source.getId(),
+          targetNodeId: target.getId(),
+          sourcePosition: view["nodeCenter"](source).toPointDto(),
+          targetPosition: view["nodeCenter"](target).toPointDto(),
+          drawNodes: [point],
+          manual: true,
+        },
+      ],
+    });
+    const sections = trainrunSectionService.getTrainrunSections();
+    editorView.editorMode = EditorMode.MultiNodeMoving;
+    view.display(sections);
+    expect(view.selectDrawNodesInBox(new Vec2D(350, 150), new Vec2D(450, 250))).toBeTrue();
+
+    filterService.setCorridorOnly(true);
+    view.display(sections);
+    expect(root.selectAll("g.corridor-drawnode").size()).toBe(0);
+    expect(root.selectAll("g.corridor-drawnode-pins").size()).toBe(0);
+    expect(view.hasSelectedDrawNodes()).toBeFalse();
+    expect(view.selectDrawNodesInBox(new Vec2D(350, 150), new Vec2D(450, 250))).toBeFalse();
+
+    view.startNodeDrag();
+    nodeService.changeNodePosition(
+      source.getId(),
+      source.getPositionX() + 40,
+      source.getPositionY() + 32,
+      false,
+      false,
+    );
+    nodeService.changeNodePosition(
+      target.getId(),
+      target.getPositionX() + 40,
+      target.getPositionY() + 32,
+      false,
+      false,
+    );
+    view.updateMovedNodes();
+    view.endNodeDrag();
+    expect(dataService.getTopologyData().corridorSegments[0].drawNodes[0]).toEqual(
+      jasmine.objectContaining({...point, x: point.x + 40, y: point.y + 32}),
+    );
+
+    editorView.editorMode = EditorMode.CorridorEditing;
+    view.setActive(true);
+    view.display(sections);
+    expect(root.selectAll("g.corridor-drawnode").size()).toBe(0);
+    filterService.setFilterDrawNodes(true);
+    filterService.setCorridorOnly(false);
+    view.display(sections);
+    expect(root.selectAll("g.corridor-drawnode").size()).toBe(0);
+    filterService.setFilterDrawNodes(false);
+    view.display(sections);
+    expect(root.selectAll("g.corridor-drawnode").size()).toBeGreaterThan(0);
+    view.setActive(false);
+  });
+
+  it("fills DrawNode areas in corridor color with and without filters or trains", () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    document.body.appendChild(svg);
+    const root = d3.select<SVGSVGElement, undefined>(svg).append("g");
+    spyOn(editorView.svgMouseController, "init").and.returnValue(root);
+    const cull = spyOn(editorView, "doCullCheckPositionsInViewport").and.returnValue(true);
+    spyOn(editorView, "filterTrainrunsection").and.returnValue(false);
+    editorView.initView();
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const view = editorView.corridorView;
+    const source = nodeService.getNodeFromId(0);
+    const target = nodeService.getNodeFromId(1);
+    const sections = trainrunSectionService
+      .getTrainrunSections()
+      .filter(
+        (section) =>
+          [section.getSourceNodeId(), section.getTargetNodeId()].sort().join(":") === "0:1",
+      );
+    expect(sections.length).toBeGreaterThan(0);
+    [sections, []].forEach((currentSections) => {
+      editorView.editorMode = EditorMode.CorridorEditing;
+      view.setActive(true);
+      filterService.setFilterDrawNodes(true);
+      filterService.setCorridorOnly(false);
+      dataService.setTopologyData({
+        corridorSegments: [
+          {
+            sourceNodeId: source.getId(),
+            targetNodeId: target.getId(),
+            sourcePosition: view["nodeCenter"](source).toPointDto(),
+            targetPosition: view["nodeCenter"](target).toPointDto(),
+            drawNodes: [{x: 400, y: 200, shared: true, retainWhenEmpty: true}],
+            manual: true,
+          },
+        ],
+      });
+      view.prepareRouting(currentSections);
+      view.display(currentSections, true);
+      const corridor = [...view["corridors"].values()].find((item) => item.key === "0:1");
+      const links = view["getCorridorBandSegments"](corridor);
+      expect(links.length).toBe(2);
+      const endOfFirstLink = links[0].routes[0].at(-1);
+      const startOfSecondLink = links[1].routes[0][0];
+      expect(Vec2D.equal(endOfFirstLink, startOfSecondLink)).toBeFalse();
+      const continuous = view["getCorridorBandSegments"](corridor, true);
+      expect(continuous.length).toBe(1);
+      const route = continuous[0].routes[0];
+      const firstIndex = route.findIndex((point) => Vec2D.equal(point, endOfFirstLink));
+      const secondIndex = route.findIndex((point) => Vec2D.equal(point, startOfSecondLink));
+      expect(firstIndex).toBeGreaterThanOrEqual(0);
+      expect(secondIndex).toBeGreaterThan(firstIndex);
+      const path = root.select<SVGPathElement>("path.corridor-band").node();
+      expect(path.getAttribute("d")).toContain(
+        createCorridorBundlePath(continuous[0].routes, NODE_PIN_SPAN) +
+          (continuous[0].sharedRoutes ?? []).map(createCorridorBundleFillPath).join(""),
+      );
+      const midpoint = Vec2D.scale(Vec2D.add(route[firstIndex], route[firstIndex + 1]), 0.5);
+      expect(path.isPointInFill(new DOMPoint(midpoint.getX(), midpoint.getY()))).toBeTrue();
+      const layout = view["drawNodeLayouts"].get(`${corridor.key}:1`);
+      const center = corridor.points[1];
+      const width = layout?.width ?? 32;
+      const height = layout?.height ?? 32;
+      const fill = path.getAttribute("fill");
+      const expectAreaFilled = () => {
+        const band = root.select<SVGPathElement>("path.corridor-band").node();
+        const gaps: string[] = [];
+        for (let x = center.getX() - width / 2 + 2; x < center.getX() + width / 2; x += 4) {
+          for (let y = center.getY() - height / 2 + 2; y < center.getY() + height / 2; y += 4) {
+            if (!band.isPointInFill(new DOMPoint(x, y))) gaps.push(`${x},${y}`);
+          }
+        }
+        expect(gaps.length)
+          .withContext(`DrawNode gaps: ${gaps.slice(0, 5)}`)
+          .toBe(0);
+        expect(band.getAttribute("fill")).toBe(fill);
+      };
+      expectAreaFilled();
+
+      filterService.setFilterDrawNodes(false);
+      view.display(currentSections, true);
+      expect(root.selectAll("g.corridor-drawnode").size()).toBeGreaterThan(0);
+      expectAreaFilled();
+
+      filterService.setCorridorOnly(true);
+      editorView.editorMode = EditorMode.NetzgrafikEditing;
+      view.setActive(false);
+      view.display(currentSections, true);
+      expect(root.selectAll("g.corridor-drawnode").size()).toBe(0);
+      expectAreaFilled();
+
+      cull.and.callFake(
+        (positions) =>
+          positions.length === 2 &&
+          positions[0].getX() === center.getX() - width / 2 &&
+          positions[0].getY() === center.getY() - height / 2 &&
+          positions[1].getX() === center.getX() + width / 2 &&
+          positions[1].getY() === center.getY() + height / 2,
+      );
+      view.display(currentSections, true);
+      expectAreaFilled();
+      cull.and.returnValue(true);
+    });
+    view.setActive(false);
+    svg.remove();
+  });
+
+  it("only fills between trains sharing the same hidden DrawNode route", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const view = editorView.corridorView;
+    const sections = [0, 3].map((id) => trainrunSectionService.getTrainrunSectionFromId(id));
+    const source = nodeService.getNodeFromId(0);
+    const target = nodeService.getNodeFromId(1);
+    const setRoute = (trainrunSectionIds: number[]) =>
+      dataService.setTopologyData({
+        corridorSegments: [
+          {
+            sourceNodeId: source.getId(),
+            targetNodeId: target.getId(),
+            sourcePosition: view["nodeCenter"](source).toPointDto(),
+            targetPosition: view["nodeCenter"](target).toPointDto(),
+            drawNodes: [{x: 400, y: 200, shared: false, trainrunSectionIds}],
+            manual: true,
+          },
+        ],
+      });
+
+    setRoute([0, 3]);
+    view.prepareRouting(sections);
+    let corridor = view["findCorridorForEdge"](0, 1);
+    let band = view["getCorridorBandSegments"](corridor, true)[0];
+    expect(band.sharedRoutes.map((routes) => routes.length)).toEqual([2]);
+    expect(createCorridorBundleFillPath(band.sharedRoutes[0])).not.toBe("");
+
+    setRoute([0]);
+    view.prepareRouting(sections);
+    corridor = view["findCorridorForEdge"](0, 1);
+    band = view["getCorridorBandSegments"](corridor, true)[0];
+    expect(band.sharedRoutes.map((routes) => routes.length)).toEqual([1, 1]);
+    expect(band.sharedRoutes.map(createCorridorBundleFillPath)).toEqual(["", ""]);
   });
 
   it("prepares routes once per section update and reuses band geometry during rendering", () => {
@@ -353,7 +569,11 @@ describe("TrainrunSection-View", () => {
       expect(applyRoutes).toHaveBeenCalledTimes(1);
       expect(refreshTransitions).toHaveBeenCalledTimes(1);
       expect(refreshConnections).toHaveBeenCalledTimes(1);
-      expect(calculateBands).toHaveBeenCalledTimes(view["corridors"].size);
+      const bandCalculations =
+        view["corridors"].size +
+        [...view["corridors"].values()].filter((corridor) => corridor.pathNodeIds.includes(null))
+          .length;
+      expect(calculateBands).toHaveBeenCalledTimes(bandCalculations);
       const routes = sections.map((section) =>
         D3Utils.getPathAsSVGString(section.getRoutedPath() ?? section.getPath()),
       );
@@ -364,7 +584,7 @@ describe("TrainrunSection-View", () => {
       view.display(sections);
       expect(updateCorridors).toHaveBeenCalledTimes(2);
       expect(applyRoutes).toHaveBeenCalledTimes(2);
-      expect(calculateBands).toHaveBeenCalledTimes(view["corridors"].size * 2);
+      expect(calculateBands).toHaveBeenCalledTimes(bandCalculations * 2);
       expect(
         sections.map((section) =>
           D3Utils.getPathAsSVGString(section.getRoutedPath() ?? section.getPath()),
@@ -519,9 +739,11 @@ describe("TrainrunSection-View", () => {
     expect(svg.querySelector(".corridor-endpoint-hit-area")).toBeNull();
     expect(svg.querySelector(".corridor-transition-pin-hit-area")).toBeNull();
     const band = svg.querySelector<SVGPathElement>("path.corridor-band");
-    const segment = corridorView["getVisibleCorridorBandSegments"](corridor)[0];
+    const segment = corridorView["getCorridorBandSegments"](corridor, true)[0];
     expect(band.getAttribute("fill-opacity")).toBe("0.5");
-    expect(band.getAttribute("d")).toBe(createCorridorBundlePath(segment.routes, NODE_PIN_SPAN));
+    expect(band.getAttribute("d")).toContain(
+      createCorridorBundlePath(segment.routes, NODE_PIN_SPAN),
+    );
     const originalStyles = document.documentElement.style.cssText;
     try {
       band.classList.remove("selected");
@@ -2717,7 +2939,13 @@ describe("TrainrunSection-View", () => {
     const x = bounds.left + point.getX();
     const y = bounds.top + point.getY();
     svg.querySelector("g.corridor-drawnode").dispatchEvent(
-      new MouseEvent("mousedown", {bubbles: true, button: 0, clientX: x, clientY: y, view: window}),
+      new MouseEvent("mousedown", {
+        bubbles: true,
+        button: 0,
+        clientX: x,
+        clientY: y,
+        view: window,
+      }),
     );
     window.dispatchEvent(
       new MouseEvent("mousemove", {

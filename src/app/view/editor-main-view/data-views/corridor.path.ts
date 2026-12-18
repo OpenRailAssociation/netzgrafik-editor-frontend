@@ -70,6 +70,74 @@ export function createCorridorBundlePath(routes: Vec2D[][], laneWidth: number): 
   return routes.map((route) => createCorridorBandPath(route, laneWidth, laneWidth)).join("");
 }
 
+export function createCorridorBundleFillPath(routes: Vec2D[][]): string {
+  const prepareRoute = (route: Vec2D[]) => {
+    const points = route.filter(
+      (point, index) => index === 0 || !Vec2D.equal(point, route[index - 1]),
+    );
+    const distances = [0];
+    points
+      .slice(1)
+      .forEach((point, index) =>
+        distances.push(distances[index] + Vec2D.norm(Vec2D.sub(point, points[index]))),
+      );
+    const total = distances.at(-1) ?? 0;
+    return {points, fractions: total ? distances.map((distance) => distance / total) : []};
+  };
+  const triangle = (first: Vec2D, second: Vec2D, third: Vec2D) => {
+    const area =
+      (second.getX() - first.getX()) * (third.getY() - first.getY()) -
+      (second.getY() - first.getY()) * (third.getX() - first.getX());
+    if (area === 0) return "";
+    // Match the band subpaths' winding so overlapping triangles cannot cut holes in them.
+    const points = area < 0 ? [first, second, third] : [first, third, second];
+    return (
+      points.map((point, index) => `${index ? "L" : "M"}${point.getX()},${point.getY()}`).join("") +
+      "Z"
+    );
+  };
+  return routes
+    .slice(1)
+    .map((route, index) => {
+      const first = prepareRoute(routes[index]);
+      const second = prepareRoute(route);
+      if (!first.fractions.length || !second.fractions.length) return "";
+      const fractions = [...new Set([...first.fractions, ...second.fractions])].sort(
+        (a, b) => a - b,
+      );
+      const sample = (prepared: ReturnType<typeof prepareRoute>) => {
+        let index = 0;
+        return (fraction: number) => {
+          while (
+            index < prepared.fractions.length - 2 &&
+            fraction > prepared.fractions[index + 1]
+          ) {
+            index++;
+          }
+          const ratio =
+            (fraction - prepared.fractions[index]) /
+            (prepared.fractions[index + 1] - prepared.fractions[index]);
+          const start = prepared.points[index];
+          const end = prepared.points[index + 1];
+          return Vec2D.add(start, Vec2D.scale(Vec2D.sub(end, start), ratio));
+        };
+      };
+      const sampleFirst = sample(first);
+      const sampleSecond = sample(second);
+      const firstPoints = fractions.map(sampleFirst);
+      const secondPoints = fractions.map(sampleSecond);
+      return fractions
+        .slice(1)
+        .map(
+          (_, i) =>
+            triangle(firstPoints[i], firstPoints[i + 1], secondPoints[i]) +
+            triangle(firstPoints[i + 1], secondPoints[i + 1], secondPoints[i]),
+        )
+        .join("");
+    })
+    .join("");
+}
+
 export function buildCorridorPaths(
   graph: Map<number, Set<number>>,
   endNodeIds: ReadonlySet<number> = new Set(),

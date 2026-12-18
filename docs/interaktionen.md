@@ -50,8 +50,12 @@ Tabellenzeilen. **Ziehen** bedeutet: linke Maustaste gedrückt halten, bewegen u
 
 Ein DrawNode verändert zunächst nur die Darstellung; er ist kein betrieblicher Knoten.
 Im aktuellen Arbeitsstand blendet ein Zugfilter DrawNodes nicht aus: Verschieben oder Löschen
-betrifft auch zugeordnete, ausgefilterte Züge. Der separate DrawNode-Filter blendet die Punkte aus,
-ohne ihre Zugwege zu verändern. Der neue Filter «nur Korridore» ist noch nicht fertig geprüft.
+betrifft auch zugeordnete, ausgefilterte Züge. Der separate DrawNode-Filter und «nur Korridore»
+blenden die Punkte aus, ohne ihre Zugwege zu verändern; sichtbare Korridorbänder bleiben durchgehend.
+Die gesamte DrawNode-Fläche wird dabei in der Farbe des zugehörigen Segmentbands gefüllt.
+«Anzeigefilter zurücksetzen» zeigt DrawNodes wieder an und deaktiviert «nur Korridore»,
+ohne Zug- oder Label-Filter zurückzusetzen. «Alle Filter zurücksetzen» setzt ebenfalls beide zurück.
+Die visuelle Prüfung und der Export mit dem Filter «nur Korridore» sind noch offen.
 
 | Bild | Funktion                         | Interaktion und Ergebnis                                                                                                                                                                                                                   |
 | ---- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

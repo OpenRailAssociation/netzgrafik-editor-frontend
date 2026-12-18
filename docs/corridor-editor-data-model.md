@@ -79,11 +79,11 @@ This example shows only the relevant fields. IDs 10, 15, 20 and 101–104 must r
 }
 ```
 
-Two tracks do not imply `capacity: 2`; the value shown is just an independent Resource field. Segment Section IDs are derived from the unordered Node pair at runtime, including an empty set for an unused segment; the current working tree does not serialize that derived list. Normalization orders endpoints by Node ID and reverses the DrawNode sequence when needed. A train travelling in reverse traverses its assigned points in reverse order.
+Two tracks do not imply `capacity: 2`; the value shown is just an independent Resource field. Segment Section IDs are derived from the unordered Node pair at runtime, including an empty set for an unused segment; serialization does not write that derived list. Normalization orders endpoints by Node ID and reverses the DrawNode sequence when needed. A train travelling in reverse traverses its assigned points in reverse order.
 
 Each DrawNode's `trainrunSectionIds` specifies the Sections using it. Missing IDs in older files mean all Sections on that segment; synchronization writes the current, sorted IDs. Missing `shared` is treated like true: newly associated Sections join shared DrawNodes, but previously excluded Sections remain excluded. `shared: false` can still list multiple Sections; it does not automatically gain new ones. During synchronization, `retainWhenEmpty` controls whether an unassigned point remains; when omitted it defaults to `shared !== false`. Explicitly detaching the last train uses the same lifetime rule. Merging unions assignments; the result is shared if either point was shared. The model supports different subsets of the segment's ordered points, not arbitrary independently ordered paths or parallel segment identities.
 
-Saved filter settings may contain optional `filterDrawNodes`; missing or false shows DrawNodes and true hides them without changing routes. The working tree also contains an unfinished `corridorOnly` display filter. Its tests are not yet green, so its end-to-end behavior is not established.
+Saved filter settings may contain optional `filterDrawNodes`; true hides DrawNodes without changing routes. `corridorOnly` also hides DrawNodes regardless of that setting. Turning it off restores the separate DrawNode filter's effect. Display reset and reset-all clear both flags; display reset preserves train and label filters. Visual and export validation remains open.
 
 ## 4. Grouping and identity
 
@@ -129,7 +129,7 @@ Undo snapshots include Nodes, Sections, segment geometry, origin, Resources and 
 
 The reader accepts the flat `topology.corridorSegments` list, the earlier nested `topology.corridors[].corridorSegments` form and older `topology.corridors` arrays whose entries are direct segment records. An older grouped path may contain `pathPoints` with real Node IDs. It is expanded into direct segments; if one legacy Resource spans several resulting segments, the additional segments receive independent Resources with the same track count. Files without topology are accepted. A segment without a Resource reference receives a two-track Resource; an explicit reference to a missing Resource or one without `trackCount` is an error, not a default. Explicit track counts other than 1, 2 or 4 are rejected.
 
-New output uses the flat `topology.corridorSegments`, not `corridors` or `pathPoints`. In the working tree, serialization omits the derived segment Section list; per-DrawNode Section IDs and segment Resource references remain. Earlier files may contain the segment list. `manual` and `shared` remain optional. Resources belonging to ordinary Nodes may omit `trackCount`.
+New output uses the flat `topology.corridorSegments`, not `corridors` or `pathPoints`. Serialization omits the derived segment Section list; per-DrawNode Section IDs and segment Resource references remain. Earlier files may contain the segment list. `manual` and `shared` remain optional. Resources belonging to ordinary Nodes may omit `trackCount`.
 
 ```text
 Legacy: topology.corridors[] → segment, nested segments or pathPoints
@@ -145,7 +145,7 @@ Each Section uses the DrawNodes assigned to it on the segment. For each DrawNode
 
 A hovered DrawNode shows per-train pins for detaching a train or moving it between DrawNodes on the same real segment. Moving or drawing a DrawNode shows a dotted outline around both DrawNodes when their occupied grid cells overlap or are horizontally or vertically adjacent on that segment. Both points and their assignments remain separate during the drag. Release commits the merge; dragging apart cancels the preview.
 
-In both modes DrawNode areas are behind train paths and their hover pins remain above. In the current working tree, train filtering does not hide points, including points without trains; moving or deleting a point affects all its assigned Sections, including filtered trains. The separate DrawNode display filter hides the points without changing their routes. The new corridor-only filter is still under validation.
+In both modes DrawNode areas are behind train paths and their hover pins remain above. Train filtering does not hide points, including points without trains; moving or deleting a point affects all its assigned Sections, including filtered trains. The separate DrawNode display filter and corridor-only mode hide the points without deleting them or changing their routes; visible corridor bands cover the full DrawNode area in the segment color. Visual and export validation remains open.
 
 Track controls are visible on the hovered segment and on every segment of a selected Corridor. Changing a selected Corridor's control changes all of its segments as one action; if that merges adjacent Corridors, selection moves to the resulting Corridor. All controls are hidden while a DrawNode is dragged. See the [routing and UX sketches](./corridor-editor-routing-ux.md) for diagrams and edge cases.
 

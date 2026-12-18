@@ -38,6 +38,7 @@ import {TransitionViewObject} from "./transitionViewObject";
 import {OrthogonalTrainrunSectionRouter} from "src/app/services/util/trainrunsection.orthogonal";
 
 export class TrainrunSectionsView {
+  trainrunSectionRootGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   trainrunSectionGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   private sectionDragStartPosition: Vec2D | null = null;
 
@@ -989,6 +990,7 @@ export class TrainrunSectionsView {
 
   setGroup(trainrunSectionGroup: d3.Selection<SVGGElement, undefined, Element, undefined>) {
     trainrunSectionGroup.attr("class", "TrainrunSectionsView");
+    this.trainrunSectionRootGroup = trainrunSectionGroup;
     this.trainrunSectionGroup = trainrunSectionGroup
       .append(StaticDomTags.GROUP_SVG)
       .attr("class", "TrainrunSectionsEdgeGroup");
