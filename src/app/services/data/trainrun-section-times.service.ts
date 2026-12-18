@@ -273,6 +273,13 @@ export class TrainrunSectionTimesService {
     this.timeStructure[key] = finalMinutes;
   }
 
+  private setTravelTime(key: "travelTime" | "bottomTravelTime", minutes: number) {
+    this.timeStructure[key] = Math.max(
+      this.getMinimumTravelTime(),
+      this.mod60ToDisplayPrecision(minutes),
+    );
+  }
+
   private onNodeTailDepartureTimeChanged(keys: LeftAndRightStructureKeys) {
     this.showWarningTwoLocks = false;
     this.roundAllTimes();
@@ -648,6 +655,8 @@ export class TrainrunSectionTimesService {
         this.nodesOrdered,
       );
     const {leftSymmetry, rightSymmetry} = this.symmetryStructure;
+    const modelLeftSymmetry = leftSection.getTailSymmetry();
+    const modelRightSymmetry = rightSection.getHeadSymmetry();
     leftSection.setTailSymmetry(leftSymmetry);
     rightSection.setHeadSymmetry(rightSymmetry);
 
@@ -655,17 +664,101 @@ export class TrainrunSectionTimesService {
     // times are propagated left-to-right, time propagation will stop at the
     // right arrival time and will not update the bottom half. We need to
     // propagate time starting from the asymmetric side towards the symmetric
-    // side.
-    if (rightSymmetry) {
-      this.onDirectTravelTimeChanged(leftToRightStructureKeys, false);
+    // side. A re-enabled side restores its symmetry from its arrival time.
+    if (leftSymmetry && !modelLeftSymmetry) {
+      this.showWarningTwoLocks = false;
+      this.roundAllTimes();
+      this.removeOffsetAndBackTransformTimeStructure();
+      this.restoreTailNodeSymmetry(leftToRightStructureKeys, leftSection.getTailNode());
+      this.updateTrainrunSectionTime();
+      this.applyOffsetAndTransformTimeStructure();
+    } else if (rightSymmetry && !modelRightSymmetry) {
+      this.showWarningTwoLocks = false;
+      this.roundAllTimes();
+      this.removeOffsetAndBackTransformTimeStructure();
+      this.restoreHeadNodeSymmetry(leftToRightStructureKeys);
+      this.updateTrainrunSectionTime();
+      this.applyOffsetAndTransformTimeStructure();
     } else {
-      this.onDirectTravelTimeChanged(rightToLeftStructureKeys, true);
+      this.onDirectTravelTimeChanged(
+        rightSymmetry ? leftToRightStructureKeys : rightToLeftStructureKeys,
+        !rightSymmetry,
+      );
     }
 
     TrainrunSectionValidator.validateOneSection(leftSection.trainrunSection);
     TrainrunSectionValidator.validateOneSection(rightSection.trainrunSection);
 
     this.trainrunSectionService.trainrunSectionsUpdated();
+  }
+
+  /**
+   * Restores symmetry on the tail node. The tail arrival time is kept and the
+   * tail departure time is mirrored to it — except at a non-stop transit,
+   * where the arrival is dictated by the incoming section's restored
+   * departure: there the departure is kept and the arrival is mirrored. The
+   * head times follow from the (unchanged) forward travel time; the reverse
+   * travel time absorbs the difference.
+   */
+  private restoreTailNodeSymmetry(keys: LeftAndRightStructureKeys, tailNode: Node) {
+    if (tailNode.isNonStop(this.selectedTrainrunSection)) {
+      this.timeStructure[keys.tailArrivalTime] = TrainrunsectionHelper.getSymmetricTime(
+        this.timeStructure[keys.tailDepartureTime],
+      );
+    } else {
+      this.timeStructure[keys.tailDepartureTime] = TrainrunsectionHelper.getSymmetricTime(
+        this.timeStructure[keys.tailArrivalTime],
+      );
+    }
+    this.timeStructure[keys.headArrivalTime] = this.mod60ToDisplayPrecision(
+      this.timeStructure[keys.tailDepartureTime] + this.timeStructure[keys.travelTime],
+    );
+    if (this.symmetryStructure[keys.headSymmetry]) {
+      this.timeStructure[keys.headDepartureTime] = TrainrunsectionHelper.getSymmetricTime(
+        this.timeStructure[keys.headArrivalTime],
+      );
+    }
+    this.setTravelTime(
+      keys.reverseTravelTime,
+      this.timeStructure[keys.tailArrivalTime] - this.timeStructure[keys.headDepartureTime],
+    );
+  }
+
+  /**
+   * Restores symmetry on the head node: the head arrival time is kept and the
+   * head departure time is mirrored to it. The tail departure time is mirrored
+   * as well when the tail is symmetric; an asymmetric tail keeps its times and
+   * absorbs changes into its arrival time or the reverse travel time,
+   * depending on the travel time lock.
+   */
+  private restoreHeadNodeSymmetry(keys: LeftAndRightStructureKeys) {
+    this.timeStructure[keys.headDepartureTime] = TrainrunsectionHelper.getSymmetricTime(
+      this.timeStructure[keys.headArrivalTime],
+    );
+    if (this.symmetryStructure[keys.tailSymmetry]) {
+      this.timeStructure[keys.tailDepartureTime] = TrainrunsectionHelper.getSymmetricTime(
+        this.timeStructure[keys.tailArrivalTime],
+      );
+    }
+    this.setTravelTime(
+      keys.travelTime,
+      this.timeStructure[keys.headArrivalTime] - this.timeStructure[keys.tailDepartureTime],
+    );
+    if (this.symmetryStructure[keys.tailSymmetry]) {
+      this.setTravelTime(
+        keys.reverseTravelTime,
+        this.timeStructure[keys.tailArrivalTime] - this.timeStructure[keys.headDepartureTime],
+      );
+    } else if (this.lockStructure.travelTimeLock) {
+      this.timeStructure[keys.tailArrivalTime] = this.mod60ToDisplayPrecision(
+        this.timeStructure[keys.headDepartureTime] + this.timeStructure[keys.reverseTravelTime],
+      );
+    } else {
+      this.setTravelTime(
+        keys.reverseTravelTime,
+        this.timeStructure[keys.tailArrivalTime] - this.timeStructure[keys.headDepartureTime],
+      );
+    }
   }
 
   /* Number of stops */
