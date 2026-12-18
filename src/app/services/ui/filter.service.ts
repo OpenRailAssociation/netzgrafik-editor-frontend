@@ -392,19 +392,29 @@ export class FilterService implements OnDestroy {
       return true;
     }
     /* Implement user defined filtering */
-    const filterTrainrunSection = this.checkFilterTrainrunLabels(trainrun.getLabelIds());
+    if (
+      !this.checkFilterTrainrunLabels(trainrun.getLabelIds()) ||
+      !this.isFilterTrainrunFrequencyEnabled(trainrun.getTrainrunFrequency()) ||
+      !this.isFilterTrainrunCategoryEnabled(trainrun.getTrainrunCategory()) ||
+      !this.isFilterTrainrunTimeCategoryEnabled(trainrun.getTrainrunTimeCategory()) ||
+      !this.isFilterDirectionEnabled(trainrun.getDirection())
+    ) {
+      return false;
+    }
+
+    const symmetry = this.activeFilterSetting.filterSymmetry;
+    if (symmetry.length === 0) {
+      return false;
+    }
+    if (symmetry.length > 1 && symmetry.includes(true) && symmetry.includes(false)) {
+      return true;
+    }
+
     const trainrunSections = this.dataService.getTrainrunSectionsByTrainrunId(trainrun.getId());
     const hasAsymmetricalSection = trainrunSections.some(
       (trainrunSection: TrainrunSection) => !trainrunSection.isSymmetric(),
     );
-    return (
-      filterTrainrunSection &&
-      this.isFilterTrainrunFrequencyEnabled(trainrun.getTrainrunFrequency()) &&
-      this.isFilterTrainrunCategoryEnabled(trainrun.getTrainrunCategory()) &&
-      this.isFilterTrainrunTimeCategoryEnabled(trainrun.getTrainrunTimeCategory()) &&
-      this.isFilterDirectionEnabled(trainrun.getDirection()) &&
-      this.isFilterSymmetryEnabled(!hasAsymmetricalSection)
-    );
+    return symmetry.includes(!hasAsymmetricalSection);
   }
 
   filterNote(note: Note): boolean {
