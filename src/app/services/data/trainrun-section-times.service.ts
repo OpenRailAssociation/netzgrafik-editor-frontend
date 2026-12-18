@@ -227,6 +227,10 @@ export class TrainrunSectionTimesService {
     this.timeStructure[keyValue] = this.mod60ToDisplayPrecision(this.timeStructure[keyValue]);
   }
 
+  private getMinimumTravelTime(): number {
+    return TrainrunsectionHelper.getMinimumTravelTime(this.filterService.getTimeDisplayPrecision());
+  }
+
   /**
    * Positive modulo 60, rounded to the display precision,
    * preventing values like 12.099999999999994 instead of 12.1.
@@ -447,7 +451,7 @@ export class TrainrunSectionTimesService {
 
   onTravelTimeButtonMinus() {
     this.timeStructure.travelTime -= this.getTimeButtonMinusStep(this.timeStructure.travelTime);
-    this.timeStructure.travelTime = Math.max(1, this.timeStructure.travelTime);
+    this.timeStructure.travelTime = Math.max(this.getMinimumTravelTime(), this.timeStructure.travelTime);
     this.highlightTravelTimeElement = false;
     this.onTravelTimeChanged();
   }
@@ -468,7 +472,7 @@ export class TrainrunSectionTimesService {
     this.timeStructure.bottomTravelTime -= this.getTimeButtonMinusStep(
       this.timeStructure.bottomTravelTime,
     );
-    this.timeStructure.bottomTravelTime = Math.max(1, this.timeStructure.bottomTravelTime);
+    this.timeStructure.bottomTravelTime = Math.max(this.getMinimumTravelTime(), this.timeStructure.bottomTravelTime);
     this.highlightTravelTimeElement = false;
     this.onBottomTravelTimeChanged();
   }
