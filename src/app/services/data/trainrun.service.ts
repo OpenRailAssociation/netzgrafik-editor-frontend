@@ -23,7 +23,6 @@ import {
   NonStopTrainrunIterator,
   TrainrunIterator,
 } from "../util/trainrun.iterator";
-import {LogService} from "../../logger/log.service";
 import {LabelService} from "./label.service";
 import {FilterService} from "../ui/filter.service";
 import {Transition} from "../../models/transition.model";
@@ -63,7 +62,6 @@ export class TrainrunService {
   private trainrunSectionService: TrainrunSectionService = null;
 
   constructor(
-    private logService: LogService,
     private labelService: LabelService,
     private filterService: FilterService,
   ) {}
@@ -916,19 +914,19 @@ export class TrainrunService {
   }
 
   public getIterator(node: Node, trainrunSection: TrainrunSection) {
-    return new TrainrunIterator(this.logService, node, trainrunSection);
+    return new TrainrunIterator(node, trainrunSection);
   }
 
   public getNonStopIterator(node: Node, trainrunSection: TrainrunSection) {
-    return new NonStopTrainrunIterator(this.logService, node, trainrunSection);
+    return new NonStopTrainrunIterator(node, trainrunSection);
   }
 
   public getBackwardIterator(node: Node, trainrunSection: TrainrunSection) {
-    return new BackwardTrainrunIterator(this.logService, node, trainrunSection);
+    return new BackwardTrainrunIterator(node, trainrunSection);
   }
 
   public getBackwardNonStopIterator(node: Node, trainrunSection: TrainrunSection) {
-    return new BackwardNonStopTrainrunIterator(this.logService, node, trainrunSection);
+    return new BackwardNonStopTrainrunIterator(node, trainrunSection);
   }
 
   /**

@@ -9,8 +9,6 @@ import {Node} from "../../models/node.model";
 import {LabelGroupService} from "../../services/data/labelgroup.service";
 import {LabelService} from "../data/label.service";
 import {NetzgrafikColoringService} from "../../services/data/netzgrafikColoring.service";
-import {LogService} from "../../logger/log.service";
-import {LogPublishersService} from "../../logger/log.publishers.service";
 import {FilterService} from "../../services/ui/filter.service";
 import {UiInteractionService} from "../../services/ui/ui.interaction.service";
 import {LoadPerlenketteService} from "../../perlenkette/service/load-perlenkette.service";
@@ -27,8 +25,6 @@ describe("PositionTransformationService", () => {
   let trainrunSectionService: TrainrunSectionService;
   let baseDataService: BaseDataService;
   let noteService: NoteService;
-  let logService: LogService = null;
-  let logPublishersService: LogPublishersService = null;
   let labelGroupService: LabelGroupService = null;
   let labelService: LabelService = null;
   let filterService: FilterService = null;
@@ -40,12 +36,10 @@ describe("PositionTransformationService", () => {
   beforeEach(() => {
     baseDataService = new BaseDataService();
     resourceService = new ResourceService();
-    logPublishersService = new LogPublishersService();
-    logService = new LogService(logPublishersService);
     labelGroupService = new LabelGroupService();
     labelService = new LabelService(labelGroupService);
     filterService = new FilterService(labelService, labelGroupService);
-    trainrunService = new TrainrunService(logService, labelService, filterService);
+    trainrunService = new TrainrunService(labelService, filterService);
     trainrunSectionService = new TrainrunSectionService(trainrunService, filterService);
     nodeService = new NodeService(
       resourceService,

@@ -4,8 +4,6 @@ import {TrainrunSectionService} from "../app/services/data/trainrunsection.servi
 import {BaseDataService} from "../app/services/data/basedata.service";
 import {DataService} from "../app/services/data/data.service";
 import {ResourceService} from "../app/services/data/resource.service";
-import {LogService} from "../app/logger/log.service";
-import {LogPublishersService} from "../app/logger/log.publishers.service";
 import {NetzgrafikUnitTestingReconnectTrainrunSection} from "./netzgrafik.unit.test.reconnect.trainrunsections";
 import {NoteService} from "../app/services/data/note.service";
 import {LabelGroupService} from "../app/services/data/labelgroup.service";
@@ -21,8 +19,6 @@ describe("Reconnect TrainrunSection Test", () => {
   let trainrunSectionService: TrainrunSectionService = null;
   let baseDataService: BaseDataService = null;
   let noteService: NoteService = null;
-  let logService: LogService = null;
-  let logPublishersService: LogPublishersService = null;
   let labelGroupService: LabelGroupService = null;
   let labelService: LabelService = null;
   let filterService: FilterService = null;
@@ -31,12 +27,10 @@ describe("Reconnect TrainrunSection Test", () => {
   beforeEach(() => {
     baseDataService = new BaseDataService();
     resourceService = new ResourceService();
-    logPublishersService = new LogPublishersService();
-    logService = new LogService(logPublishersService);
     labelGroupService = new LabelGroupService();
     labelService = new LabelService(labelGroupService);
     filterService = new FilterService(labelService, labelGroupService);
-    trainrunService = new TrainrunService(logService, labelService, filterService);
+    trainrunService = new TrainrunService(labelService, filterService);
     trainrunSectionService = new TrainrunSectionService(trainrunService, filterService);
     nodeService = new NodeService(
       resourceService,
