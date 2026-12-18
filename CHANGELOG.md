@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.13.9](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/compare/netzgrafik-editor-frontend-v2.13.8...netzgrafik-editor-frontend-v2.13.9) (2026-12-18)
+
+
+### Bug Fixes
+
+* **search:** allow search inputs to shrink in narrow panels ([90f227e](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/commit/90f227e3ee16502360eb1fb67270a1a8e7626e6a)), refs [#1618](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/issues/1618)
+
+
+### Performance Improvements
+
+* **models:** resolve trainrun section port once per lookup ([5c8b51e](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/commit/5c8b51e0c37debad45781f9d85e5e51a446887f8))
+
 ## [2.13.8](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/compare/netzgrafik-editor-frontend-v2.13.7...netzgrafik-editor-frontend-v2.13.8) (2026-12-08)
 
 
