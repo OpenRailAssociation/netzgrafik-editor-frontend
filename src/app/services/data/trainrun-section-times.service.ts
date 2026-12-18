@@ -224,12 +224,20 @@ export class TrainrunSectionTimesService {
 
   private enforceNonNegativeTime(keyValue: keyof LeftAndRightTimeStructure) {
     // ensure non-negative time values for "keyValue"
-    this.timeStructure[keyValue] = MathUtils.mod60(this.timeStructure[keyValue]);
+    this.timeStructure[keyValue] = this.mod60ToDisplayPrecision(this.timeStructure[keyValue]);
+  }
+
+  /**
+   * Positive modulo 60, rounded to the display precision,
+   * preventing values like 12.099999999999994 instead of 12.1.
+   */
+  private mod60ToDisplayPrecision(value: number): number {
+    return MathUtils.round(MathUtils.mod60(value), this.filterService.getTimeDisplayPrecision());
   }
 
   private updateTravelTimeMinutes(key: "travelTime" | "bottomTravelTime", minutes: number) {
     const extraHour = this.timeStructure[key] - (this.timeStructure[key] % 60);
-    this.timeStructure[key] = MathUtils.mod60(minutes);
+    this.timeStructure[key] = this.mod60ToDisplayPrecision(minutes);
     this.timeStructure[key] += extraHour;
   }
 
@@ -246,7 +254,7 @@ export class TrainrunSectionTimesService {
       );
     }
     if (!this.lockStructure[keys.headLock]) {
-      this.timeStructure[keys.headArrivalTime] = MathUtils.mod60(
+      this.timeStructure[keys.headArrivalTime] = this.mod60ToDisplayPrecision(
         this.timeStructure[keys.tailDepartureTime] + this.timeStructure[keys.travelTime],
       );
       if (this.symmetryStructure[keys.headSymmetry]) {
@@ -255,7 +263,7 @@ export class TrainrunSectionTimesService {
         );
         if (!this.symmetryStructure[keys.tailSymmetry]) {
           if (!this.lockStructure[keys.tailLock]) {
-            this.timeStructure[keys.tailArrivalTime] = MathUtils.mod60(
+            this.timeStructure[keys.tailArrivalTime] = this.mod60ToDisplayPrecision(
               this.timeStructure[keys.headDepartureTime] +
                 this.timeStructure[keys.reverseTravelTime],
             );
@@ -269,7 +277,7 @@ export class TrainrunSectionTimesService {
           }
         }
       } else {
-        this.timeStructure[keys.headDepartureTime] = MathUtils.mod60(
+        this.timeStructure[keys.headDepartureTime] = this.mod60ToDisplayPrecision(
           this.timeStructure[keys.tailArrivalTime] - this.timeStructure[keys.reverseTravelTime],
         );
       }
@@ -303,7 +311,7 @@ export class TrainrunSectionTimesService {
       );
     }
     if (!this.lockStructure[keys.headLock]) {
-      this.timeStructure[keys.headDepartureTime] = MathUtils.mod60(
+      this.timeStructure[keys.headDepartureTime] = this.mod60ToDisplayPrecision(
         this.timeStructure[keys.tailArrivalTime] - this.timeStructure[keys.reverseTravelTime],
       );
       if (this.symmetryStructure[keys.headSymmetry]) {
@@ -312,7 +320,7 @@ export class TrainrunSectionTimesService {
         );
         if (!this.symmetryStructure[keys.tailSymmetry]) {
           if (!this.lockStructure[keys.tailLock]) {
-            this.timeStructure[keys.tailDepartureTime] = MathUtils.mod60(
+            this.timeStructure[keys.tailDepartureTime] = this.mod60ToDisplayPrecision(
               this.timeStructure[keys.headArrivalTime] - this.timeStructure[keys.travelTime],
             );
           } else if (!this.lockStructure.travelTimeLock) {
@@ -325,7 +333,7 @@ export class TrainrunSectionTimesService {
           }
         }
       } else {
-        this.timeStructure[keys.headArrivalTime] = MathUtils.mod60(
+        this.timeStructure[keys.headArrivalTime] = this.mod60ToDisplayPrecision(
           this.timeStructure[keys.headDepartureTime] + this.timeStructure[keys.travelTime],
         );
       }
@@ -479,7 +487,7 @@ export class TrainrunSectionTimesService {
     }
 
     if (!this.lockStructure[keys.headLock]) {
-      this.timeStructure[keys.headArrivalTime] = MathUtils.mod60(
+      this.timeStructure[keys.headArrivalTime] = this.mod60ToDisplayPrecision(
         this.timeStructure[keys.tailDepartureTime] + this.timeStructure[keys.travelTime],
       );
       if (this.symmetryStructure[keys.headSymmetry]) {
@@ -488,7 +496,7 @@ export class TrainrunSectionTimesService {
         );
       }
       if (!this.lockStructure[keys.tailLock]) {
-        this.timeStructure[keys.tailArrivalTime] = MathUtils.mod60(
+        this.timeStructure[keys.tailArrivalTime] = this.mod60ToDisplayPrecision(
           this.timeStructure[keys.headDepartureTime] + this.timeStructure[keys.reverseTravelTime],
         );
       } else if (!this.lockStructure.travelTimeLock) {
@@ -500,7 +508,7 @@ export class TrainrunSectionTimesService {
         this.showWarningTwoLocks = true;
       }
     } else if (!this.lockStructure[keys.tailLock]) {
-      this.timeStructure[keys.tailDepartureTime] = MathUtils.mod60(
+      this.timeStructure[keys.tailDepartureTime] = this.mod60ToDisplayPrecision(
         this.timeStructure[keys.headArrivalTime] - this.timeStructure[keys.travelTime],
       );
       if (this.symmetryStructure[keys.tailSymmetry]) {
