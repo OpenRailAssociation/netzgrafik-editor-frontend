@@ -447,6 +447,57 @@ describe("TrainrunSectionTimesService", () => {
   });
 
   describe("single-section lock preferences", () => {
+    it("normalizes travelTime from -1 to 59", () => {
+      const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+      trainrunSectionTimesService.setTrainrunSection(ts);
+      trainrunSectionTimesService.getTimeStructure().travelTime = -1;
+      trainrunSectionTimesService.onTravelTimeChanged();
+      trainrunSectionTimesService.setTrainrunSection(ts);
+
+      expect(ts.getTravelTime()).toBe(59);
+      expect(ts.getBackwardTravelTime()).toBe(59);
+      expect(trainrunSectionTimesService.getTimeStructure().leftDepartureTime).toBe(12);
+      expect(ts.getTargetArrival()).toBe(11);
+
+      const symmetricTimes = trainrunSectionTimesService.getTimeStructure();
+      expect((symmetricTimes.leftArrivalTime + symmetricTimes.leftDepartureTime) % 60).toBe(0);
+      expect((symmetricTimes.rightArrivalTime + symmetricTimes.rightDepartureTime) % 60).toBe(0);
+    });
+
+    it("normalizes travelTime from -60 to 60", () => {
+      const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+      trainrunSectionTimesService.setTrainrunSection(ts);
+      trainrunSectionTimesService.getTimeStructure().travelTime = -60;
+      trainrunSectionTimesService.onTravelTimeChanged();
+      trainrunSectionTimesService.setTrainrunSection(ts);
+
+      expect(ts.getTravelTime()).toBe(60);
+      expect(ts.getBackwardTravelTime()).toBe(60);
+      expect(trainrunSectionTimesService.getTimeStructure().leftDepartureTime).toBe(12);
+      expect(ts.getTargetArrival()).toBe(12);
+
+      const symmetricTimes = trainrunSectionTimesService.getTimeStructure();
+      expect((symmetricTimes.leftArrivalTime + symmetricTimes.leftDepartureTime) % 60).toBe(0);
+      expect((symmetricTimes.rightArrivalTime + symmetricTimes.rightDepartureTime) % 60).toBe(0);
+    });
+
+    it("normalizes travelTime from 130 to 130", () => {
+      const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+      trainrunSectionTimesService.setTrainrunSection(ts);
+      trainrunSectionTimesService.getTimeStructure().travelTime = 130;
+      trainrunSectionTimesService.onTravelTimeChanged();
+      trainrunSectionTimesService.setTrainrunSection(ts);
+
+      expect(ts.getTravelTime()).toBe(130);
+      expect(ts.getBackwardTravelTime()).toBe(130);
+      expect(trainrunSectionTimesService.getTimeStructure().leftDepartureTime).toBe(12);
+      expect(ts.getTargetArrival()).toBe(22);
+
+      const symmetricTimes = trainrunSectionTimesService.getTimeStructure();
+      expect((symmetricTimes.leftArrivalTime + symmetricTimes.leftDepartureTime) % 60).toBe(0);
+      expect((symmetricTimes.rightArrivalTime + symmetricTimes.rightDepartureTime) % 60).toBe(0);
+    });
+
     it("clamps the travelTime minus button at the minimum travel time", () => {
       const ts = trainrunSectionService.getTrainrunSectionFromId(1);
       trainrunSectionTimesService.setTrainrunSection(ts);
@@ -465,6 +516,45 @@ describe("TrainrunSectionTimesService", () => {
       expect((symmetricTimes.rightArrivalTime + symmetricTimes.rightDepartureTime) % 60).toBe(0);
     });
 
+    it("clamps a direct zero travelTime to the minimum travel time", () => {
+      const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+      trainrunSectionTimesService.setTrainrunSection(ts);
+      trainrunSectionTimesService.getTimeStructure().travelTime = 0;
+      const minimumTravelTime = 1 / Math.pow(10, filterService.getTimeDisplayPrecision());
+      trainrunSectionTimesService.onTravelTimeChanged();
+      trainrunSectionTimesService.setTrainrunSection(ts);
+
+      expect(ts.getTravelTime()).toBeCloseTo(minimumTravelTime);
+      expect(ts.getBackwardTravelTime()).toBeCloseTo(minimumTravelTime);
+      expect(trainrunSectionTimesService.getTimeStructure().travelTime).toBeCloseTo(
+        minimumTravelTime,
+      );
+      expect(trainrunSectionTimesService.getTimeStructure().bottomTravelTime).toBeCloseTo(
+        minimumTravelTime,
+      );
+
+      const symmetricTimes = trainrunSectionTimesService.getTimeStructure();
+      expect((symmetricTimes.leftArrivalTime + symmetricTimes.leftDepartureTime) % 60).toBe(0);
+      expect((symmetricTimes.rightArrivalTime + symmetricTimes.rightDepartureTime) % 60).toBe(0);
+    });
+
+    it("normalizes bottomTravelTime from 130 to 130", () => {
+      const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+      trainrunSectionTimesService.setTrainrunSection(ts);
+      trainrunSectionTimesService.getTimeStructure().bottomTravelTime = 130;
+      trainrunSectionTimesService.onBottomTravelTimeChanged();
+      trainrunSectionTimesService.setTrainrunSection(ts);
+
+      expect(ts.getTravelTime()).toBe(130);
+      expect(ts.getBackwardTravelTime()).toBe(130);
+      expect(trainrunSectionTimesService.getTimeStructure().leftDepartureTime).toBe(12);
+      expect(ts.getTargetArrival()).toBe(22);
+
+      const symmetricTimes = trainrunSectionTimesService.getTimeStructure();
+      expect((symmetricTimes.leftArrivalTime + symmetricTimes.leftDepartureTime) % 60).toBe(0);
+      expect((symmetricTimes.rightArrivalTime + symmetricTimes.rightDepartureTime) % 60).toBe(0);
+    });
+
     it("clamps the bottomTravelTime minus button at the minimum travel time", () => {
       const ts = trainrunSectionService.getTrainrunSectionFromId(1);
       trainrunSectionTimesService.setTrainrunSection(ts);
@@ -477,6 +567,28 @@ describe("TrainrunSectionTimesService", () => {
       trainrunSectionTimesService.onBottomTravelTimeButtonMinus();
       expect(ts.getTravelTime()).toBeCloseTo(minimumTravelTime);
       expect(ts.getBackwardTravelTime()).toBeCloseTo(minimumTravelTime);
+
+      const symmetricTimes = trainrunSectionTimesService.getTimeStructure();
+      expect((symmetricTimes.leftArrivalTime + symmetricTimes.leftDepartureTime) % 60).toBe(0);
+      expect((symmetricTimes.rightArrivalTime + symmetricTimes.rightDepartureTime) % 60).toBe(0);
+    });
+
+    it("clamps a direct zero bottomTravelTime to the minimum travel time", () => {
+      const ts = trainrunSectionService.getTrainrunSectionFromId(1);
+      trainrunSectionTimesService.setTrainrunSection(ts);
+      trainrunSectionTimesService.getTimeStructure().bottomTravelTime = 0;
+      const minimumTravelTime = 1 / Math.pow(10, filterService.getTimeDisplayPrecision());
+      trainrunSectionTimesService.onBottomTravelTimeChanged();
+      trainrunSectionTimesService.setTrainrunSection(ts);
+
+      expect(ts.getTravelTime()).toBeCloseTo(minimumTravelTime);
+      expect(ts.getBackwardTravelTime()).toBeCloseTo(minimumTravelTime);
+      expect(trainrunSectionTimesService.getTimeStructure().travelTime).toBeCloseTo(
+        minimumTravelTime,
+      );
+      expect(trainrunSectionTimesService.getTimeStructure().bottomTravelTime).toBeCloseTo(
+        minimumTravelTime,
+      );
 
       const symmetricTimes = trainrunSectionTimesService.getTimeStructure();
       expect((symmetricTimes.leftArrivalTime + symmetricTimes.leftDepartureTime) % 60).toBe(0);

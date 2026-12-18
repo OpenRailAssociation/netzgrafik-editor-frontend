@@ -239,6 +239,25 @@ export class TrainrunSectionTimesService {
     return MathUtils.round(MathUtils.mod60(value), this.filterService.getTimeDisplayPrecision());
   }
 
+  /**
+   * Normalizes a directly edited travel time: negative values are wrapped into
+   * the [0, 60] range (a wrapped 0 becomes 60), values below the minimum
+   * travel time are clamped to it.
+   */
+  private normalizeDirectTravelTime(key: "travelTime" | "bottomTravelTime"): void {
+    const minimumTravelTime = this.getMinimumTravelTime();
+    let value = this.timeStructure[key];
+    if (value < 0) {
+      value = this.mod60ToDisplayPrecision(value);
+      if (value < minimumTravelTime) {
+        value = 60;
+      }
+    } else if (value < minimumTravelTime) {
+      value = minimumTravelTime;
+    }
+    this.timeStructure[key] = value;
+  }
+
   private updateTravelTimeMinutes(key: "travelTime" | "bottomTravelTime", minutes: number) {
     const extraHour = this.timeStructure[key] - (this.timeStructure[key] % 60);
     this.timeStructure[key] = this.mod60ToDisplayPrecision(minutes);
@@ -451,7 +470,10 @@ export class TrainrunSectionTimesService {
 
   onTravelTimeButtonMinus() {
     this.timeStructure.travelTime -= this.getTimeButtonMinusStep(this.timeStructure.travelTime);
-    this.timeStructure.travelTime = Math.max(this.getMinimumTravelTime(), this.timeStructure.travelTime);
+    this.timeStructure.travelTime = Math.max(
+      this.getMinimumTravelTime(),
+      this.timeStructure.travelTime,
+    );
     this.highlightTravelTimeElement = false;
     this.onTravelTimeChanged();
   }
@@ -472,7 +494,10 @@ export class TrainrunSectionTimesService {
     this.timeStructure.bottomTravelTime -= this.getTimeButtonMinusStep(
       this.timeStructure.bottomTravelTime,
     );
-    this.timeStructure.bottomTravelTime = Math.max(this.getMinimumTravelTime(), this.timeStructure.bottomTravelTime);
+    this.timeStructure.bottomTravelTime = Math.max(
+      this.getMinimumTravelTime(),
+      this.timeStructure.bottomTravelTime,
+    );
     this.highlightTravelTimeElement = false;
     this.onBottomTravelTimeChanged();
   }
@@ -485,6 +510,8 @@ export class TrainrunSectionTimesService {
     this.showWarningTwoLocks = false;
     this.roundAllTimes();
     this.removeOffsetAndBackTransformTimeStructure();
+
+    this.normalizeDirectTravelTime(keys.travelTime);
 
     if (this.symmetryStructure.leftSymmetry && this.symmetryStructure.rightSymmetry) {
       this.timeStructure[keys.reverseTravelTime] = this.timeStructure[keys.travelTime];
