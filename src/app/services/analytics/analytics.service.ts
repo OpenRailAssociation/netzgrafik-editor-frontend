@@ -73,7 +73,11 @@ export class AnalyticsService implements OnDestroy {
             // Exclude all edges leaving the departure node, except the one that
             // follows the trainrun section.
             if (v1.nodeId === departureNodeId && v1.isDeparture) {
-              return v2.trainrunSectionId === startTrainrunSectionId;
+              const expanded = sectionExpansion.get(v2.trainrunSectionId);
+              const firstSectionId = expanded
+                ? expanded[v2.trainrunId < 0 ? expanded.length - 1 : 0]
+                : v2.trainrunSectionId;
+              return firstSectionId === startTrainrunSectionId;
             }
             // Exclude all edges entering the departure node.
             const arrivesBackAtDeparture = !v2.isDeparture && v2.nodeId === departureNodeId;
