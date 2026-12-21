@@ -50,29 +50,31 @@ Tabellenzeilen. **Ziehen** bedeutet: linke Maustaste gedrückt halten, bewegen u
 
 Ein DrawNode verändert zunächst nur die Darstellung; er ist kein betrieblicher Knoten.
 Im aktuellen Arbeitsstand blendet ein Zugfilter DrawNodes nicht aus: Verschieben oder Löschen
-betrifft auch zugeordnete, ausgefilterte Züge. Der separate DrawNode-Filter und «nur Korridore»
+betrifft auch zugeordnete, ausgefilterte Züge. Beim Anfahren oder bei der Punktauswahl zeigt ein
+Hinweis die Anzahl betroffener ausgefilterter Züge für Verschieben und Löschen getrennt an; beim
+Löschen wird der DrawNode entfernt, nicht der Zug. Der separate DrawNode-Filter und «nur Korridore»
 blenden die Punkte aus, ohne ihre Zugwege zu verändern; sichtbare Korridorbänder bleiben durchgehend.
 Die gesamte DrawNode-Fläche wird dabei in der Farbe des zugehörigen Segmentbands gefüllt.
 «Anzeigefilter zurücksetzen» zeigt DrawNodes wieder an und deaktiviert «nur Korridore»,
 ohne Zug- oder Label-Filter zurückzusetzen. «Alle Filter zurücksetzen» setzt ebenfalls beide zurück.
 Die visuelle Prüfung und der Export mit dem Filter «nur Korridore» sind noch offen.
 
-| Bild | Funktion                         | Interaktion und Ergebnis                                                                                                                                                                                                                   |
-| ---- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| D1   | Individuellen DrawNode erstellen | Im Netzgrafikmodus eine Zuglinie mehr als **32 Bildschirm-Pixel** ziehen. Beim Loslassen entsteht der Punkt für diesen Zug und rastet ins Raster ein.                                                                                      |
-| D1   | Gemeinsamen DrawNode erstellen   | Im Korridormodus das Korridorband mehr als 32 Bildschirm-Pixel ziehen und loslassen. Alternativ das Band doppelklicken.                                                                                                                    |
-| D2   | Erstellung abbrechen             | Bei weiterhin gedrückter Maustaste innerhalb der 32-Pixel-Grenze zurückgehen; die Vorschau verschwindet. Dort loslassen erstellt keinen Punkt.                                                                                             |
-| D3   | DrawNode verschieben             | Fläche oder Verschiebesymbol links ziehen. Die zugeordneten Züge folgen; beim Loslassen wird auf das Raster ausgerichtet.                                                                                                                  |
-| D3   | Mehrere Punkte bewegen           | Ist der Korridor ausgewählt, beeinflusst das Ziehen eines DrawNodes auch die Geometrie im Segment. `Shift` und Ziehen des Bandes bewegt seine DrawNodes gemeinsam.                                                                         |
-| D3   | Punkte zusammenführen            | DrawNode auf einen anderen Punkt desselben Segments ziehen; während des Ziehens ist die Zusammenführung reversibel, beim Loslassen wird sie übernommen.                                                                                    |
-| D4   | Pins anzeigen                    | DrawNode anfahren: Rand und Zug-Pins erscheinen; der angefahrene Pin wird grösser.                                                                                                                                                         |
-| D4   | Zug lösen                        | Pin ziehen: Die Zuglinie wird sofort als Vorschau geändert. Ausserhalb loslassen löst den Zug; nach dem letzten Zug bleibt ein im Korridormodus erstellter Punkt bestehen, ein durch Ziehen einer Zuglinie erstellter Punkt wird gelöscht. |
-| D4   | Lösen abbrechen                  | Pin bei gedrückter Maustaste zurück in den ursprünglichen DrawNode ziehen und dort loslassen. Die Zuordnung bleibt erhalten.                                                                                                               |
-| D4   | Zug umhängen                     | Pin auf einen anderen DrawNode desselben Segments ziehen und dort loslassen. Die 32-Pixel-Schwelle gilt hierfür nicht.                                                                                                                     |
-| D5   | In Knoten umwandeln              | DrawNode anfahren und den Stift rechts anklicken oder `S` drücken. Nur die durch den DrawNode geführten Züge erhalten am neuen echten Knoten eine Durchfahrt; die übrigen bleiben direkt verbunden. Rechts öffnen sich die Knotendaten.    |
-| D6   | DrawNode löschen                 | Im Korridormodus den DrawNode auswählen und `Delete` drücken. Alternativ den DrawNode anfahren und `Delete` drücken, sofern kein Korridor ausgewählt ist; im Netzgrafikmodus darf kein Zug ausgewählt sein.                                |
-| D6   | Auswahl aufheben                 | `Escape` hebt im Korridormodus die DrawNode-Auswahl auf, ohne den Punkt zu löschen. Ein weiteres `Escape` hebt die Korridorauswahl auf.                                                                                                    |
-| D6   | Weitere Löschgeste               | Einen DrawNode auf einen echten Knoten ziehen. Das entfernt den Geometriepunkt, nicht den Zug.                                                                                                                                             |
+| Bild | Funktion                         | Interaktion und Ergebnis                                                                                                                                                                                                                       |
+| ---- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1   | Individuellen DrawNode erstellen | Im Netzgrafikmodus eine Zuglinie mehr als **32 Bildschirm-Pixel** ziehen. Beim Loslassen entsteht der Punkt für diesen Zug und rastet ins Raster ein.                                                                                          |
+| D1   | Gemeinsamen DrawNode erstellen   | Im Korridormodus das Korridorband mehr als 32 Bildschirm-Pixel ziehen und loslassen. Alternativ das Band doppelklicken.                                                                                                                        |
+| D2   | Erstellung abbrechen             | Bei weiterhin gedrückter Maustaste innerhalb der 32-Pixel-Grenze zurückgehen; die Vorschau verschwindet. Dort loslassen erstellt keinen Punkt.                                                                                                 |
+| D3   | DrawNode verschieben             | Fläche oder Verschiebesymbol links ziehen. Die zugeordneten Züge folgen; beim Loslassen wird auf das Raster ausgerichtet.                                                                                                                      |
+| D3   | Mehrere Punkte bewegen           | Ist der Korridor ausgewählt, beeinflusst das Ziehen eines DrawNodes auch die Geometrie im Segment. `Shift` und Ziehen des Bandes bewegt seine DrawNodes gemeinsam.                                                                             |
+| D3   | Punkte zusammenführen            | DrawNode auf einen anderen Punkt desselben Segments ziehen; während des Ziehens ist die Zusammenführung reversibel, beim Loslassen wird sie übernommen.                                                                                        |
+| D4   | Pins anzeigen                    | DrawNode anfahren: Rand und Zug-Pins erscheinen; der angefahrene Pin wird grösser.                                                                                                                                                             |
+| D4   | Zug lösen                        | Pin ziehen: Die Zuglinie wird sofort als Vorschau geändert. Ausserhalb loslassen löst den Zug; nach dem letzten Zug bleibt ein im Korridormodus erstellter Punkt bestehen, ein durch Ziehen einer Zuglinie erstellter Punkt wird gelöscht.     |
+| D4   | Lösen abbrechen                  | Pin bei gedrückter Maustaste zurück in den ursprünglichen DrawNode ziehen und dort loslassen. Die Zuordnung bleibt erhalten.                                                                                                                   |
+| D4   | Zug umhängen                     | Pin auf einen anderen DrawNode desselben Segments ziehen und dort loslassen. Die 32-Pixel-Schwelle gilt hierfür nicht.                                                                                                                         |
+| D5   | In Knoten umwandeln              | DrawNode anfahren und das Knotensymbol rechts anklicken oder `S` drücken. Nur die durch den DrawNode geführten Züge erhalten am neuen echten Knoten eine Durchfahrt; die übrigen bleiben direkt verbunden. Rechts öffnen sich die Knotendaten. |
+| D6   | DrawNode löschen                 | Im Korridormodus den DrawNode auswählen und `Delete` drücken. Alternativ den DrawNode anfahren und `Delete` drücken, sofern kein Korridor ausgewählt ist; im Netzgrafikmodus darf kein Zug ausgewählt sein.                                    |
+| D6   | Auswahl aufheben                 | `Escape` hebt im Korridormodus die DrawNode-Auswahl auf, ohne den Punkt zu löschen. Ein weiteres `Escape` hebt die Korridorauswahl auf.                                                                                                        |
+| D6   | Weitere Löschgeste               | Einen DrawNode auf einen echten Knoten ziehen. Das entfernt den Geometriepunkt, nicht den Zug.                                                                                                                                                 |
 
 ## Korridore
 
@@ -84,7 +86,7 @@ Die visuelle Prüfung und der Export mit dem Filter «nur Korridore» sind noch 
 | C2   | Auswählen              | Band anklicken; erneutes Anklicken, `Escape` oder Klick auf die leere Fläche hebt die Auswahl auf.                                                            |
 | C2   | Löschen                | Leeren ausgewählten Korridor mit `Delete` löschen. Ein von Zügen benutzter Korridor wird nicht gelöscht.                                                      |
 | C3   | Form bearbeiten        | Band ziehen oder doppelklicken, um einen DrawNode zu erstellen; DrawNodes anschliessend verschieben.                                                          |
-| C4   | Gleiszahl              | Die eingeblendete Auswahl `1`, `2` oder `4` am Segment benutzen.                                                                                              |
+| C4   | Gleiszahl              | `1`, `2` oder `4` wählen. Bei Hover oder Tastaturfokus zeigen Beschriftung und Band, ob das Segment oder der ganze ausgewählte Korridor betroffen ist.        |
 | C4   | Leere Topologie ändern | Endpunkt oder sechseckigen Übergangsgriff eines leeren ausgewählten Korridors ziehen. Belegte Segmente und kollidierende Verbindungen werden nicht umgehängt. |
 
 ## Auswahl, Zwischenablage und Notizen

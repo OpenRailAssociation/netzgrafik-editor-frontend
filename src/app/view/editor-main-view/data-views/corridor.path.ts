@@ -57,7 +57,6 @@ export function createCorridorBandPath(
     const ordered = area > 0 ? [...polygon].reverse() : polygon;
     path += `${ordered.map((point, index) => `${index ? "L" : "M"}${point.getX()},${point.getY()}`).join("")}Z`;
   };
-  const miterLimit = 2;
   lengths.forEach((_, index) => {
     const start = points[index];
     const end = points[index + 1];
@@ -84,16 +83,7 @@ export function createCorridorBandPath(
     const side = turn > 0 ? -1 : 1;
     const firstOffset = Vec2D.add(end, Vec2D.scale(Vec2D.rot90(direction), side * endRadius));
     const secondOffset = Vec2D.add(end, Vec2D.scale(Vec2D.rot90(nextDirection), side * endRadius));
-    const distanceBetweenOffsets = Vec2D.sub(secondOffset, firstOffset);
-    const miter = Vec2D.add(
-      firstOffset,
-      Vec2D.scale(direction, cross(distanceBetweenOffsets, nextDirection) / turn),
-    );
-    if (Vec2D.norm(Vec2D.sub(miter, end)) <= endRadius * miterLimit) {
-      appendJoinPolygon([firstOffset, miter, secondOffset]);
-    } else {
-      appendJoinPolygon([end, firstOffset, secondOffset]);
-    }
+    appendJoinPolygon([end, firstOffset, secondOffset]);
   });
   return path;
 }

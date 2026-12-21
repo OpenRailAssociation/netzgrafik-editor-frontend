@@ -34,6 +34,7 @@ import {ViewportCullService} from "../../../services/ui/viewport.cull.service";
 import {PositionTransformationService} from "../../../services/util/position.transformation.service";
 import {AutoLayoutService} from "src/app/services/util/auto-layout.service";
 import {SimpleTrainrunSectionRouter} from "../../../services/util/trainrunsection.routing";
+import {CorridorRouter} from "../../../services/util/corridor.routing";
 import {
   NODE_MIN_WIDTH,
   NODE_PIN_SPAN,
@@ -671,7 +672,7 @@ describe("TrainrunSection-View", () => {
     expect(editorView.connectionsView["lastConnections"]).toEqual(node.getConnections());
   });
 
-  it("keeps corridor bands bright in special editing without enabling train interaction", () => {
+  it("keeps corridor bands and controls usable in special editing without enabling train interaction", () => {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.id = "graphContainer";
     document.body.appendChild(svg);
@@ -686,14 +687,19 @@ describe("TrainrunSection-View", () => {
       .attr("class", "corridor-node-band")
       .attr("pointer-events", "none");
     const other = root.append("path").attr("class", "other");
+    const trackControls = root.append("g");
+    editorView.corridorView.setTrackControlGroup(trackControls);
+    const trackButton = trackControls.append("text").attr("class", "corridor-track-button");
 
     try {
       D3Utils.enableSpecialEditing(false);
       expect(band.classed("enforce_disable_all_pointer_events")).toBeTrue();
       expect(nodeBand.classed("enforce_disable_all_pointer_events")).toBeTrue();
+      expect(trackButton.classed("enforce_disable_all_pointer_events")).toBeTrue();
       editorView.corridorView.enablePointerEvents();
       expect(band.classed("enforce_disable_all_pointer_events")).toBeFalse();
       expect(nodeBand.classed("enforce_disable_all_pointer_events")).toBeFalse();
+      expect(trackButton.classed("enforce_disable_all_pointer_events")).toBeFalse();
       expect(band.classed("corridor-drawnode-dimmed")).toBeTrue();
       expect(other.classed("enforce_disable_all_pointer_events")).toBeTrue();
       expect(getComputedStyle(train.node()).pointerEvents).toBe("none");
@@ -1237,12 +1243,37 @@ describe("TrainrunSection-View", () => {
       move.append("title");
       const convert = pinGroup.append("g").attr("class", "corridor-drawnode-convert");
       convert.append("title");
+      const position = new Vec2D(100, 0);
+      corridor.points.splice(1, 0, position);
+      corridor.pathNodeIds.splice(0, 0, null);
+      view["corridors"].set(corridor.key, corridor);
+      view["hoveredDrawNodeKey"] = `${corridor.key}:1`;
+      spyOn(editorView, "filterTrainrunsection").and.returnValue(false);
+      const warning = pinGroup
+        .append("text")
+        .attr("class", "corridor-drawnode-filter-warning")
+        .datum({
+          key: `${corridor.key}:1`,
+          corridorKey: corridor.key,
+          index: 1,
+          position,
+          width: 20,
+          height: 20,
+        });
+      warning.append("tspan").attr("class", "corridor-drawnode-filter-heading");
+      warning.append("tspan").attr("class", "corridor-drawnode-filter-detail");
       view["selectedCorridorKey"] = corridor.key;
       view.refreshLocalizedLabels();
       const button = svg.querySelector<SVGTextElement>(".corridor-track-button");
       button.focus();
       expect(button.getAttribute("aria-label")).toBe(
         "Set the track count of all segments of the selected corridor to 1",
+      );
+      expect(svg.querySelector(".corridor-track-scope-label").textContent).toBe(
+        "Tracks: entire corridor",
+      );
+      expect(warning.select("tspan.corridor-drawnode-filter-heading").text()).toBe(
+        "Filtered trains affected",
       );
 
       await i18nService.setLanguage("de");
@@ -1251,15 +1282,24 @@ describe("TrainrunSection-View", () => {
       expect(button.getAttribute("aria-label")).toBe(
         "Gleiszahl aller Segmente des ausgewählten Korridors auf 1 setzen",
       );
+      expect(svg.querySelector(".corridor-track-scope-label").textContent).toBe(
+        "Gleise: ganzer Korridor",
+      );
       expect(move.select("title").text()).toContain("ausgefilterte Züge");
       expect(convert.attr("aria-label")).toBe("In Knoten umwandeln (S)");
       expect(pin.select("title").text()).toContain("Pin ziehen");
+      expect(warning.select("tspan.corridor-drawnode-filter-detail").text()).toBe(
+        "Verschieben: 1 · DrawNode löschen: 1",
+      );
 
       await Promise.all([i18nService.setLanguage("en"), i18nService.setLanguage("fr")]);
       expect(button.getAttribute("aria-label")).toBe(
         "Définir à 1 le nombre de voies de tous les segments du corridor sélectionné",
       );
       expect(convert.attr("aria-label")).toBe("Convertir en nœud (S)");
+      expect(warning.select("tspan.corridor-drawnode-filter-heading").text()).toBe(
+        "Trains filtrés concernés",
+      );
     } finally {
       editorView.controller.ngOnDestroy();
       await i18nService.setLanguage(originalLanguage);
@@ -1309,6 +1349,16 @@ describe("TrainrunSection-View", () => {
     view.setInteractionGroup(svg.append("g"));
     view.setTrackControlGroup(svg.append("g"));
     editorView.transitionsView.setGroup(svg.append("g"));
+    const firstBand = svg
+      .select("g.corridor-editor-background")
+      .append("path")
+      .datum({key: `${first.key}:0`, corridorKey: first.key})
+      .attr("class", "corridor-band");
+    const secondBand = svg
+      .select("g.corridor-editor-background")
+      .append("path")
+      .datum({key: `${second.key}:0`, corridorKey: second.key})
+      .attr("class", "corridor-band");
     view["getCorridorBandSegments"] = (corridor) => [
       {
         key: `${corridor.key}:0`,
@@ -1339,8 +1389,21 @@ describe("TrainrunSection-View", () => {
       controls[0].dispatchEvent(mouse("mouseenter", 100));
       jasmine.clock().tick(500);
       expect(controls[0].classList.contains("visible")).toBeTrue();
+      expect(controls[0].querySelector(".corridor-track-scope-label").textContent).toBe(
+        "Tracks: this segment",
+      );
+      expect(firstBand.classed("track-scope")).toBeTrue();
+      expect(secondBand.classed("track-scope")).toBeFalse();
 
       controls[0].dispatchEvent(mouse("mouseleave", 100));
+      expect(firstBand.classed("track-scope")).toBeFalse();
+      const focusedButton = controls[0].querySelector<SVGTextElement>(".corridor-track-button");
+      focusedButton.focus();
+      expect(firstBand.classed("track-scope")).toBeTrue();
+      controls[0].dispatchEvent(mouse("mouseleave", 100));
+      expect(firstBand.classed("track-scope")).toBeTrue();
+      focusedButton.blur();
+      expect(firstBand.classed("track-scope")).toBeFalse();
       jasmine.clock().tick(99);
       expect(controls[0].classList.contains("visible")).toBeTrue();
       jasmine.clock().tick(1);
@@ -1436,6 +1499,14 @@ describe("TrainrunSection-View", () => {
     const corridor = view["corridors"].get("0:1:2");
     view["selectedCorridorKey"] = corridor.key;
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const background = d3.select<SVGSVGElement, undefined>(svg).append("g");
+    view.setBackgroundGroup(background);
+    const bands = ["0:1:0", "1:2:0", "2:3:0"].map((key) =>
+      background
+        .append("path")
+        .datum({key, corridorKey: key === "2:3:0" ? "2:3" : corridor.key})
+        .attr("class", "corridor-band"),
+    );
     view.setTrackControlGroup(d3.select<SVGSVGElement, undefined>(svg).append("g"));
     view["renderTrackControls"]([corridor]);
     const controls = [...svg.querySelectorAll<SVGGElement>(".corridor-track-control")];
@@ -1447,6 +1518,11 @@ describe("TrainrunSection-View", () => {
     expect(controls[0].querySelector(".corridor-track-button").getAttribute("aria-label")).toBe(
       "Set the track count of all segments of the selected corridor to 1",
     );
+    controls[0].dispatchEvent(new MouseEvent("mouseenter"));
+    expect(controls[0].querySelector(".corridor-track-scope-label").textContent).toBe(
+      "Tracks: entire corridor",
+    );
+    expect(bands.map((band) => band.classed("track-scope"))).toEqual([true, true, false]);
 
     view["updateCorridors"] = jasmine.createSpy("updateCorridors");
     view["renderCorridors"] = jasmine.createSpy("renderCorridors");
@@ -3094,18 +3170,88 @@ describe("TrainrunSection-View", () => {
     corridor.pathNodeIds.splice(0, 0, null, null);
     view["drawNodeMembership"].set(hidden, {trainrunSectionIds: [1]});
     view["drawNodeMembership"].set(empty, {trainrunSectionIds: [], retainWhenEmpty: true});
-    spyOn(editorView, "filterTrainrunsection").and.returnValue(false);
+    const filter = spyOn(editorView, "filterTrainrunsection").and.returnValue(false);
     spyOn(editorView, "doCullCheckPositionsInViewport").and.returnValue(true);
+    spyOn(editorView.trainrunSectionPreviewLineView, "getVariantIsWritable").and.returnValue(true);
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     const root = d3.select<SVGSVGElement, undefined>(svg);
     view.setInteractionGroup(root.append("g"));
     view.setDrawNodeGroup(root.append("g"));
     view["active"] = true;
     view["renderDrawNodes"]();
-    const rendered = svg.querySelectorAll("g.corridor-drawnode");
+    const rendered = svg.querySelectorAll<SVGGElement>("g.corridor-drawnode");
     expect(rendered.length).toBe(2);
     expect(rendered[0].getAttribute("data-drawnode-key")).toBe(`${corridor.key}:1`);
     expect(rendered[1].getAttribute("data-drawnode-key")).toBe(`${corridor.key}:2`);
+    const warnings = svg.querySelectorAll(".corridor-drawnode-filter-warning");
+    expect(warnings[0].textContent).toBe("");
+    const firstDrawNode = d3
+      .select<SVGGElement, Parameters<(typeof view)["setDrawNodeHover"]>[0]>(rendered[0])
+      .datum();
+    view["setDrawNodeHover"](firstDrawNode);
+    expect(warnings[0].textContent).toBe("Filtered trains affectedMove: 1 · delete DrawNode: 1");
+    expect(warnings[1].textContent).toBe("");
+    filter.and.returnValue(true);
+    view["renderDrawNodes"]();
+    expect(warnings[0].textContent).toBe("");
+  });
+
+  it("distinguishes hidden trains affected by moving a selected segment from deleting one point", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const sections = [1, 2].map((id) => trainrunSectionService.getTrainrunSectionFromId(id));
+    const view = editorView.corridorView;
+    view["currentTrainrunSections"] = sections;
+    view["updateCorridors"](sections);
+    const corridor = view["findCorridorForEdge"](
+      sections[0].getSourceNodeId(),
+      sections[0].getTargetNodeId(),
+    );
+    const points = [new Vec2D(500, 300), new Vec2D(600, 300)];
+    corridor.points.splice(1, 0, ...points);
+    corridor.pathNodeIds.splice(0, 0, null, null);
+    points.forEach((point, index) =>
+      view["drawNodeMembership"].set(point, {trainrunSectionIds: [sections[index].getId()]}),
+    );
+    spyOn(editorView, "filterTrainrunsection").and.returnValue(false);
+    spyOn(editorView, "doCullCheckPositionsInViewport").and.returnValue(true);
+    spyOn(editorView.trainrunSectionPreviewLineView, "getVariantIsWritable").and.returnValue(true);
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const root = d3.select<SVGSVGElement, undefined>(svg);
+    view.setInteractionGroup(root.append("g"));
+    view.setDrawNodeGroup(root.append("g"));
+    view["active"] = true;
+    view["selectedCorridorKey"] = corridor.key;
+    view["selectedDrawNodeKey"] = `${corridor.key}:1`;
+    view["renderDrawNodes"]();
+    const count = new Set(sections.map((section) => section.getTrainrunId())).size;
+    expect(svg.querySelector(".corridor-drawnode-filter-warning").textContent).toBe(
+      `Filtered trains affectedMove: ${count} · delete DrawNode: 1`,
+    );
+  });
+
+  it("counts hidden trains only on the DrawNode's own segment when membership is implicit", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const view = editorView.corridorView;
+    const corridor = view["createCorridor"](0, 2, new Vec2D(0, 0), new Vec2D(300, 0));
+    const point = new Vec2D(50, 0);
+    corridor.points.splice(1, 0, point, new Vec2D(150, 0));
+    corridor.pathNodeIds.splice(0, 0, null, 1);
+    corridor.sections = [0, 2].map((id) => trainrunSectionService.getTrainrunSectionFromId(id));
+    view["corridors"].set(corridor.key, corridor);
+    const filter = spyOn(editorView, "filterTrainrunsection").and.callFake(
+      (section) => section.getId() === 0,
+    );
+    const drawNode = {
+      key: `${corridor.key}:1`,
+      corridorKey: corridor.key,
+      index: 1,
+      position: point,
+      width: 20,
+      height: 20,
+    };
+    expect(view["hiddenDrawNodeTrainCounts"](drawNode)).toEqual({move: 0, remove: 0});
+    filter.and.returnValue(false);
+    expect(view["hiddenDrawNodeTrainCounts"](drawNode)).toEqual({move: 1, remove: 1});
   });
 
   it("moves a shared DrawNode for visible and filtered trains", () => {
@@ -3246,6 +3392,75 @@ describe("TrainrunSection-View", () => {
       forward.map((entry) => entry.pointIndex).reverse(),
     );
     expect(reverse).toHaveSize(2);
+  });
+
+  ([false, true] as const).forEach((reverse) => {
+    it(`preserves lane order around unrelated DrawNodes with ${reverse ? "opposite" : "matching"} directions`, () => {
+      dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+      const sections = [1, 2, 4].map((id) => trainrunSectionService.getTrainrunSectionFromId(id));
+      const view = editorView.corridorView;
+      view["updateCorridors"](sections);
+      const corridor = view["findCorridorForEdge"](
+        sections[0].getSourceNodeId(),
+        sections[0].getTargetNodeId(),
+      );
+      corridor.points[0].setData(0, 0);
+      corridor.points[corridor.points.length - 1].setData(400, 176);
+      const first = new Vec2D(0, 160);
+      const unrelated = new Vec2D(64, 96);
+      const second = new Vec2D(160, 176);
+      corridor.points.splice(1, 0, first, unrelated, second);
+      corridor.pathNodeIds.splice(0, 0, null, null, null);
+      view["drawNodeMembership"].set(first, {trainrunSectionIds: [1, 2]});
+      view["drawNodeMembership"].set(unrelated, {trainrunSectionIds: [4]});
+      view["drawNodeMembership"].set(second, {trainrunSectionIds: [1, 2]});
+      if (reverse) {
+        spyOn(sections[1], "getSourceNodeId").and.returnValue(sections[0].getTargetNodeId());
+        spyOn(sections[1], "getTargetNodeId").and.returnValue(sections[0].getSourceNodeId());
+      }
+      const indices = new Map([
+        [corridor.sourceNodeId, 0],
+        [corridor.targetNodeId, corridor.points.length - 1],
+      ]);
+      const layouts = view["createDrawNodeLayouts"](corridor, indices);
+      const firstPorts = layouts.get(1).portIndicesBySectionId;
+      const secondPorts = layouts.get(3).portIndicesBySectionId;
+      const firstSecond = firstPorts.get(2);
+      const secondSecond = secondPorts.get(2);
+      expect(
+        Math.sign(
+          firstPorts.get(1).outgoingPortIndex -
+            (reverse ? firstSecond.incomingPortIndex : firstSecond.outgoingPortIndex),
+        ),
+      ).toBe(
+        Math.sign(
+          secondPorts.get(1).incomingPortIndex -
+            (reverse ? secondSecond.outgoingPortIndex : secondSecond.incomingPortIndex),
+        ),
+      );
+      const paths = sections.slice(0, 2).map((section) => {
+        const waypoints = view["getSectionVirtualWaypoints"](corridor, section, indices, layouts);
+        return CorridorRouter.routeSection(
+          section,
+          waypoints.map((entry) => entry.waypoint),
+          false,
+        ).linkPaths[1];
+      });
+      const cross = (a: Vec2D, b: Vec2D, c: Vec2D) =>
+        (b.getX() - a.getX()) * (c.getY() - a.getY()) -
+        (b.getY() - a.getY()) * (c.getX() - a.getX());
+      const crossing = paths[0].slice(1).some((end, index) =>
+        paths[1].slice(1).some((otherEnd, otherIndex) => {
+          const start = paths[0][index];
+          const otherStart = paths[1][otherIndex];
+          return (
+            cross(start, end, otherStart) * cross(start, end, otherEnd) < 0 &&
+            cross(otherStart, otherEnd, start) * cross(otherStart, otherEnd, end) < 0
+          );
+        }),
+      );
+      expect(crossing).toBeFalse();
+    });
   });
 
   it("previews joining and leaving an existing DrawNode while dragging a train", () => {
@@ -3914,7 +4129,10 @@ describe("TrainrunSection-View", () => {
       );
       expect(
         controls.querySelector(".corridor-drawnode-convert path").getAttribute("transform"),
-      ).toBe("translate(0,2) scale(0.7)");
+      ).toBe("translate(2,2)");
+      expect(controls.querySelector(".corridor-drawnode-convert-label").textContent).toBe(
+        "Convert to node (S)",
+      );
       const outline = controls.querySelector("rect.corridor-drawnode-hover-outline");
       expect(
         controls.querySelector(".corridor-drawnode-controls").compareDocumentPosition(outline) &

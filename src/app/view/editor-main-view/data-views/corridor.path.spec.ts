@@ -32,6 +32,42 @@ describe("createCorridorBandPath", () => {
     svg.remove();
   });
 
+  it("fills the outside corner of a bevelled bend in either direction", () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    svg.appendChild(path);
+    document.body.appendChild(svg);
+    const cases = [
+      {
+        route: [new Vec2D(0, 0), new Vec2D(100, 0), new Vec2D(100, 100)],
+        interior: [new DOMPoint(102, -2), new DOMPoint(105, -2), new DOMPoint(108, -2)],
+        exterior: new DOMPoint(111, -2),
+      },
+      {
+        route: [new Vec2D(0, 0), new Vec2D(100, 0), new Vec2D(200, 100)],
+        interior: [new DOMPoint(102, -6)],
+        exterior: new DOMPoint(110, -9),
+      },
+      {
+        route: [new Vec2D(0, 0), new Vec2D(100, 0), new Vec2D(100, -100)],
+        interior: [new DOMPoint(102, 2)],
+        exterior: new DOMPoint(111, 2),
+      },
+    ];
+    cases.forEach(({route, interior, exterior}) => {
+      [route, [...route].reverse()].forEach((points) => {
+        path.setAttribute("d", createCorridorBandPath(points, 20, 20));
+        interior.forEach((point) => {
+          expect(path.isPointInFill(point))
+            .withContext(`Missing fill at ${point.x},${point.y}`)
+            .toBeTrue();
+        });
+        expect(path.isPointInFill(exterior)).toBeFalse();
+      });
+    });
+    svg.remove();
+  });
+
   it("uses a bounded join instead of a circular halo at a wide bend", () => {
     const data = createCorridorBandPath(
       [new Vec2D(0, 0), new Vec2D(100, 0), new Vec2D(100, 100)],
@@ -45,7 +81,8 @@ describe("createCorridorBandPath", () => {
     document.body.appendChild(svg);
 
     expect(data).not.toContain("A");
-    expect(path.isPointInFill(new DOMPoint(120, -20))).toBe(false);
+    expect(path.isPointInFill(new DOMPoint(120, -20))).toBe(true);
+    expect(path.isPointInFill(new DOMPoint(175, -75))).toBe(false);
 
     svg.remove();
   });

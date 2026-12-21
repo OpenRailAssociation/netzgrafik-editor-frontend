@@ -44,6 +44,10 @@ flowchart TD
 
 Port order must remain deterministic between adjacent DrawNodes, avoiding arbitrary jumps and unnecessary crossings. Temporary layout assignments must not overwrite saved business ports. At real Nodes, the Section connection and visible business transition use the same temporary assignment.
 
+For sections sharing two DrawNodes, the ordering also follows their direct connection when other,
+unrelated DrawNodes occur between those points in the stored corridor geometry. In a junction with
+multiple distinct incoming groups, port geometry may still constrain the possible order.
+
 For each trainrun-section update, the editor prepares corridor routing once and reuses it when drawing the corridor. Band geometry is reused within each render pass; viewport culling still applies to visible elements.
 
 ## Four sides, shared routing
@@ -69,17 +73,32 @@ The early Adobe XD prototype is design context, not a specification for redesign
 [screen 51](https://xd.adobe.com/view/e4664ae0-be8f-40e4-6a55-88aec9eafd8d-9257/screen/3dd4e945-8e5d-4b5c-8722-fe38cc5c1569/) illustrates direct line drawing and
 [screen 53](https://xd.adobe.com/view/e4664ae0-be8f-40e4-6a55-88aec9eafd8d-9257/screen/ed8fd8c6-dede-4423-8b56-51052272ed3d/) illustrates filtered intermediate stops. A filtered real Node remains an operational Node; a DrawNode is only visual geometry.
 
-- Use the existing editor's selection colors, Node move/edit icons, toolbar treatment and filter panel rather than introducing a separate visual language.
+- Use the existing editor's selection colors, Node move icon, toolbar treatment and filter panel rather than introducing a separate visual language. The conversion control uses a node-plus symbol rather than the Node edit pencil because it changes the model.
 - Keep corridor editing and the corridor-only display filter distinct: the former changes the editing context, the latter hides other display layers without changing routes.
 - Escape deselects a selected DrawNode; Delete removes it. A selected point takes precedence over its selected corridor, while a selected corridor still takes precedence over a merely hovered point.
-- Moving or deleting a shared point also affects assigned trains hidden by train filters. The move control explains this; further discoverability and deletion feedback should be evaluated with users.
-- The pencil converts a DrawNode into a real Node rather than editing a business Node. Its localized tooltip names this action; whether the icon alone communicates it adequately needs UX validation.
-- The 1/2/4 control expresses track count, not capacity. Its title and accessible button labels distinguish an individual segment from all segments of the selected Corridor. Read-only controls expose their disabled state. Its background, text color and typeface use the existing Node theme tokens and font. In the light and dark standard themes, the computed inactive text/background contrast is approximately 5.6:1 and 6.7:1 respectively. Keyboard use, meaning, other themes and dense networks still need further validation.
+- Moving or deleting a shared point also affects assigned trains hidden by train filters. Hovering or selecting a point shows separate counts for moving and deleting; these are affected trains, not trains to be deleted. In a selected corridor or multi-selection, the moving count includes the other points that move together.
+- The node-plus control converts a DrawNode into a real Node. Its action text is visible on hover and keyboard focus; the localized accessible label names the action.
+- The 1/2/4 control expresses track count, not capacity. Its visible focus/hover label, highlighted bands, title and accessible button labels distinguish an individual segment from all segments of the selected Corridor. Read-only controls expose their disabled state. Its background, text color and typeface use the existing Node theme tokens and font. Keyboard use, meaning, other themes and dense networks still need further validation.
 - Corridor controls have German, English and French labels. Changing language updates existing DrawNode and track-control labels without replacing the controls or changing the selection.
+
+#### Visual comparison with the XD interaction principles
+
+![Schematic light and dark corridor controls and DrawNode filter warning](interactions-images/corridor-ux-states.svg)
+
+This illustration is an independently drawn schematic, not an Adobe XD screen or a pixel-perfect
+screenshot. The XD prototype provides context for the interaction principles, not approval of these
+new controls:
+
+| XD reference                                                                                                                                                                                                                                                                     | Principle                                                  | Corridor / DrawNode application                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| [50: lines](https://xd.adobe.com/view/e4664ae0-be8f-40e4-6a55-88aec9eafd8d-9257/screen/b5ed9deb-0306-4d66-96cf-43dae05dd2ee/)                                                                                                                                                    | Keep train lines and their information legible.            | Subtle theme-aware bands; control labels appear only on hover or focus. Validate overlaps in dense diagrams.    |
+| [51: drawing](https://xd.adobe.com/view/e4664ae0-be8f-40e4-6a55-88aec9eafd8d-9257/screen/3dd4e945-8e5d-4b5c-8722-fe38cc5c1569/) and [55–62: connection states](https://xd.adobe.com/view/e4664ae0-be8f-40e4-6a55-88aec9eafd8d-9257/screen/aaea466d-c516-44e9-ae5f-a7e99b20eb33/) | Reveal contextual actions and feedback during interaction. | DrawNode pins and controls appear contextually; track-count hover/focus identifies the actual scope.            |
+| [53: filtered view](https://xd.adobe.com/view/e4664ae0-be8f-40e4-6a55-88aec9eafd8d-9257/screen/ed8fd8c6-dede-4423-8b56-51052272ed3d/)                                                                                                                                            | Distinguish the displayed view from the underlying model.  | Editing and display filtering are named separately; filtered trains affected by point edits are counted.        |
+| [63: dense node](https://xd.adobe.com/view/e4664ae0-be8f-40e4-6a55-88aec9eafd8d-9257/screen/23325384-2292-4089-a7ad-bfaa953c65f4/)                                                                                                                                               | Dense routing raises open layout questions.                | Treat collision, zoom, touch and accessibility checks as remaining validation, not as resolved XD requirements. |
 
 The [#1147 discussion](./corridor-editor-issue-1147-analysis.md) contains alternative interaction and model proposals, including different views on whether a DrawNode can represent an infrastructure fork. Those proposals are not a settled team decision. The POC keeps a fork as a real Node and a DrawNode as visual geometry. This review covers representative screens and the POC; it is not a full usability or export certification.
 
-In the normal editor, drag a train line to create an individual point or join an existing point on the same segment. Hover a DrawNode to reveal white, train-coloured pins for visible trains; the selected train's pin uses the edit colour. Drag a pin away to detach that train or onto another point to reattach it. Points remain visible independently of the train filter, including trainless points; moving or deleting a point affects all assigned Sections. The separate DrawNode filter and corridor-only mode hide DrawNodes without changing routes. Temporarily disabling filtering also bypasses these options; their settings take effect again when filtering is restored. Display reset clears both options without changing train or label filters. Where corridor bands are displayed, the DrawNode area is filled in the segment color whether the point is visible or hidden; bands also fill between trains following the same route. Node transitions use bounded joins to avoid oversized circular halos at wide corridor bundles.
+In the normal editor, drag a train line to create an individual point or join an existing point on the same segment. Hover a DrawNode to reveal white, train-coloured pins for visible trains; the selected train's pin uses the edit colour. Drag a pin away to detach that train or onto another point to reattach it. Points remain visible independently of the train filter, including trainless points; moving or deleting a point affects all assigned Sections. The separate DrawNode filter and corridor-only mode hide DrawNodes without changing routes. Temporarily disabling filtering also bypasses these options; their settings take effect again when filtering is restored. Display reset clears both options without changing train or label filters. Where corridor bands are displayed, the DrawNode area is filled in the segment color whether the point is visible or hidden; bands also fill between trains following the same route. Bevelled band joins fill the corner without oversized circular halos at wide corridor bundles.
 
 Corridor track-count bands use graduated pastel blue shades in light themes and graduated neutral grays in dark themes, with the same 1/2/4 mapping. Their reduced opacity keeps the bands subtle while distinguishing track counts. Print mode uses three distinguishable grays. A blue-gray DrawNode surface stays visually separate from track count, while the existing theme edit color marks hover and point selection. Selecting a Corridor no longer makes every DrawNode look individually selected.
 In corridor mode, a thin theme-aware outline distinguishes each DrawNode from the corridor band; it is absent in the normal editor.
@@ -89,8 +108,8 @@ Line and corridor-body drags show a new point only after moving more than 32 scr
 Hover highlights the DrawNode's border and reveals its train pins; a hovered pin grows. Dragging the area moves the DrawNode, while dragging a pin previews that train's route. The original DrawNode remains visible throughout the drag, even if its last train is temporarily outside. Releasing inside leaves its assignment unchanged; releasing outside removes the assignment. If no trains remain, `retainWhenEmpty` determines whether the point is kept.
 
 Hover also reveals a move handle below left and a conversion button below right, behind the
-three-pixel hover outline. Clicking the
-pencil, or pressing `S` over the DrawNode, replaces it with a real node, splits only sections using
+three-pixel hover outline. Clicking the node-plus control, or pressing `S` over the DrawNode,
+replaces it with a real node, splits only sections using
 that DrawNode through a non-stop transition and opens its editor. Other sections retain their direct
 route, and other DrawNodes and their train assignments remain.
 See the [illustrated interaction guide](./interaktionen.md) for all editor gestures.

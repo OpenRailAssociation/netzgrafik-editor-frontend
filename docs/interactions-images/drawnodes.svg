@@ -23,8 +23,8 @@
     <path class="line" d="M5 100h300"/><rect class="node" x="120" y="78" width="60" height="42" rx="7"/><circle class="pin" cx="150" cy="99" r="7"/><path class="guide" d="M162 89l75-35"/>
   </g>
   <g transform="translate(20 335)">
-    <text class="heading" x="0" y="18">D5 · In Knoten umwandeln</text><text x="0" y="43">Stift rechts oder S bei Hover</text>
-    <path class="line" d="M5 100h300"/><rect class="node" x="120" y="78" width="60" height="42" rx="7"/><text x="189" y="120" font-size="24">✎</text><rect class="key" x="245" y="78" width="42" height="42" rx="6"/><text x="259" y="105">S</text>
+    <text class="heading" x="0" y="18">D5 · In Knoten umwandeln</text><text x="0" y="43">Knotensymbol rechts oder S bei Hover</text>
+    <path class="line" d="M5 100h300"/><rect class="node" x="120" y="78" width="60" height="42" rx="7"/><path d="M190 92h22v22h-22z M194 103h14 M201 96v14" fill="none" stroke="#087f70" stroke-width="2"/><rect class="key" x="245" y="78" width="42" height="42" rx="6"/><text x="259" y="105">S</text>
   </g>
   <g transform="translate(430 335)">
     <text class="heading" x="0" y="18">D6 · Löschen</text><text x="0" y="43">DrawNode anfahren + Delete</text>

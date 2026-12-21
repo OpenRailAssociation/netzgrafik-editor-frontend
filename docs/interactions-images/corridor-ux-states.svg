@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="630" viewBox="0 0 1000 630" role="img" aria-labelledby="title description">
+  <title id="title">Korridor und DrawNode: Interaktionszustände</title>
+  <desc id="description">Schematische Beispiele für Segment, gewählten Korridor und Hinweise an einem DrawNode. Links hell und rechts dunkel.</desc>
+  <defs>
+    <style>
+      .heading{font:600 19px sans-serif;fill:#252b30}
+      .sub{font:14px sans-serif;fill:#59666e}
+      .label{font:14px sans-serif;paint-order:stroke;stroke-width:5;stroke-linejoin:round}
+      .light{fill:#252b30;stroke:#fff}
+      .dark{fill:#f5f5f5;stroke:#101010}
+      .node-light{fill:#fff;stroke:#777;stroke-width:2}
+      .node-dark{fill:#101010;stroke:#aaa;stroke-width:2}
+      .train-light{stroke:#e66c5f;stroke-width:2;fill:none}
+      .train-dark{stroke:#ef7a81;stroke-width:2;fill:none}
+      .button-light{fill:#fff}.button-dark{fill:#101010}
+      .value-light{font:15px sans-serif;fill:#252b30}
+      .value-dark{font:15px sans-serif;fill:#f5f5f5}
+    </style>
+  </defs>
+  <rect width="1000" height="630" fill="#fff"/>
+  <text class="heading" x="30" y="34">Korridor und DrawNode</text>
+  <text class="sub" x="30" y="57">Schematische Interaktionszustände · keine Original-XD-Screens oder Screenshots</text>
+  <text class="heading" x="30" y="98">Hell</text><text class="heading" x="520" y="98">Dunkel</text>
+  <g transform="translate(30 115)">
+    <rect width="450" height="145" rx="4" fill="#f7f8f9"/>
+    <text class="sub" x="15" y="25">1 · Gleiszahl am einzelnen Segment</text>
+    <path d="M75 76H375" stroke="#f0c0eb" stroke-width="36"/>
+    <path class="train-light" d="M75 68H375 M75 84H375"/>
+    <rect class="node-light" x="40" y="58" width="36" height="36" rx="3"/>
+    <rect class="node-light" x="375" y="58" width="36" height="36" rx="3"/>
+    <text class="label light" x="225" y="49" text-anchor="middle">Gleise: dieses Segment</text>
+    <rect class="button-light" x="190" y="64" width="70" height="24" rx="2"/>
+    <text class="value-light" x="201" y="81">1</text><text class="value-light" font-weight="bold" x="221" y="81">2</text><text class="value-light" x="242" y="81">4</text>
+    <text class="sub" x="15" y="125">Nur das betroffene Segment wird betont.</text>
+  </g>
+  <g transform="translate(520 115)">
+    <rect width="450" height="145" rx="4" fill="#101010"/>
+    <text x="15" y="25" fill="#c6c6c6" font-family="sans-serif" font-size="14">1 · Gleiszahl am einzelnen Segment</text>
+    <path d="M75 76H375" stroke="#4b294f" stroke-width="36"/>
+    <path class="train-dark" d="M75 68H375 M75 84H375"/>
+    <rect class="node-dark" x="40" y="58" width="36" height="36" rx="3"/>
+    <rect class="node-dark" x="375" y="58" width="36" height="36" rx="3"/>
+    <text class="label dark" x="225" y="49" text-anchor="middle">Gleise: dieses Segment</text>
+    <rect class="button-dark" x="190" y="64" width="70" height="24" rx="2"/>
+    <text class="value-dark" x="201" y="81">1</text><text class="value-dark" font-weight="bold" x="221" y="81">2</text><text class="value-dark" x="242" y="81">4</text>
+    <text x="15" y="125" fill="#c6c6c6" font-family="sans-serif" font-size="14">Fokusfarbe und Text folgen dem Theme.</text>
+  </g>
+  <g transform="translate(30 280)">
+    <rect width="450" height="145" rx="4" fill="#f7f8f9"/>
+    <text class="sub" x="15" y="25">2 · Gleiszahl bei gewähltem Korridor</text>
+    <path d="M75 76H375" stroke="#f0c0eb" stroke-width="36"/>
+    <path class="train-light" d="M75 68H375 M75 84H375"/>
+    <rect class="node-light" x="40" y="58" width="36" height="36" rx="3"/>
+    <rect class="node-light" x="207" y="58" width="36" height="36" rx="3"/>
+    <rect class="node-light" x="375" y="58" width="36" height="36" rx="3"/>
+    <text class="label light" x="300" y="49" text-anchor="middle">Gleise: ganzer Korridor</text>
+    <rect class="button-light" x="265" y="64" width="70" height="24" rx="2"/>
+    <text class="value-light" x="276" y="81">1</text><text class="value-light" font-weight="bold" x="296" y="81">2</text><text class="value-light" x="317" y="81">4</text>
+    <text class="sub" x="15" y="125">Alle Segmente des Korridors sind betroffen.</text>
+  </g>
+  <g transform="translate(520 280)">
+    <rect width="450" height="145" rx="4" fill="#101010"/>
+    <text x="15" y="25" fill="#c6c6c6" font-family="sans-serif" font-size="14">2 · Gleiszahl bei gewähltem Korridor</text>
+    <path d="M75 76H375" stroke="#4b294f" stroke-width="36"/>
+    <path class="train-dark" d="M75 68H375 M75 84H375"/>
+    <rect class="node-dark" x="40" y="58" width="36" height="36" rx="3"/>
+    <rect class="node-dark" x="207" y="58" width="36" height="36" rx="3"/>
+    <rect class="node-dark" x="375" y="58" width="36" height="36" rx="3"/>
+    <text class="label dark" x="300" y="49" text-anchor="middle">Gleise: ganzer Korridor</text>
+    <rect class="button-dark" x="265" y="64" width="70" height="24" rx="2"/>
+    <text class="value-dark" x="276" y="81">1</text><text class="value-dark" font-weight="bold" x="296" y="81">2</text><text class="value-dark" x="317" y="81">4</text>
+    <text x="15" y="125" fill="#c6c6c6" font-family="sans-serif" font-size="14">Auswahl und Wirkung bleiben unterscheidbar.</text>
+  </g>
+  <g transform="translate(30 445)">
+    <rect width="940" height="155" rx="4" fill="#f7f8f9"/>
+    <text class="sub" x="15" y="25">3 · DrawNode bei aktivem Zugfilter</text>
+    <path d="M45 95H435" stroke="#c7dce8" stroke-width="32"/>
+    <path class="train-light" d="M45 87H435 M45 103H435"/>
+    <rect x="215" y="76" width="35" height="39" rx="4" fill="#afc7d6" stroke="#e344d5" stroke-width="3"/>
+    <circle cx="232" cy="87" r="5" fill="#fff" stroke="#e344d5"/>
+    <circle cx="232" cy="103" r="5" fill="#fff" stroke="#e344d5"/>
+    <text class="label light" x="232" y="42" text-anchor="middle">Ausgefilterte Züge betroffen</text>
+    <text class="label light" x="232" y="58" text-anchor="middle">Verschieben: 2 · DrawNode löschen: 1</text>
+    <path d="M256 100h16v16h-16z M260 108h8 M264 104v8" fill="none" stroke="#e344d5" stroke-width="2"/>
+    <text class="label light" x="280" y="112">In Knoten umwandeln (S)</text>
+    <text class="sub" x="485" y="66">Die Zahlen beschreiben betroffene Züge,</text>
+    <text class="sub" x="485" y="88">nicht das Löschen von Zügen.</text>
+    <text class="sub" x="485" y="118">Ein DrawNode ist zunächst nur Geometrie.</text>
+  </g>
+</svg>
