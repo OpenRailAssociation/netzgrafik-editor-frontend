@@ -111,6 +111,7 @@ describe("Nodes-View", () => {
       filterService,
       uiInteractionService,
       undoService,
+      logService,
     );
 
     const levelOfDetailService = new LevelOfDetailService(uiInteractionService);

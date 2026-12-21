@@ -128,7 +128,7 @@ flowchart TD
 ### Step 4: copy/paste, import and undo
 
 1. Copy only applicable segments and Sections; use explicit Node, Section and Resource ID maps and independent new Resources.
-2. Preserve existing target geometry and explicitly apply the chosen track-conflict rule.
+2. Preserve incoming and existing Section geometry; reject conflicting geometry for the same reused Section. Existing target tracks win pending a track-conflict decision.
 3. Test partial selection, repeated paste, missing endpoints and legacy DTOs.
 4. Record one undo step per completed action; restore manual origin, assignments, track counts and Resource identity.
 5. Claim redo only if the supported implementation is tested.
@@ -148,7 +148,7 @@ flowchart TD
 ### Step 6: UI, placement and interaction
 
 1. Apply segment colors and 1/2/4 control states. On hover show controls for the segment; show all controls for a selected Corridor, and hide them while dragging a DrawNode.
-2. The default scope is the hovered segment or the whole selected Corridor. The contextual selector can override it for the next change. Preserve selection when a whole-Corridor change merges groups.
+2. Track controls affect only their own segment, even when a Corridor is selected. Preserve selection when a segment change merges groups.
 3. Occupied segments use straight horizontal/vertical controls on the drawn lane; empty segments use controls rotated with the local line.
 4. Keep text/background above hover and selection layers. Avoid Nodes and other controls; retain attribution and the 64-SVG-unit limit.
 5. Verify hover-to-control movement, focus, `aria-pressed`, Enter/Space, light/dark themes, read-only and event isolation.

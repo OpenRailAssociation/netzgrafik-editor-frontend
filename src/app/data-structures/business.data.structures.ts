@@ -334,15 +334,27 @@ export interface FilterDataDto {
 
 /** Segment-owned visual waypoint; it does not create an operational node or transition. */
 export interface CorridorDrawNodeDto extends PointDto {
-  /** Sections using this point; omitted legacy assignments apply to the segment's sections. */
+  /** Stable identifier within the segment in the visual-path format. */
+  id?: string;
+  /** Preserve a planned point even when it is not referenced. */
+  keepWhenUnused?: boolean;
+  /** Legacy/runtime membership; visual paths are the persisted source of truth. */
   trainrunSectionIds?: number[];
-  /** Unless false, newly associated sections are added during topology synchronization. */
+  /** Legacy/runtime marker for the common path. */
   shared?: boolean;
-  /** Keep an unassigned point during synchronization; defaults to shared !== false. */
+  /** Legacy/runtime retention marker. */
   retainWhenEmpty?: boolean;
 }
 
-/** A direct connection between two real nodes; endpoint order also orders the DrawNodes. */
+export interface CorridorVisualPathDto {
+  drawNodeIds: string[];
+}
+
+export interface CorridorVisualSectionPathDto extends CorridorVisualPathDto {
+  sectionId: number;
+}
+
+/** A direct connection between two real nodes; endpoint order determines path orientation. */
 export interface CorridorSegmentDto {
   sourceNodeId: number;
   targetNodeId: number;
@@ -350,6 +362,10 @@ export interface CorridorSegmentDto {
   sourcePosition?: PointDto;
   targetPosition?: PointDto;
   drawNodes: CorridorDrawNodeDto[];
+  /** Common path for Sections without an individual path; null means no common path. */
+  visualPath?: CorridorVisualPathDto | null;
+  visualSectionPaths?: CorridorVisualSectionPathDto[];
+  keepWhenUnused?: boolean;
   /** A manually created or edited segment may remain without trainrun sections. */
   manual?: boolean;
   /** References the segment's track resource, independently of operational capacity. */
@@ -374,6 +390,8 @@ export interface CorridorDto {
 export interface CorridorPathPointDto {
   position: PointDto;
   nodeId?: number;
+  id?: string;
+  keepWhenUnused?: boolean;
   trainrunSectionIds?: number[];
   shared?: boolean;
   retainWhenEmpty?: boolean;

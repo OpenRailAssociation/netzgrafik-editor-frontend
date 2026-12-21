@@ -78,10 +78,10 @@ for redesigning that editor:
 - Use the existing editor's selection colors, Node move icon, toolbar treatment and filter panel rather than introducing a separate visual language. The conversion control uses a node-plus symbol rather than the Node edit pencil because it changes the model.
 - Keep corridor editing and the corridor-only display filter distinct: the former changes the editing context, the latter hides other display layers without changing routes.
 - Escape deselects a selected DrawNode; Delete removes it. A selected point takes precedence over its selected corridor, while a selected corridor still takes precedence over a merely hovered point.
-- Moving or deleting a shared point also affects assigned trains hidden by train filters. The accessible point label reports the number of affected trains when moving, including other points that move with a selected corridor or multi-selection. There is no equivalent visible count before moving for sighted mouse users. Removing a point that affects filtered trains requires confirmation with separately named confirm and cancel actions; cancelling leaves it in place.
+- Moving or deleting a shared point also affects assigned trains hidden by train filters. On hover or selection, a visible label and the accessible point name report the number of affected trains, including other points that move with a selected corridor or multi-selection. Hovering a corridor with filtered trains also displays a warning. Removing a point that affects filtered trains requires confirmation with separately named confirm and cancel actions; cancelling leaves it in place.
 - In corridor mode, select a point with Enter and move it one grid step with the arrow keys or its directional controls. Keyboard activation of a directional control retains focus on that control after the redraw. This changes geometry, not train routes or stops.
 - The node-plus control converts a DrawNode into a real Node. Its action text is visible on hover and keyboard focus; the localized accessible label names the action.
-- The 1/2/4 control expresses track count, not capacity. The contextual Segment/Corridor selector, highlighted bands, title and accessible button labels identify whether the change applies to one segment or the whole derived Corridor. Read-only controls expose their disabled state. Its background, text color and typeface use the existing Node theme tokens and font. Keyboard use, meaning, other themes and dense networks still need further validation.
+- The 1/2/4 control expresses track count, not capacity, and changes only its segment. The highlighted band, title and accessible button labels identify the affected segment. Read-only controls expose their disabled state. Its background, text color and typeface use the existing Node theme tokens and font. Keyboard use, meaning, other themes and dense networks still need further validation.
 - Corridor controls have German, English and French labels. Changing language updates existing DrawNode and track-control labels without replacing the controls or changing the selection.
 
 #### Visual comparison with the XD interaction principles
@@ -101,10 +101,10 @@ new controls:
 
 The [#1147 discussion](./corridor-editor-issue-1147-analysis.md) contains alternative interaction and model proposals, including different views on whether a DrawNode can represent an infrastructure fork. Those proposals are not a settled team decision. The POC keeps a fork as a real Node and a DrawNode as visual geometry. This review covers representative screens and the POC; it is not a full usability or export certification.
 
-An expert walkthrough with demo data exercised corridor hover and selection, the track scope selector,
+An earlier expert walkthrough with demo data exercised corridor hover and selection, the former track scope selector,
 repeated keyboard movement and cancellation of a filtered-point deletion. It is not a study with
 real users. The demo delete dialog reported the affected and filtered train counts; its actions have
-distinct accessible names. A visible count before moving is still absent. Dense layouts, touch,
+distinct accessible names. Visible counts have since been added when filtered trains are affected; these still need visual usability validation. Dense layouts, touch,
 screen-reader use, contrast and export require further validation.
 
 In the normal editor, drag a train line to create an individual point or join an existing point on the same segment. Hover a DrawNode to reveal white, train-coloured pins for visible trains; the selected train's pin uses the edit colour. Drag a pin away to detach that train or onto another point to reattach it. Points remain visible independently of the train filter, including trainless points; moving or deleting a point affects all assigned Sections. The separate DrawNode filter and corridor-only mode hide DrawNodes without changing routes. Temporarily disabling filtering also bypasses these options; their settings take effect again when filtering is restored. Display reset clears both options without changing train or label filters. Where corridor bands are displayed, the DrawNode area is filled in the segment color whether the point is visible or hidden; bands also fill between trains following the same route. Bevelled band joins fill the corner without oversized circular halos at wide corridor bundles.
@@ -114,7 +114,7 @@ In corridor mode, a thin theme-aware outline distinguishes each DrawNode from th
 
 Line and corridor-body drags show a new point only after moving more than 32 screen pixels from the start. Returning within that radius removes the new-point preview; releasing there creates no point. The 32-pixel threshold does not apply when detaching or reattaching a train at an existing DrawNode.
 
-Hover highlights the DrawNode's border and reveals its train pins; a hovered pin grows. Dragging the area moves the DrawNode, while dragging a pin previews that train's route. The original DrawNode remains visible throughout the drag, even if its last train is temporarily outside. Releasing inside leaves its assignment unchanged; releasing outside removes the assignment. If no trains remain, `retainWhenEmpty` determines whether the point is kept.
+Hover highlights the DrawNode's border and reveals its train pins; a hovered pin grows. Dragging the area moves the DrawNode, while dragging a pin previews that train's route. The original DrawNode remains visible throughout the drag, even if its last train is temporarily outside. Releasing inside leaves its assignment unchanged; releasing outside removes the assignment. A point is kept while a visual path references it or when `keepWhenUnused` is set.
 
 Hover also reveals a move handle below left and a conversion button below right, behind the
 two-pixel hover outline. Clicking the node-plus control, or pressing `S` over the DrawNode,
@@ -149,7 +149,7 @@ Node drag adjusts geometry from the gesture's initial state, distributing horizo
   [A]  [1  2  4] ═══ [1  2  4]  [B]  [1  2  4] ═══ [1  2  4]  [C]
 ```
 
-Both controls on a segment edit the same Resource. Hover reveals that segment's controls; selection reveals the entire Corridor's controls. By default an unselected Corridor changes one segment and a selected Corridor changes all its segments; the contextual selector can explicitly choose either scope for the next change. A checkmark identifies the chosen option independently of its color; in segment scope, the other segments of a selected Corridor recede while the affected segment is highlighted. The override resets when the control loses both hover and focus, or after a change. A merged Corridor remains selected. Hide controls during DrawNode drag. On occupied segments controls follow the drawn lane but remain horizontal or vertical; on empty segments they rotate with the line. The selector can overlap nearby nodes or lines in dense layouts; collision avoidance, touch and screen-reader testing remain open. See [D1–D6](./corridor-editor.md#d-display-and-interaction) and the [schematic and demo example](./interaktionen.md#korridore).
+Both controls on a segment edit the same Resource. Hover reveals that segment's controls; selection reveals all controls in the Corridor. Each control changes only its own segment, highlighted on hover or focus; the other selected segments recede. A merged Corridor remains selected. Hide controls during DrawNode drag. On occupied segments controls follow the drawn lane but remain horizontal or vertical; on empty segments they rotate with the line. Collision avoidance, touch and screen-reader testing remain open. See [D1–D6](./corridor-editor.md#d-display-and-interaction) and the [interaction overview](./interaktionen.md#korridore).
 
 ### Handles, reattachment and cancellation
 
@@ -170,4 +170,4 @@ Selected empty Corridors show endpoint and hexagonal internal transition handles
 
 ## Relation to #1147
 
-[#1147](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/issues/1147) motivates individual train-path editing. This POC stores per-Section point assignments within segments rather than introducing a second geometry source. Its trainless shared geometry and explicit last-train removal rules differ from the issue's unconditional lifetime rule; see the [issue matrix](./corridor-editor-implementation.md#5-proposed-updates-to-1147).
+[#1147](https://github.com/OpenRailAssociation/netzgrafik-editor-frontend/issues/1147) motivates individual train-path editing. This POC stores ordered common and Section-specific paths referencing segment-owned points. Planned geometry and explicit retention differ from the issue's unconditional lifetime rule; see the [issue matrix](./corridor-editor-implementation.md#5-proposed-updates-to-1147).

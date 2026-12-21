@@ -107,6 +107,7 @@ describe("3d.Utils.tests", () => {
       filterService,
       uiInteractionService,
       undoService,
+      logService,
     );
 
     const levelOfDetailService = new LevelOfDetailService(uiInteractionService);

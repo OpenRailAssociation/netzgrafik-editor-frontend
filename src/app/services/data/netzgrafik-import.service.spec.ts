@@ -5,6 +5,7 @@ import {
   NetzgrafikImportService,
 } from "./netzgrafik-import.service";
 import {LogService} from "../../logger/log.service";
+import {CorridorTopologyError} from "./data.service";
 
 describe("getFragmentNetzgrafik", () => {
   it("returns null without the parameter", () => {
@@ -79,6 +80,16 @@ describe("NetzgrafikImportService", () => {
       const dto = emptyDto();
       expect(service.importNetzgrafikJson(JSON.stringify(dto))).toBeTrue();
       expect(imported).toEqual([dto]);
+    });
+
+    it("reports invalid corridor topology without reporting a successful import", () => {
+      (service.importNetzgrafikDto as jasmine.Spy).and.throwError(
+        new CorridorTopologyError("Duplicate corridor segment 0:1"),
+      );
+      expect(service.importNetzgrafikJson(JSON.stringify(emptyDto()))).toBeFalse();
+      expect(logger.error).toHaveBeenCalledWith(
+        "Cannot import corridor topology: Duplicate corridor segment 0:1",
+      );
     });
 
     it("imports the Netzgrafik of a URL fragment", async () => {

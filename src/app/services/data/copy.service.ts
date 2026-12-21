@@ -1,5 +1,5 @@
 import {Injectable, OnDestroy} from "@angular/core";
-import {DataService} from "./data.service";
+import {CorridorTopologyError, DataService} from "./data.service";
 import {
   FreeFloatingTextDto,
   NetzgrafikDto,
@@ -20,6 +20,7 @@ import {Node} from "../../models/node.model";
 import {ConnectionDto, PortDto} from "../../data-structures/technical.data.structures";
 import {NoteService} from "./note.service";
 import {Note} from "../../models/note.model";
+import {LogService} from "../../logger/log.service";
 
 @Injectable({
   providedIn: "root",
@@ -34,6 +35,7 @@ export class CopyService implements OnDestroy {
     private readonly filterService: FilterService,
     private readonly uiInteractionService: UiInteractionService,
     private readonly undoService: UndoService,
+    private readonly logService: LogService,
   ) {}
 
   ngOnDestroy() {
@@ -176,6 +178,27 @@ export class CopyService implements OnDestroy {
         if (!include) {
           return [];
         }
+        if (segment.visualPath !== undefined) {
+          if (!segment.visualSectionPaths) {
+            throw new CorridorTopologyError("Missing visualSectionPaths");
+          }
+          const visualSectionPaths = segment.visualSectionPaths.filter((path) =>
+            sectionIds.has(path.sectionId),
+          );
+          const referenced = new Set([
+            ...(segment.visualPath?.drawNodeIds ?? []),
+            ...visualSectionPaths.flatMap((path) => path.drawNodeIds),
+          ]);
+          return [
+            {
+              ...segment,
+              visualSectionPaths,
+              drawNodes: segment.drawNodes.filter(
+                (node) => node.keepWhenUnused || (node.id !== undefined && referenced.has(node.id)),
+              ),
+            },
+          ];
+        }
         return [
           {
             ...segment,
@@ -217,7 +240,13 @@ export class CopyService implements OnDestroy {
     const netzgrafik: NetzgrafikDto = this.loadCopiedDataFromLocalStorage();
     if (netzgrafik !== undefined) {
       this.undoService.pushCurrentVersion(true);
-      this.dataService.insertCopyNetzgrafikDto(netzgrafik);
+      try {
+        this.dataService.insertCopyNetzgrafikDto(netzgrafik);
+      } catch (error) {
+        if (!(error instanceof CorridorTopologyError)) throw error;
+        this.logService.error(error.message);
+        return;
+      }
       this.nodeService.unselectAllNodes();
       this.undoService.recordCurrentVersion();
     }

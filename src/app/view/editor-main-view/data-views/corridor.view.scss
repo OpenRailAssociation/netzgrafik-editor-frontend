@@ -108,6 +108,7 @@
 }
 
 ::ng-deep text.corridor-drawnode-convert-label,
+::ng-deep text.corridor-drawnode-filter-warning,
 ::ng-deep text.corridor-track-scope-label {
   fill: $NODE_TEXT_FOCUS;
   stroke: $NODE_COLOR_BACKGROUND;
@@ -120,7 +121,6 @@
 }
 
 ::ng-deep text.corridor-drawnode-convert-label,
-::ng-deep text.corridor-drawnode-filter-warning,
 ::ng-deep text.corridor-track-scope-label {
   display: none;
 }
@@ -207,67 +207,6 @@
 
 ::ng-deep rect.corridor-track-background {
   fill: $NODE_COLOR_BACKGROUND;
-}
-
-::ng-deep g.corridor-track-scope-switch {
-  display: none;
-}
-
-::ng-deep g.corridor-track-control:hover g.corridor-track-scope-switch,
-::ng-deep g.corridor-track-control:focus-within g.corridor-track-scope-switch {
-  display: block;
-}
-
-::ng-deep rect.corridor-track-scope-bridge {
-  fill: transparent;
-  pointer-events: all;
-}
-
-::ng-deep g.corridor-track-scope-option {
-  cursor: pointer;
-}
-
-::ng-deep g.corridor-track-scope-option rect {
-  fill: $NODE_COLOR_BACKGROUND;
-  stroke: var(--COLOR_DRAWNODE_OUTLINE);
-  stroke-width: 1px;
-}
-
-::ng-deep g.corridor-track-scope-option.selected rect {
-  fill: $NODE_TEXT_FOCUS;
-  stroke: $NODE_TEXT_FOCUS;
-}
-
-::ng-deep path.corridor-track-scope-check {
-  display: none;
-  fill: none;
-  stroke: $NODE_COLOR_BACKGROUND;
-  stroke-width: 2px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  pointer-events: none;
-}
-
-::ng-deep g.corridor-track-scope-option.selected path.corridor-track-scope-check {
-  display: block;
-}
-
-::ng-deep g.corridor-track-scope-option text {
-  fill: $NODE_TEXT_FOCUS;
-  font-family: $LIGHT_FONT_FAMILY;
-  font-size: 13px;
-  pointer-events: none;
-}
-
-::ng-deep g.corridor-track-scope-option.selected text {
-  fill: $NODE_COLOR_BACKGROUND;
-  font-weight: bold;
-}
-
-::ng-deep g.corridor-track-scope-option:focus rect,
-::ng-deep g.corridor-track-scope-option:hover rect {
-  stroke: $COLOR_Edit;
-  stroke-width: 2px;
 }
 
 ::ng-deep g.corridor-track-control:not(.visible):not(:focus-within) {

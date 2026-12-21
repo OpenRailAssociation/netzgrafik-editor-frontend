@@ -1,158 +1,127 @@
 # Corridor editor: data model
 
-> This describes the current POC, not a production-readiness claim. DTO fields and synchronization are implemented in [business.data.structures.ts](../src/app/data-structures/business.data.structures.ts) and [data.service.ts](../src/app/services/data/data.service.ts).
-> [Requirements](./corridor-editor.md) · [Roadmap](./corridor-editor-implementation.md) · [Routing and UX](./corridor-editor-routing-ux.md)
+The POC stores operational train sections separately from their visual routing.
+A corridor segment connects two real Nodes. A DrawNode is a visual point only:
+it is not a station, does not create a train section, and does not change the
+operational route or timetable.
 
-## 1. Overview
+[Requirements](./corridor-editor.md) ·
+[Implementation](./corridor-editor-implementation.md) ·
+[Routing and UX](./corridor-editor-routing-ux.md)
 
-The network's business data and its visual routing geometry have different responsibilities:
+## Persisted structure
 
-```text
-Netzgrafik
-├── nodes[]                         real operational points
-├── trainruns[]                     train services
-├── trainrunSections[]              business sections between Nodes
-├── resources[]                     Node and CorridorSegment resources
-└── topology
-    └── corridorSegments[]          one per unordered Node pair
-        ├── sourceNodeId / targetNodeId
-        ├── drawNodes[]             ordered geometry points
-        └── resourceId              references resources[]
-```
-
-The flat segment list is the **serialized** representation and the only stored corridor data. Corridors are not stored: the editor derives visual Corridor groups at runtime from direct segments, train endpoints, branches and track counts. The editor also uses a flat list (`CorridorSegmentTopologyDto.corridorSegments`), with additional runtime endpoint positions and derived Section IDs; per-DrawNode assignments select the route for each Section.
-
-## 2. Objects and ownership
-
-| Object                                  | Identity / ownership                                              | Persisted fields and role                                                                                                      |
-| --------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `Node`                                  | Existing unique Node ID                                           | Real operational point, business Ports and Transitions, possibly train stops. A Node can be the endpoint of multiple segments. |
-| `Trainrun`                              | Existing unique Trainrun ID                                       | Train service and timetable; consists of business Sections.                                                                    |
-| `TrainrunSection`                       | Existing unique Section ID; belongs to a Trainrun                 | Connects two real Nodes. Its assignments to segment geometry do not change its times or create stops.                          |
-| `TopologyDto`                           | Optional on older network files                                   | `corridorSegments` is the flat list of serialized direct segments.                                                             |
-| `CorridorSegmentDto`                    | Unordered endpoint Node pair in the POC; no persistent segment ID | Ordered DrawNodes, optional manual origin and Resource ID; endpoint positions are retained for dangling ends.                  |
-| `DrawNode`                              | No persistent Node ID; a geometry point owned by a segment        | `x`, `y`, Section IDs and optional `shared`; virtual routing only, with no business ports, train times or stops.               |
-| `Resource`                              | Existing unique Resource ID                                       | Each segment must have its own Resource. `trackCount` is 1, 2 or 4; `capacity` is separate.                                    |
-| Virtual Port / Transition / RoutingLink | Derived during routing, not a stored business object              | Lays out each Section through a DrawNode without modifying stored Node Ports or Transitions.                                   |
-
-```mermaid
-erDiagram
-    TOPOLOGY ||--o{ CORRIDOR_SEGMENT : contains
-    NODE ||--o{ CORRIDOR_SEGMENT : "source endpoint"
-    NODE ||--o{ CORRIDOR_SEGMENT : "target endpoint"
-    CORRIDOR_SEGMENT ||--o{ DRAW_NODE : "contains ordered"
-    CORRIDOR_SEGMENT ||--|| RESOURCE : "owns reference"
-    CORRIDOR_SEGMENT ||--o{ TRAINRUN_SECTION : carries
-    TRAINRUN ||--o{ TRAINRUN_SECTION : contains
-```
-
-The diagram describes intended cardinalities for synchronized, valid data, not a schema validator. The Section-to-segment relation is derived from endpoint pairs; it is not a stored segment reference. The DTO permits missing Resource and DrawNode Section references for compatibility; normalization supplies them. The editor uses an unordered endpoint pair as its key, but this alone is not proof that arbitrary imported duplicate pairs are rejected by every data path.
-
-## 3. JSON representation
-
-This example shows only the relevant fields. IDs 10, 15, 20 and 101–104 must refer to actual Nodes and Sections in the complete network.
+`topology.corridorSegments` is a flat list of direct segments. At most one
+segment exists for an unordered pair of real Nodes. Larger corridor groups are
+derived for display; they are not stored.
 
 ```json
 {
-  "resources": [
-    {"id": 55, "capacity": 2, "trackCount": 2},
-    {"id": 56, "capacity": 2, "trackCount": 2}
+  "sourceNodeId": 10,
+  "targetNodeId": 20,
+  "resourceId": 55,
+  "keepWhenUnused": true,
+  "drawNodes": [
+    {"id": "P1", "x": 100, "y": 50},
+    {"id": "P2", "x": 200, "y": 80},
+    {"id": "P3", "x": 200, "y": 20, "keepWhenUnused": true}
   ],
-  "topology": {
-    "corridorSegments": [
-      {
-        "sourceNodeId": 10,
-        "targetNodeId": 15,
-        "drawNodes": [{"x": 220, "y": 40, "trainrunSectionIds": [101], "shared": false}],
-        "manual": true,
-        "resourceId": 55
-      },
-      {
-        "sourceNodeId": 15,
-        "targetNodeId": 20,
-        "drawNodes": [],
-        "manual": true,
-        "resourceId": 56
-      }
-    ]
-  }
+  "visualPath": {"drawNodeIds": ["P1", "P2"]},
+  "visualSectionPaths": [
+    {"sectionId": 102, "drawNodeIds": ["P1", "P3"]},
+    {"sectionId": 103, "drawNodeIds": []}
+  ]
 }
 ```
 
-Two tracks do not imply `capacity: 2`; the value shown is just an independent Resource field. Segment Section IDs are derived from the unordered Node pair at runtime, including an empty set for an unused segment; serialization does not write that derived list. Normalization orders endpoints by Node ID and reverses the DrawNode sequence when needed. A train travelling in reverse traverses its assigned points in reverse order.
+In the complete network, Nodes 10 and 20, Sections 102 and 103, and Resource 55
+must exist. Each Section belongs to a Trainrun and connects those same two real
+Nodes. A segment's Resource stores its track count independently of capacity.
 
-Each DrawNode's `trainrunSectionIds` specifies the Sections using it. Missing IDs in older files mean all Sections on that segment; synchronization writes the current, sorted IDs. Missing `shared` is treated like true: newly associated Sections join shared DrawNodes, but previously excluded Sections remain excluded. `shared: false` can still list multiple Sections; it does not automatically gain new ones. During synchronization, `retainWhenEmpty` controls whether an unassigned point remains; when omitted it defaults to `shared !== false`. Explicitly detaching the last train uses the same lifetime rule. Merging unions assignments; the result is shared if either point was shared. The model supports different subsets of the segment's ordered points, not arbitrary independently ordered paths or parallel segment identities.
+| Field                          | Meaning                                                                                             |
+| ------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `sourceNodeId`, `targetNodeId` | Real segment endpoints.                                                                             |
+| `resourceId`                   | Reference to the segment's independent track Resource.                                              |
+| `drawNodes`                    | Available visual points, each with a stable ID unique within this segment and `x`, `y` coordinates. |
+| `visualPath`                   | Common ordered point IDs for Sections without an individual path, or `null`.                        |
+| `visualSectionPaths`           | Explicit ordered overrides, identified by `sectionId`.                                              |
+| `keepWhenUnused`               | Optional segment or DrawNode flag for retaining a planned, currently unused object.                 |
 
-Saved filter settings may contain optional `filterDrawNodes`; true hides DrawNodes without changing routes. `corridorOnly` also hides DrawNodes regardless of that setting. Turning it off restores the separate DrawNode filter's effect. Display reset and reset-all clear both flags; display reset preserves train and label filters. Visual and export validation remains open.
+Section 102 follows P1 → P3, not the common P1 → P2. Section 103 follows no
+DrawNodes because its explicit empty path overrides the common one. A Section
+with no override, including a newly created Section, follows P1 → P2. Changing
+the common path later does not change an explicit override, even when both
+currently have the same IDs.
 
-## 4. Grouping and identity
+`visualPath: null` means that no common visual path is defined. A Section
+without an override then runs directly between the real Nodes. A common path
+with `drawNodeIds: []` also has no visual points, but remains an explicit
+common path. `drawNodes` is an array: use `[]` for a segment without points,
+not `null`. An override with `drawNodeIds: []` is different from omitting the
+override.
 
-```text
-  Same track count, no train starts or ends at B:
-  Corridor 1: [ A──B (2 tracks), B──C (2 tracks) ]
+IDs are local to the segment. Several paths may refer to the same ID; moving
+that DrawNode changes every referencing path, including filtered trains.
+Different paths can use the same points in different orders. Paths are stored
+in segment endpoint order and are traversed in reverse by a Section travelling
+in the opposite direction. A single path cannot visit the same DrawNode twice;
+such input is rejected rather than silently shortened.
 
-  Different track counts, or a train begins/ends at B:
-  Corridor 1: [ A──B (2 tracks) ]
-  Corridor 2: [ B──C (4 tracks) ]
-```
+There is no `requiredDrawNodeIds` list and no persisted `shared` flag. Sharing
+is represented by references to the same point ID, not by whether a point is
+part of the common path. Changing `visualPath` does not implicitly modify
+individual paths.
 
-A degree-two Node can be inside a group only when no train starts or ends there and both adjacent segments have the same track count. Branches form group boundaries. Groups are derived again when the topology changes; a track change may merge or split them. The current path builder handles cycles by emitting unvisited cycle edges as separate paths. No persistent Corridor ID is promised.
+## Lifetime and validation
 
-A direct segment is identified by its unordered endpoint pair. An indirect connection does not prevent another direct connection; different direct pairs and cycles are permitted. Separate parallel direct segments and per-train alternatives between the same endpoints require a future explicit identity and are not assumed here.
+A referenced DrawNode must be retained. `keepWhenUnused: true` also retains an
+unreferenced planned DrawNode or a segment without Sections; otherwise unused
+automatically created objects may be removed. Explicit deletion is a separate
+operation and removes the affected visual references. In particular, a point
+referenced by the common path remains in use even when every current Section
+has an override.
 
-## 5. Lifecycle and operations
+Loading rejects duplicate segments, identical or missing real endpoints,
+duplicate or empty point IDs, invalid coordinates, unknown point references,
+repeated visits to a point, duplicate Section overrides and overrides for
+Sections on another segment. A visual path cannot be combined with a legacy
+grouped `pathPoints` record. Invalid imported geometry is rejected before
+replacing or merging the network.
 
-### Creation and deletion
+## Copy, merge, undo and migration
 
-- An existing Section can cause a missing automatic segment to be created, with its own default two-track Resource.
-- A manually created or edited segment can remain with zero Sections. The corridor view filters out an automatic segment with no Sections when rebuilding its corridors; synchronization alone does not perform that filter.
-- Deleting a DrawNode removes only geometry. Corridor deletion is blocked if any selected segment carries a Section; empty segments can be removed. Deleting a real Node follows existing business rules.
+Copy retains the selected Sections' overrides, the common path and referenced
+or explicitly retained points. Paste remaps real Node and Section IDs. When
+merging into an existing segment, colliding point IDs are remapped and each
+imported Section keeps its ordered route. The destination segment retains its
+common path; imported routes that differ are represented as overrides. A merge
+that would reuse an existing Section with conflicting geometry is rejected.
+Undo snapshots include the visual paths and point identities.
 
-### Split, merge and reattachment
+Older files using `shared`, `trainrunSectionIds`, `retainWhenEmpty`, `manual`,
+grouped corridors or no topology remain readable. They are normalized into
+direct segments and migrated to visual paths, preserving each existing
+Section's geometry. Legacy points that were already unused are retained during
+migration to avoid discarding user data. New serialized output uses
+`drawNodes`, `visualPath`, `visualSectionPaths` and `keepWhenUnused`, not the
+legacy membership fields. The editor may still use derived point memberships
+internally for routing and interaction; they are not another persisted source
+of truth.
 
-```text
-  Before:  [A] ───── R1, 4 tracks ───── [C]
-  Split:   [A] ── R1, 4 ── [B] ── R2, 4 ── [C]
-  Edit:    [A] ── R1, 1 ── [B] ── R2, 4 ── [C]
-                                  ^ independent resource
-```
+Converting a DrawNode to a real Node splits each affected Section's visual
+path at that point. Points needed on both resulting segments are copied into
+their segment-local namespaces. Sections that do not use the converted point
+remain on the original direct segment.
 
-The implemented split copies the track count to independent Resources; inserting a real Node also splits affected train Sections. Corridor handles may reattach empty corridors, but reject occupied source or destination segments and existing target connections. Explicitly changing train Sections through those handles is deferred.
+Inserting a real Node into a corridor splits each selected Section at the
+closest link of its own ordered visual path. Unselected Sections remain on
+the direct segment. Ambiguous cuts and collisions with existing segments are
+rejected with a warning instead of discarding geometry. When insertion starts
+by placing a Node on the canvas, that Node remains separate if the split fails.
+Merging adjacent segments joins their ordered paths and remaps colliding local
+DrawNode IDs; an existing direct target segment is not overwritten.
 
-### Copy, import and undo
-
-Copy and import remap Node and Section IDs and create independent Resources for new segments. Partial copies retain only copied Section assignments and discard individual DrawNodes with no remaining assignment. Existing target geometry and its Resource win; an automatic segment without DrawNodes can accept copied geometry. For an existing segment, its track count currently wins as well; whether that is the desired conflict policy remains open.
-
-Undo snapshots include Nodes, Sections, segment geometry, origin, Resources and assignments. Completed drags are recorded as one action in the tested flows. `getNetzgrafikDto()` synchronizes before serialization: it can create missing segments and Resources, update assignments and remove unused individual points. It is therefore not a pure read. `setTopologyData()` also synchronizes and removes previously referenced segment Resources that are no longer used by a segment or Node. These side effects and intermediate states remain design risks; test success is not a general transaction guarantee.
-
-## 6. Migration and compatibility
-
-The reader accepts the flat `topology.corridorSegments` list, the earlier nested `topology.corridors[].corridorSegments` form and older `topology.corridors` arrays whose entries are direct segment records. An older grouped path may contain `pathPoints` with real Node IDs. It is expanded into direct segments; if one legacy Resource spans several resulting segments, the additional segments receive independent Resources with the same track count. Files without topology are accepted. A segment without a Resource reference receives a two-track Resource; an explicit reference to a missing Resource or one without `trackCount` is an error, not a default. Explicit track counts other than 1, 2 or 4 are rejected.
-
-New output uses the flat `topology.corridorSegments`, not `corridors` or `pathPoints`. Serialization omits the derived segment Section list; per-DrawNode Section IDs and segment Resource references remain. Earlier files may contain the segment list. `manual` and `shared` remain optional. Resources belonging to ordinary Nodes may omit `trackCount`.
-
-```text
-Legacy: topology.corridors[] → segment, nested segments or pathPoints
-                      ↓ migrate / normalize
-Editor: corridorSegments[] → direct segments and resources
-                      ↓ omit derived Section IDs and real-node endpoint positions
-New:    topology.corridorSegments[]
-```
-
-## 7. Routing and interaction
-
-Each Section uses the DrawNodes assigned to it on the segment. For each DrawNode, the router computes virtual entry/exit sides and ordered ports, routes links and a virtual transition using the normal router rules, then combines them into one visual Section path. The real Node's business ports and transitions remain authoritative.
-
-A hovered DrawNode shows per-train pins for detaching a train or moving it between DrawNodes on the same real segment. Moving or drawing a DrawNode shows a dotted outline around both DrawNodes when their occupied grid cells overlap or are horizontally or vertically adjacent on that segment. Both points and their assignments remain separate during the drag. Release commits the merge; dragging apart cancels the preview.
-
-In both modes DrawNode areas are behind train paths and their hover pins remain above. Train filtering does not hide points, including points without trains; moving or deleting a point affects all its assigned Sections, including filtered trains. The separate DrawNode display filter and corridor-only mode hide the points without deleting them or changing their routes; visible corridor bands cover the full DrawNode area in the segment color. Visual and export validation remains open.
-
-Track controls are visible on the hovered segment and on every segment of a selected Corridor. By default an unselected control affects its segment and a selected Corridor's control affects all its segments; the contextual selector can override that scope for the next change. A change affecting all segments is one action; if it merges adjacent Corridors, selection moves to the resulting Corridor. All controls are hidden while a DrawNode is dragged. See the [routing and UX sketches](./corridor-editor-routing-ux.md) for diagrams and edge cases.
-
-## 8. Validation and open questions
-
-- Automated tests cover nested/legacy data, assignments, copy/import, undo and routing; they do not prove all combinations.
-- Verify split/merge, track-count changes, repeated serialization, filters and full-render exports for representative production networks.
-- Verify runtime grouping after branches, train starts/ends and track changes; groups are not serialized.
-- Confirm treatment of independently ordered routes, parallel direct segments, copy/import track conflicts, auto-layout and scaling.
-- #1147 proposes some different lifetime and per-train geometry rules; reconcile it with [the issue matrix](./corridor-editor-implementation.md#5-proposed-updates-to-1147).
+Serialization synchronizes the topology and can create missing segments and
+Resources or remove unused automatic points; it is not a pure read. As with
+the rest of the POC, tests cover representative cases rather than proving every
+combination of edits and imports.

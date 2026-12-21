@@ -29,7 +29,7 @@ import {Vec2D} from "../../../utils/vec2D";
 import {TrainrunSectionViewObject} from "./trainrunSectionViewObject";
 import {NoteViewObject} from "./noteViewObject";
 import {NodeViewObject} from "./nodeViewObject";
-import type {CorridorView} from "./corridor.view";
+import {CorridorNodeInsertionError, type CorridorView} from "./corridor.view";
 
 export class EditorKeyEvents {
   private editorMode: EditorMode;
@@ -258,9 +258,9 @@ export class EditorKeyEvents {
   }
 
   private insertStopNodes(groupedSections: Map<string, TrainrunSection[]>): Node[] {
-    const addedNodes: Node[] = [];
-    const nodeInsertions: Array<{
-      node: Node;
+    const candidates: Array<{
+      x: number;
+      y: number;
       sections: TrainrunSection[];
       sourceNodeId: number;
       targetNodeId: number;
@@ -271,36 +271,47 @@ export class EditorKeyEvents {
       if (!anchor) continue;
 
       const {x, y} = this.calculateAveragePosition(sections, anchor);
-      const node = this.nodeService.addNodeWithPosition(x, y);
-      addedNodes.push(node);
-      nodeInsertions.push({
-        node,
+      candidates.push({
+        x,
+        y,
         sections,
         sourceNodeId: anchor.getSourceNodeId(),
         targetNodeId: anchor.getTargetNodeId(),
       });
     }
+    try {
+      this.corridorView.validateNodesIntoCorridors(
+        candidates.map(({x, y, sections, sourceNodeId, targetNodeId}) => ({
+          x,
+          y,
+          sourceNodeId,
+          targetNodeId,
+          sectionIds: sections.map((section) => section.getId()),
+        })),
+      );
+    } catch (error) {
+      if (!(error instanceof CorridorNodeInsertionError)) throw error;
+      this.corridorView.warnNodeInsertionFailed();
+      return [];
+    }
+    this.undoService.recordCurrentVersion();
+    const nodeInsertions = candidates.map((candidate) => ({
+      ...candidate,
+      node: this.nodeService.addNodeWithPosition(candidate.x, candidate.y),
+    }));
+    const addedNodes = nodeInsertions.map(({node}) => node);
 
     this.corridorView.insertNodesIntoCorridors(
-      nodeInsertions.map(({node, sourceNodeId, targetNodeId}) => ({
+      nodeInsertions.map(({node, sections, sourceNodeId, targetNodeId}) => ({
         node,
         sourceNodeId,
         targetNodeId,
+        sectionIds: sections.map((section) => section.getId()),
+        splitAtMiddle: true,
       })),
     );
-
-    nodeInsertions.forEach(({node, sections}) => {
-      sections.forEach((ts) => {
-        ts.setNumberOfStops(ts.getNumberOfStops() + 1);
-        this.trainrunSectionService.replaceIntermediateStopWithNode(
-          ts.getId(),
-          Math.ceil(ts.getNumberOfStops() / 2) - 1,
-          node.getId(),
-        );
-      });
-
-      this.trainrunSectionService.unselectAllTrainrunSections();
-    });
+    this.trainrunSectionService.unselectAllTrainrunSections();
+    this.undoService.recordCurrentVersion();
 
     return addedNodes;
   }

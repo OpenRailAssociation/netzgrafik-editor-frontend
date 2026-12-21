@@ -40,11 +40,9 @@ Im [Datenmodell des POC](./corridor-editor-data-model.md) wird für ein direktes
 | Gleisanzahl                          | **Nützlicher Anfang:** Eine grobe Annahme je Segment kann eingegeben werden.                                     | Erlaubt sind `1`, `2`, `4`; fehlt die Resource-Referenz, wird eine mit `2` erzeugt. Eine explizit referenzierte Resource ohne Gleiszahl ist ein Fehler. Gleisanzahl ist nicht Kapazität. |
 | Gruppierung                          | **Passend:** Gruppen werden aus Segmenten, Zugenden und Gleiszahlen abgeleitet und unterstützen die Darstellung. | Eine neue Gruppengrenze bedeutet für sich genommen keinen Infrastrukturumbau.                                                                                                            |
 
-Die Gleiszahl kann für ein einzelnes Segment oder den aktuell abgeleiteten Korridor geändert
-werden. Ohne Korridorauswahl ist zunächst das Segment betroffen, mit Auswahl der ganze Korridor;
-der Scope-Schalter erlaubt für die nächste Änderung eine andere Wahl. Die
-[Interaktionsübersicht](./interaktionen.md#korridore) zeigt den Unterschied und die tatsächliche
-Bedienung. Die Zuordnung verändert keine betrieblichen Zugwege.
+Die Gleiszahl wird immer für das einzelne Segment geändert, auch bei ausgewähltem Korridor.
+Die [Interaktionsübersicht](./interaktionen.md#korridore) zeigt die Bedienung. Die Zuordnung
+verändert keine betrieblichen Zugwege.
 
 Beispiel: Zeichnet der Planer `A–B–C`, kann der Editor die Abschnitte `A–B` und `B–C` ableiten. Ist ein Abzweiger für die Fragestellung wichtig, kann er als Knoten eingefügt werden. Gibt es dagegen zwei reale, aber im Modell nicht unterschiedene Wege von A nach B, kann der Editor sie nicht allein aus einer gemeinsamen Verbindung erraten. Individuell abweichende Zeichenlinien ändern den fachlichen Fahrweg nicht und können ohne entsprechende reale Knoten einen falschen Eindruck verschiedener Fahrwege erwecken.
 

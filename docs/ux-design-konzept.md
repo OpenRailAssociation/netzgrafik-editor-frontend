@@ -75,29 +75,10 @@ Ein Punkt kann auch über `Enter` ausgewählt und mit Pfeiltasten oder den Richt
 verschoben werden. Die komplette Gestenübersicht einschliesslich Abbruch und Löschen steht unter
 [DrawNodes](./interaktionen.md#drawnodes-virtuelle-geometriepunkte).
 
-### Gleiszahl: Segment oder Korridor
+### Gleiszahl je Segment
 
-![Annotierter Demo-Screenshot: Scope-Schalter, Gleiszahl und gewähltes Korridorband](interactions-images/ux-konzept-korridor.png)
-
-Die Demo zeigt hier einen Korridor aus **einem** Segment. Bei mehreren Segmenten bedeutet die
-Auswahl:
-
-![Schema: ein Segment gegenüber allen Segmenten eines Korridors](interactions-images/segment-oder-korridor.svg)
-
-```text
-A ── B ── C     Segment:  nur A–B
-                Korridor: A–B und B–C, sofern beide zur gleichen Gruppe gehören
-```
-
-Ohne Korridorauswahl ist zunächst das einzelne Segment betroffen; bei ausgewähltem Korridor
-standardmässig die gesamte Gruppe. Der Kontextschalter kann für die nächste Änderung umgestellt
-werden. Ein Häkchen kennzeichnet die aktive Option zusätzlich zur Farbe. Bei Segment-Scope treten
-die übrigen Segmente des ausgewählten Korridors zurück. Die temporäre Wahl endet, wenn das
-Control weder Hover noch Tastaturfokus hat, oder nach einer tatsächlichen Änderung.
-
-Die Auswahl verändert nur die Gleiszahl der betroffenen Segmentressourcen. Züge, Halte und ihre
-betrieblichen Wege bleiben unverändert. Mehrsegment-Wirkung und Gruppierung sind in fokussierten
-Tests abgedeckt; das gezeigte Foto ist kein Mehrsegment-Nachweis.
+Die Kontrolle ändert immer nur die Gleiszahl ihres Segments, auch wenn ein Korridor aus mehreren
+Segmenten ausgewählt ist. Züge, Halte und ihre betrieblichen Wege bleiben unverändert.
 
 ## 4. Zustände und Rückmeldungen
 
@@ -105,25 +86,26 @@ Tests abgedeckt; das gezeigte Foto ist kein Mehrsegment-Nachweis.
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Ruhe                                         | Dezente Bänder in themenabhängigen Farben zeigen Gleiszahlen; die Zuglinien liegen darüber.                                                              |
 | Hover                                        | Das vorhandene Bandblau bzw. die jeweilige Theme-Farbe wird verstärkt. Beim Formpunkt erscheinen Kontextaktionen und sichtbare Zug-Pins.                 |
-| Auswahl                                      | Die Edit-Farbe kennzeichnet den ausgewählten Korridor bzw. Punkt. Die Gleiszahl-Scope-Wahl zeigt Option und betroffenen Bereich.                         |
+| Auswahl                                      | Die Edit-Farbe kennzeichnet den ausgewählten Korridor bzw. Punkt. Bei der Gleiszahl wird das betroffene Segment hervorgehoben.                           |
 | Ziehen                                       | Die Form wird als Vorschau geändert; nach Loslassen wird ausgerichtet. Andere Segmente und Züge treten während der Punktbearbeitung zurück.              |
 | Löschen mit betroffenen ausgefilterten Zügen | Ein Dialog nennt die betroffenen Züge und erlaubt Bestätigen oder Abbrechen. Es werden keine Züge oder Halte gelöscht.                                   |
 | Abbruch und Rückgängig                       | `Escape` hebt eine Punktauswahl auf. Abbrechen im Bestätigungsdialog erhält den Punkt; `Ctrl+Z` macht unterstützte abgeschlossene Änderungen rückgängig. |
 
 Ein Zugfilter blendet Formpunkte nicht automatisch aus. Verschieben oder Löschen betrifft auch
-zugeordnete ausgefilterte Züge. Der zugängliche Name zählt betroffene Züge; ein sichtbarer
-Mengentext vor dem Verschieben fehlt derzeit. Der separate DrawNode-Filter und «nur Korridore»
+zugeordnete ausgefilterte Züge. Bei Hover oder Auswahl zeigt der Punkt die betroffenen und
+ausgefilterten Züge; der zugängliche Name enthält dieselbe Information. Beim Hover über einen
+Korridor mit gefilterten Zügen erscheint eine zusätzliche Warnung. Der separate DrawNode-Filter und «nur Korridore»
 blenden Punkte aus, ohne den Zugweg zu ändern.
 
 ## 5. Bedienbarkeit und Grenzen
 
-| Thema            | Vorhanden / geprüft                                                                                                       | Offen                                                                                |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Tastatur         | Punktauswahl, Verschieben per Pfeiltaste und Richtungsknopf; wiederholtes Enter/Leertaste behält den Fokus auf dem Knopf. | Vollständige Kernaufgaben ohne Maus und Drag systematisch durchgehen.                |
-| Screenreader     | Formpunkt und Scope besitzen zugängliche Namen/Zustände; die Löschaktionen sind unterschiedlich benannt.                  | Mit realen Screenreadern und Nutzenden prüfen; kein WCAG-Nachweis.                   |
-| Filtervertrauen  | Anzahl betroffener und gefilterter Züge im Löschdialog und im zugänglichen Punktnamen.                                    | Vor dem Verschieben fehlt eine gleichwertige sichtbare Information für Mausnutzende. |
-| Visuelles Design | Helle und dunkle Themes und unterschiedliche Track-Farben; Auswahl und Hover werden getrennt dargestellt.                 | Kontraste, Zoom, dichte Netze, Überlappungen und Touch-Ziele messen bzw. prüfen.     |
-| Sicherheit       | Belegte Korridore lassen sich hier nicht löschen oder durch Griffe umhängen.                                              | Repräsentative Netze, Fehlerpfade, Undo und Export breiter prüfen.                   |
+| Thema            | Vorhanden / geprüft                                                                                                       | Offen                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Tastatur         | Punktauswahl, Verschieben per Pfeiltaste und Richtungsknopf; wiederholtes Enter/Leertaste behält den Fokus auf dem Knopf. | Vollständige Kernaufgaben ohne Maus und Drag systematisch durchgehen.            |
+| Screenreader     | Formpunkt und Gleiszahlkontrollen besitzen zugängliche Namen/Zustände; die Löschaktionen sind unterschiedlich benannt.    | Mit realen Screenreadern und Nutzenden prüfen; kein WCAG-Nachweis.               |
+| Filtervertrauen  | Anzahl betroffener und gefilterter Züge am Punkt und im Löschdialog; Warnung am Korridor.                                 | Verständlichkeit und Sichtbarkeit bei dichten Netzen mit Nutzenden prüfen.       |
+| Visuelles Design | Helle und dunkle Themes und unterschiedliche Track-Farben; Auswahl und Hover werden getrennt dargestellt.                 | Kontraste, Zoom, dichte Netze, Überlappungen und Touch-Ziele messen bzw. prüfen. |
+| Sicherheit       | Belegte Korridore lassen sich hier nicht löschen oder durch Griffe umhängen.                                              | Repräsentative Netze, Fehlerpfade, Undo und Export breiter prüfen.               |
 
 ## 6. Validierung und nächste Schritte
 
@@ -133,8 +115,7 @@ blenden Punkte aus, ohne den Zugweg zu ändern.
 - Fokussierte automatisierte Tests decken unter anderem Editorinteraktionen, Routing, Filter,
   Themes und den zugänglichen Namen der Dialogaktionen ab. Sie ersetzen keine vollständige
   Regression oder Exportprüfung.
-- Als Nächstes: sichtbare, nicht störende Information über ausgefilterte Züge beim Verschieben
-  gestalten; mit Fachpersonen und Screenreadern prüfen; dichte Netze in Hell/Dunkel und bei
+- Als Nächstes: die Filterwarnung mit Fachpersonen und Screenreadern prüfen; dichte Netze in Hell/Dunkel und bei
   verschiedenen Zoomstufen kontrollieren.
 
 Der aktuelle Stand und die offenen Arbeiten sind in [Anforderungen](./corridor-editor.md),

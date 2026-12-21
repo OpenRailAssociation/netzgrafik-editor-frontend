@@ -307,14 +307,16 @@ export class TrainrunSectionService implements OnDestroy {
   ) {
     trainrunSections.forEach((trainrunSection) => {
       const trainrunId = trainrunMap.get(trainrunSection.trainrunId);
+      const sourceNodeId = nodeMap.get(trainrunSection.sourceNodeId);
+      const targetNodeId = nodeMap.get(trainrunSection.targetNodeId);
       const existingTrainrunSection = this.trainrunSectionsStore.trainrunSections.find(
         (ts: TrainrunSection) =>
           (ts.getTrainrunId() === trainrunId &&
-            ts.getSourceNodeId() === trainrunSection.sourceNodeId &&
-            ts.getTargetNodeId() === trainrunSection.targetNodeId) ||
+            ts.getSourceNodeId() === sourceNodeId &&
+            ts.getTargetNodeId() === targetNodeId) ||
           (ts.getTrainrunId() === trainrunId &&
-            ts.getSourceNodeId() === trainrunSection.targetNodeId &&
-            ts.getTargetNodeId() === trainrunSection.sourceNodeId),
+            ts.getSourceNodeId() === targetNodeId &&
+            ts.getTargetNodeId() === sourceNodeId),
       );
       if (existingTrainrunSection === undefined) {
         this.createNewTrainrunSectionFromDto(trainrunSection, nodeMap, trainrunMap, nodes);

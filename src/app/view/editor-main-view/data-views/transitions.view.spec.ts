@@ -111,6 +111,7 @@ describe("Transitions-View", () => {
       filterService,
       uiInteractionService,
       undoService,
+      logService,
     );
 
     const levelOfDetailService = new LevelOfDetailService(uiInteractionService);
@@ -245,7 +246,10 @@ describe("Transitions-View", () => {
     expect(node.getPorts().map((port) => port.getDto())).toEqual(originalPorts);
 
     const topology = dataService.getTopologyData();
-    topology.corridorSegments[0].drawNodes = [{x: 100, y: 32}];
+    topology.corridorSegments[0].drawNodes = [{id: "p", x: 100, y: 32}];
+    topology.corridorSegments[0].visualPath = {drawNodeIds: ["p"]};
+    topology.corridorSegments[0].visualSectionPaths = [];
+    dataService.setTopologyData(topology);
     editorView.corridorView.prepareRouting(trainrunSectionService.getTrainrunSections());
     const movedPort = editorView.corridorView.getRoutingPort(node, port1);
     expect(movedPort.getPositionAlignment()).not.toBe(routingPort1.getPositionAlignment());
@@ -329,7 +333,9 @@ describe("Transitions-View", () => {
           .every((id, i) => id === i),
       );
     expect(matching.length).toBe(1);
-    expect(matching[0].drawNodes).toEqual([{x: 350, y: 300, trainrunSectionIds: [0, 3]}]);
+    expect(matching[0].drawNodes).toEqual([
+      jasmine.objectContaining({id: "p0", x: 350, y: 300, trainrunSectionIds: [0, 3]}),
+    ]);
     const sections = trainrunSectionService
       .getTrainrunSections()
       .filter((section) =>

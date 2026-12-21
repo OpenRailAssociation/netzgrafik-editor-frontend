@@ -63,11 +63,11 @@ repräsentativen Zustand, nicht jede einzelne Geste. **Ziehen** bedeutet: linke 
 
 Ein DrawNode verändert zunächst nur die Darstellung; er ist kein betrieblicher Knoten.
 Im aktuellen Arbeitsstand blendet ein Zugfilter DrawNodes nicht aus: Verschieben oder Löschen
-betrifft auch zugeordnete, ausgefilterte Züge. Der zugängliche Name des Punkts nennt die Anzahl
-betroffener Züge und ausgefilterter Züge; ein sichtbarer Mengentext wird nicht eingeblendet. Beim
+betrifft auch zugeordnete, ausgefilterte Züge. Beim Hover oder bei Auswahl zeigt der Punkt die Anzahl
+betroffener und ausgefilterter Züge sichtbar an; sein zugänglicher Name enthält dieselbe Information. Beim
 Löschen mit betroffenen ausgefilterten Zügen erscheint eine Bestätigung mit Anzahl und Abbruch;
-entfernt wird der DrawNode, nicht der Zug. Vor dem Verschieben fehlt für sehende Mausbenutzer
-ein gleichwertig sichtbarer Mengenhinweis. Der separate DrawNode-Filter und «nur Korridore»
+entfernt wird der DrawNode, nicht der Zug. Beim Hover über einen Korridor mit gefilterten Zügen
+warnt zusätzlich eine Meldung vor Auswirkungen auf deren Darstellung. Der separate DrawNode-Filter und «nur Korridore»
 blenden die Punkte aus, ohne ihre Zugwege zu verändern; sichtbare Korridorbänder bleiben durchgehend.
 Die gesamte DrawNode-Fläche wird dabei in der Farbe des zugehörigen Segmentbands gefüllt.
 «Anzeigefilter zurücksetzen» zeigt DrawNodes wieder an und deaktiviert «nur Korridore»,
@@ -107,24 +107,14 @@ beim Anfahren erscheinen die zugeordneten Zug-Pins und die Kontextaktionen.
 | C2   | Auswählen              | Band anklicken; erneutes Anklicken, `Escape` oder Klick auf die leere Fläche hebt die Auswahl auf.                                                            |
 | C2   | Löschen                | Leeren ausgewählten Korridor mit `Delete` löschen. Ein von Zügen benutzter Korridor wird nicht gelöscht.                                                      |
 | C3   | Form bearbeiten        | Band ziehen oder doppelklicken, um einen DrawNode zu erstellen; DrawNodes anschliessend verschieben.                                                          |
-| C4   | Gleiszahl              | `1`, `2` oder `4` wählen. Bei Hover oder Tastaturfokus zeigen Beschriftung und Band, ob das Segment oder der ganze ausgewählte Korridor betroffen ist.        |
+| C4   | Gleiszahl              | `1`, `2` oder `4` wählen. Die Änderung betrifft immer nur das zugehörige Segment. Beschriftung und Band zeigen das betroffene Segment.                        |
 | C4   | Leere Topologie ändern | Endpunkt oder sechseckigen Übergangsgriff eines leeren ausgewählten Korridors ziehen. Belegte Segmente und kollidierende Verbindungen werden nicht umgehängt. |
-| C5   | Segment                | `Segment` wählen: Die Gleiszahl gilt nur für den direkten Abschnitt zwischen zwei echten Knoten, hier A–B.                                                    |
-| C6   | Ganzer Korridor        | `Korridor` wählen: Die Gleiszahl gilt für alle Segmente des aktuell abgeleiteten Korridors, hier A–B und B–C.                                                 |
 
 Im Schema bilden A–B und B–C **nur dann** einen Korridor, wenn die Gruppierungsregeln dies zulassen:
 Ein Abzweig, ein Zuganfang oder -ende oder unterschiedliche Gleiszahlen begrenzen ihn. Die
-Segmentdaten bleiben getrennt; die Wahl verändert keine Zugwege. Ohne Korridorauswahl ist zunächst
-`Segment`, mit Korridorauswahl zunächst `Korridor` aktiv. Die Option kann für die nächste Änderung
-umgestellt werden. Das Häkchen zeigt die aktive Option zusätzlich zur Farbe; beim Segment-Scope
-treten die übrigen Segmente des ausgewählten Korridors zurück. Die Wahl wird zurückgesetzt, sobald
-das Control weder Hover noch Tastaturfokus hat, sowie nach einer tatsächlichen Gleiszahländerung.
-
-**Editorbeispiel C4/C6:** Die Demo zeigt den ausgewählten Korridor mit geöffnetem Scope-Schalter.
-Dieses Beispiel besteht aus einem Segment; der Unterschied bei mehreren Segmenten ist in C5/C6
-schematisch dargestellt.
-
-![Demo-Screenshot: gewählter Korridor mit Gleiszahl und aktivem Korridor-Scope](interactions-images/beispiel-korridor.png)
+Segmentdaten bleiben getrennt; die Wahl verändert keine Zugwege. Die Gleiszahl wird auch bei
+ausgewähltem Korridor nur für das gewählte Segment geändert. Die Abbildung zeigt noch den
+historischen Segment/Korridor-Schalter; dieser ist nicht mehr verfügbar.
 
 ## Auswahl, Zwischenablage und Notizen
 

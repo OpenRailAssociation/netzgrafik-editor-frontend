@@ -112,6 +112,7 @@ describe("Editor-DataView", () => {
       filterService,
       uiInteractionService,
       undoService,
+      logService,
     );
 
     const viewportCullService = new ViewportCullService(

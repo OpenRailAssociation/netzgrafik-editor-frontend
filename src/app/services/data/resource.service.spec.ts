@@ -99,6 +99,7 @@ describe("ResourceService", () => {
       filterService,
       uiInteractionService,
       undoService,
+      logService,
     );
     copyService.resetLocalStorage();
   });
@@ -274,7 +275,9 @@ describe("ResourceService", () => {
     const migrated = dataService.getNetzgrafikDto();
     const segments = migrated.topology.corridorSegments;
     expect(segments.length).toBe(2);
-    expect(segments[0].drawNodes).toEqual([{x: 50, y: 20, trainrunSectionIds: []}]);
+    expect(segments[0].drawNodes).toEqual([
+      jasmine.objectContaining({id: "p0", x: 50, y: 20, keepWhenUnused: true}),
+    ]);
     expect(new Set(segments.map((segment) => segment.resourceId)).size).toBe(2);
     expect(
       segments.every(

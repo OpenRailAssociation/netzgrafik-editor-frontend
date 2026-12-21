@@ -217,12 +217,16 @@ export function corridorPathToSegments(corridor: CorridorPathDto): CorridorPathD
     {nodeId: corridor.sourceNodeId, position: corridor.sourcePosition},
     ...(corridor.pathPoints?.length
       ? corridor.pathPoints
-      : corridor.drawNodes.map(({x, y, trainrunSectionIds, shared, retainWhenEmpty}) => ({
-          position: {x, y},
-          ...(trainrunSectionIds === undefined ? {} : {trainrunSectionIds}),
-          ...(shared === undefined ? {} : {shared}),
-          ...(retainWhenEmpty === undefined ? {} : {retainWhenEmpty}),
-        }))),
+      : corridor.drawNodes.map(
+          ({x, y, id, keepWhenUnused, trainrunSectionIds, shared, retainWhenEmpty}) => ({
+            position: {x, y},
+            ...(id === undefined ? {} : {id}),
+            ...(keepWhenUnused === undefined ? {} : {keepWhenUnused}),
+            ...(trainrunSectionIds === undefined ? {} : {trainrunSectionIds}),
+            ...(shared === undefined ? {} : {shared}),
+            ...(retainWhenEmpty === undefined ? {} : {retainWhenEmpty}),
+          }),
+        )),
     {nodeId: corridor.targetNodeId, position: corridor.targetPosition},
   ];
   const segments = new Map<string, CorridorPathDto>();
@@ -235,36 +239,56 @@ export function corridorPathToSegments(corridor: CorridorPathDto): CorridorPathD
       continue;
     }
 
-    if (fromNodeId !== undefined && fromNodeId !== toNodeId) {
+    if (fromNodeId !== undefined && fromNodeId === toNodeId) {
+      throw new Error(`Corridor endpoints must differ: ${fromNodeId}`);
+    }
+    if (fromNodeId !== undefined) {
       const segmentPoints = points.slice(segmentStartIndex, index + 1);
       const reversed = fromNodeId > toNodeId;
       const normalizedPoints = reversed ? segmentPoints.reverse() : segmentPoints;
       const sourceNodeId = Math.min(fromNodeId, toNodeId);
       const targetNodeId = Math.max(fromNodeId, toNodeId);
       const key = `${sourceNodeId}:${targetNodeId}`;
-      if (!segments.has(key)) {
-        segments.set(key, {
-          sourceNodeId,
-          targetNodeId,
-          sourcePosition: {...normalizedPoints[0].position},
-          targetPosition: {...normalizedPoints[normalizedPoints.length - 1].position},
-          drawNodes: normalizedPoints.slice(1, -1).map((point) => ({
-            ...point.position,
-            ...(point.trainrunSectionIds === undefined
-              ? {}
-              : {trainrunSectionIds: [...point.trainrunSectionIds]}),
-            ...(point.shared === undefined ? {} : {shared: point.shared}),
-            ...(point.retainWhenEmpty === undefined
-              ? {}
-              : {retainWhenEmpty: point.retainWhenEmpty}),
-          })),
-          ...(corridor.manual === undefined ? {} : {manual: corridor.manual}),
-          ...(corridor.resourceId === undefined ? {} : {resourceId: corridor.resourceId}),
-          ...(corridor.trainrunSectionIds === undefined
-            ? {}
-            : {trainrunSectionIds: [...corridor.trainrunSectionIds]}),
-        });
+      if (segments.has(key)) {
+        throw new Error(`Duplicate corridor segment ${key}`);
       }
+      segments.set(key, {
+        sourceNodeId,
+        targetNodeId,
+        sourcePosition: {...normalizedPoints[0].position},
+        targetPosition: {...normalizedPoints[normalizedPoints.length - 1].position},
+        drawNodes: normalizedPoints.slice(1, -1).map((point) => ({
+          ...point.position,
+          ...(point.id === undefined ? {} : {id: point.id}),
+          ...(point.keepWhenUnused === undefined ? {} : {keepWhenUnused: point.keepWhenUnused}),
+          ...(point.trainrunSectionIds === undefined
+            ? {}
+            : {trainrunSectionIds: [...point.trainrunSectionIds]}),
+          ...(point.shared === undefined ? {} : {shared: point.shared}),
+          ...(point.retainWhenEmpty === undefined ? {} : {retainWhenEmpty: point.retainWhenEmpty}),
+        })),
+        ...(corridor.manual === undefined ? {} : {manual: corridor.manual}),
+        ...(corridor.keepWhenUnused === undefined ? {} : {keepWhenUnused: corridor.keepWhenUnused}),
+        ...(corridor.visualPath === undefined
+          ? {}
+          : {
+              visualPath:
+                reversed && corridor.visualPath
+                  ? {drawNodeIds: [...corridor.visualPath.drawNodeIds].reverse()}
+                  : corridor.visualPath,
+            }),
+        ...(corridor.visualSectionPaths === undefined
+          ? {}
+          : {
+              visualSectionPaths: corridor.visualSectionPaths.map((path) =>
+                reversed ? {...path, drawNodeIds: [...path.drawNodeIds].reverse()} : path,
+              ),
+            }),
+        ...(corridor.resourceId === undefined ? {} : {resourceId: corridor.resourceId}),
+        ...(corridor.trainrunSectionIds === undefined
+          ? {}
+          : {trainrunSectionIds: [...corridor.trainrunSectionIds]}),
+      });
     }
     segmentStartIndex = index;
   }
