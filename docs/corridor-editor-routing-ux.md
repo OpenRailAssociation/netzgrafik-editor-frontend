@@ -69,6 +69,8 @@ Entry and exit can use any side; neighboring geometry and router rules determine
 ### UX consistency review
 
 The existing editor on `main` remains the reference for established visuals and interactions.
+The [UX jury review](./corridor-ux-jury-review.md) compares the SNCF proposal, Tim Schoch's
+early screens and the current prototype, with annotated evidence and a separate target concept.
 The early Adobe XD prototype is design context, not a specification for redesigning that editor:
 [screen 51](https://xd.adobe.com/view/e4664ae0-be8f-40e4-6a55-88aec9eafd8d-9257/screen/3dd4e945-8e5d-4b5c-8722-fe38cc5c1569/) illustrates direct line drawing and
 [screen 53](https://xd.adobe.com/view/e4664ae0-be8f-40e4-6a55-88aec9eafd8d-9257/screen/ed8fd8c6-dede-4423-8b56-51052272ed3d/) illustrates filtered intermediate stops. A filtered real Node remains an operational Node; a DrawNode is only visual geometry.
@@ -76,9 +78,10 @@ The early Adobe XD prototype is design context, not a specification for redesign
 - Use the existing editor's selection colors, Node move icon, toolbar treatment and filter panel rather than introducing a separate visual language. The conversion control uses a node-plus symbol rather than the Node edit pencil because it changes the model.
 - Keep corridor editing and the corridor-only display filter distinct: the former changes the editing context, the latter hides other display layers without changing routes.
 - Escape deselects a selected DrawNode; Delete removes it. A selected point takes precedence over its selected corridor, while a selected corridor still takes precedence over a merely hovered point.
-- Moving or deleting a shared point also affects assigned trains hidden by train filters. Hovering or selecting a point shows separate counts for moving and deleting; these are affected trains, not trains to be deleted. In a selected corridor or multi-selection, the moving count includes the other points that move together.
+- Moving or deleting a shared point also affects assigned trains hidden by train filters. Hovering or selecting a point shows separate counts for moving and deleting; these are affected trains, not trains to be deleted. In a selected corridor or multi-selection, the moving count includes the other points that move together. Removing a point that affects filtered trains requires confirmation; cancelling leaves it in place.
+- In corridor mode, select a point with Enter and move it one grid step with the arrow keys or its directional controls. This changes geometry, not train routes or stops.
 - The node-plus control converts a DrawNode into a real Node. Its action text is visible on hover and keyboard focus; the localized accessible label names the action.
-- The 1/2/4 control expresses track count, not capacity. Its visible focus/hover label, highlighted bands, title and accessible button labels distinguish an individual segment from all segments of the selected Corridor. Read-only controls expose their disabled state. Its background, text color and typeface use the existing Node theme tokens and font. Keyboard use, meaning, other themes and dense networks still need further validation.
+- The 1/2/4 control expresses track count, not capacity. The contextual Segment/Corridor selector, highlighted bands, title and accessible button labels identify whether the change applies to one segment or the whole derived Corridor. Read-only controls expose their disabled state. Its background, text color and typeface use the existing Node theme tokens and font. Keyboard use, meaning, other themes and dense networks still need further validation.
 - Corridor controls have German, English and French labels. Changing language updates existing DrawNode and track-control labels without replacing the controls or changing the selection.
 
 #### Visual comparison with the XD interaction principles
@@ -140,7 +143,7 @@ Node drag adjusts geometry from the gesture's initial state, distributing horizo
   [A]  [1  2  4] ═══ [1  2  4]  [B]  [1  2  4] ═══ [1  2  4]  [C]
 ```
 
-Both controls on a segment edit the same Resource. Hover reveals that segment's controls; selection reveals the entire Corridor's controls and applies a change to all its segments. A merged Corridor remains selected. Hide controls during DrawNode drag. On occupied segments controls follow the drawn lane but remain horizontal or vertical; on empty segments they rotate with the line. Foreground placement, contrast and collision avoidance are required; see [D1–D6](./corridor-editor.md#d-display-and-interaction).
+Both controls on a segment edit the same Resource. Hover reveals that segment's controls; selection reveals the entire Corridor's controls. By default an unselected Corridor changes one segment and a selected Corridor changes all its segments; the contextual selector can explicitly choose either scope for the next change. The override resets when the control loses both hover and focus, or after a change. A merged Corridor remains selected. Hide controls during DrawNode drag. On occupied segments controls follow the drawn lane but remain horizontal or vertical; on empty segments they rotate with the line. The selector can overlap nearby nodes or lines in dense layouts; collision avoidance, touch and screen-reader testing remain open. See [D1–D6](./corridor-editor.md#d-display-and-interaction).
 
 ### Handles, reattachment and cancellation
 
