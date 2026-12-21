@@ -1,11 +1,18 @@
 @use "../../rastering/definitions" as *;
 
+::ng-deep path.corridor-band,
+::ng-deep path.corridor-node-band {
+  fill-opacity: var(--COLOR_CORRIDOR_BAND_OPACITY, 0.58);
+}
+
 ::ng-deep path.corridor-band.selected,
 ::ng-deep path.corridor-node-band.selected {
   fill: $COLOR_Edit;
+  fill-opacity: 0.22;
 }
 
-::ng-deep g.corridor-drawnode.selected rect.corridor-drawnode-area {
+::ng-deep g.corridor-drawnode.point-selected rect.corridor-drawnode-area,
+::ng-deep g.corridor-drawnode.multi-selected rect.corridor-drawnode-area {
   fill: $COLOR_Edit;
 }
 
@@ -25,7 +32,8 @@
   fill-opacity: 0.25;
 }
 
-::ng-deep g.corridor-drawnode.hover rect.corridor-drawnode-area {
+::ng-deep g.corridor-drawnode.hover rect.corridor-drawnode-area,
+::ng-deep g.corridor-drawnode.point-selected rect.corridor-drawnode-area {
   stroke: $COLOR_Edit;
   stroke-width: 3px;
   stroke-opacity: 1;
@@ -45,7 +53,7 @@
 }
 
 ::ng-deep g.corridor-drawnode rect.corridor-drawnode-area {
-  fill-opacity: 0.35;
+  fill-opacity: 0.5;
   cursor: move;
 }
 
@@ -131,7 +139,7 @@
 }
 
 ::ng-deep rect.corridor-track-background {
-  fill: #ffffff;
+  fill: $NODE_COLOR_BACKGROUND;
 }
 
 ::ng-deep g.corridor-track-control:not(.visible):not(:focus-within) {
@@ -153,11 +161,12 @@
 }
 
 ::ng-deep text.corridor-track-button {
-  fill: #222222;
+  fill: $NODE_TEXT_FOCUS;
+  font-family: $LIGHT_FONT_FAMILY;
   font-size: 16.25px;
   cursor: pointer;
   pointer-events: all;
-  opacity: 0.45;
+  opacity: 0.6;
 }
 
 ::ng-deep text.corridor-track-button.selected {
@@ -165,8 +174,12 @@
   opacity: 1;
 }
 
-::ng-deep text.corridor-track-button:hover,
-::ng-deep text.corridor-track-button:focus {
+::ng-deep text.corridor-track-button[aria-disabled="true"] {
+  cursor: default;
+}
+
+::ng-deep text.corridor-track-button:not([aria-disabled="true"]):hover,
+::ng-deep text.corridor-track-button:not([aria-disabled="true"]):focus {
   font-size: 20.3125px;
   font-weight: bold;
   opacity: 1;

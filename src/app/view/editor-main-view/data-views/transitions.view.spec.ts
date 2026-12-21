@@ -12,6 +12,7 @@ import {NetzgrafikColoringService} from "../../../services/data/netzgrafikColori
 import {UndoService} from "../../../services/data/undo.service";
 import {CopyService} from "../../../services/data/copy.service";
 import {LogService} from "../../../logger/log.service";
+import {I18nService} from "../../../core/i18n/i18n.service";
 import {LogPublishersService} from "../../../logger/log.publishers.service";
 import {FilterService} from "../../../services/ui/filter.service";
 import {UiInteractionService} from "../../../services/ui/ui.interaction.service";
@@ -154,6 +155,7 @@ describe("Transitions-View", () => {
       positionTransformationService,
       autoLayoutService,
       logService,
+      new I18nService(),
     );
 
     new EditorView(

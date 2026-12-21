@@ -183,7 +183,17 @@
       "editor-main-view": {
         "corridor": {
           "track-count-title": "Max tracks on the segment",
+          "track-count-corridor-title": "Max tracks on all segments of the selected corridor",
+          "track-count-corridor": "Set the track count of all segments of the selected corridor to {$count}",
+          "track-count-segment": "Set the track count of this segment to {$count}",
+          "move-drawnode": "Move DrawNode, including assigned trains hidden by filters",
+          "convert-drawnode": "Convert to node (S)",
           "drawnode-train-pin": "Drag the pin to detach or reattach {$train}.",
+          "merge": {
+            "title": "Merge corridor",
+            "confirm": "Some trainrun sections start or end at this node and cannot be merged. Delete those sections and merge the corridor?",
+            "track-count": "Corridor segments with different track counts cannot be merged."
+          },
           "edit": {
             "occupied": "This corridor is used by trains. Edit the trainruns before changing its endpoints or deleting it."
           },
@@ -194,6 +204,7 @@
           },
           "reattach": {
             "same-node": "Both ends of a corridor segment must be different nodes.",
+            "train-already-present": "A train using this corridor already passes through the target node.",
             "target-exists": "A corridor already exists on the target connection. Its geometry and properties have not been changed."
           }
         }
@@ -472,6 +483,8 @@
         "zoom-in": "Zoom in",
         "topology-editor-disabled": "Topology editor disabled",
         "topology-editor-enabled": "Topology editor enabled",
+        "corridor-editor-disabled": "Corridor editor disabled",
+        "corridor-editor-enabled": "Corridor editor enabled",
         "multiple-selection-tool-disabled": "Multiple selection tool is disabled",
         "multiple-selection-tool-enabled": "Multiple selection tool is enabled",
         "note-editor-disabled": "Note editor disabled",

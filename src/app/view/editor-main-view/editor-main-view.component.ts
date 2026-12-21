@@ -46,6 +46,7 @@ import {VersionControlService} from "../../services/data/version-control.service
 import {PositionTransformationService} from "../../services/util/position.transformation.service";
 import {AutoLayoutService} from "../../services/util/auto-layout.service";
 import {LogService} from "../../logger/log.service";
+import {I18nService} from "../../core/i18n/i18n.service";
 
 @Component({
   selector: "sbb-editor-main-view",
@@ -85,6 +86,7 @@ export class EditorMainViewComponent implements AfterViewInit, OnDestroy {
     positionTransformationService: PositionTransformationService,
     autoLayoutService: AutoLayoutService,
     private logService: LogService,
+    i18nService: I18nService,
   ) {
     this.editorView = new EditorView(
       this,
@@ -117,6 +119,9 @@ export class EditorMainViewComponent implements AfterViewInit, OnDestroy {
     this.uiInteractionService.moveNetzgrafikEditorViewFocalPointObservable
       .pipe(takeUntil(this.destroyed))
       .subscribe((center: Vec2D) => this.moveNetzgrafikEditorViewFocalPoint(center));
+    i18nService.translationsChanged
+      .pipe(takeUntil(this.destroyed))
+      .subscribe(() => this.editorView.corridorView.refreshLocalizedLabels());
   }
 
   showWarning(message: string) {

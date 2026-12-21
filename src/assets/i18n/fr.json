@@ -183,7 +183,17 @@
       "editor-main-view": {
         "corridor": {
           "track-count-title": "Nombre maximal de voies sur le segment",
+          "track-count-corridor-title": "Nombre maximal de voies sur tous les segments du corridor sélectionné",
+          "track-count-corridor": "Définir à {$count} le nombre de voies de tous les segments du corridor sélectionné",
+          "track-count-segment": "Définir à {$count} le nombre de voies de ce segment",
+          "move-drawnode": "Déplacer le DrawNode, y compris les trains associés masqués par les filtres",
+          "convert-drawnode": "Convertir en nœud (S)",
           "drawnode-train-pin": "Faire glisser le repère pour détacher ou réattacher le train {$train}.",
+          "merge": {
+            "title": "Fusionner le corridor",
+            "confirm": "Certaines sections de parcours commencent ou se terminent à ce nœud et ne peuvent pas être fusionnées. Supprimer ces sections et fusionner le corridor ?",
+            "track-count": "Les segments de corridor ayant un nombre de voies différent ne peuvent pas être fusionnés."
+          },
           "edit": {
             "occupied": "Ce corridor est utilisé par des trains. Modifiez d'abord les parcours avant de changer ses extrémités ou de le supprimer."
           },
@@ -194,6 +204,7 @@
           },
           "reattach": {
             "same-node": "Les deux extrémités d'un segment de corridor doivent être des nœuds différents.",
+            "train-already-present": "Un train utilisant ce corridor passe déjà par le nœud cible.",
             "target-exists": "Un corridor existe déjà sur la liaison cible. Sa géométrie et ses propriétés n'ont pas été modifiées."
           }
         }
@@ -472,6 +483,8 @@
         "zoom-in": "Zoom avant",
         "topology-editor-disabled": "Éditeur de topologie désactivé",
         "topology-editor-enabled": "Éditeur de topologie activé",
+        "corridor-editor-disabled": "Éditeur de corridor désactivé",
+        "corridor-editor-enabled": "Éditeur de corridor activé",
         "multiple-selection-tool-disabled": "Outil de sélection multiple désactivé",
         "multiple-selection-tool-enabled": "Outil de sélection multiple activé",
         "note-editor-disabled": "Éditeur de notes désactivé",

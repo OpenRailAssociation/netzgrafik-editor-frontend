@@ -106,6 +106,35 @@ describe("Theme Tests", () => {
     expect(ThemeBase.getGlobalColors().length).toBe(12);
   });
 
+  it("uses distinct corridor palettes for light, dark and print themes", () => {
+    const rootStyle = document.documentElement.style;
+    const originalStyles = rootStyle.cssText;
+    const read = (name: string) =>
+      getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const palette = () =>
+      ["--COLOR_CORRIDOR_1", "--COLOR_CORRIDOR_2", "--COLOR_CORRIDOR_4"].map(read);
+    try {
+      new ThemeFach();
+      const light = palette();
+      expect(new Set(light).size).toBe(3);
+      expect(read("--COLOR_CORRIDOR_BAND_OPACITY")).toBe("0.29");
+
+      new ThemeFachDark();
+      const dark = palette();
+      expect(new Set(dark).size).toBe(3);
+      expect(dark).not.toEqual(light);
+      expect(read("--COLOR_CORRIDOR_BAND_OPACITY")).toBe("0.29");
+      expect(dark.every((color) => /^#([0-9a-f]{2})\1\1$/i.test(color))).toBeTrue();
+      expect(read("--COLOR_DRAWNODE")).not.toBe(read("--COLOR_DRAWNODE_OUTLINE"));
+
+      new ThemeFachPrint();
+      expect(palette().every((color) => /^#([0-9a-f]{2})\1\1$/i.test(color))).toBeTrue();
+      expect(read("--COLOR_CORRIDOR_BAND_OPACITY")).toBe("0.58");
+    } finally {
+      rootStyle.cssText = originalStyles;
+    }
+  });
+
   it("NetzgrafikColor  - id check", () => {
     const nc1 = new NetzgrafikColor();
     const nc1Data = nc1.getDto();

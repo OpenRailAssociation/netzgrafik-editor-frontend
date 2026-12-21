@@ -220,7 +220,7 @@ interface CorridorTrackControl {
   trackCount: TrackCount;
 }
 
-const CORRIDOR_BAND_FILL_OPACITY = 0.5;
+const CORRIDOR_BAND_FILL_OPACITY = 0.58;
 const CORRIDOR_TRACK_COLORS: Record<TrackCount, string> = {
   1: "var(--COLOR_CORRIDOR_1, #f4d7d7)",
   2: "var(--COLOR_CORRIDOR_2, #e5e7e9)",
@@ -349,7 +349,8 @@ export class CorridorView {
     if (event.key === "Escape" && this.selectedDrawNodeKey) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      this.deleteSelectedDrawNode();
+      this.selectedDrawNodeKey = null;
+      this.renderCorridors();
       return;
     }
     if (event.key === "Escape" && this.selectedCorridorKey) {
@@ -367,7 +368,11 @@ export class CorridorView {
       return;
     }
 
-    if (this.selectedCorridorKey) {
+    if (this.selectedDrawNodeKey) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.deleteSelectedDrawNode();
+    } else if (this.selectedCorridorKey) {
       event.preventDefault();
       event.stopImmediatePropagation();
       this.deleteSelectedCorridor();
@@ -454,6 +459,54 @@ export class CorridorView {
 
   setTrackControlGroup(group: d3.Selection<SVGGElement, undefined, Element, undefined>) {
     this.trackControlGroup = group.attr("class", "corridor-editor-track-controls");
+  }
+
+  refreshLocalizedLabels() {
+    this.updateTrackControlLabels();
+    this.updateDrawNodeControlLabels();
+  }
+
+  private updateTrackControlLabels() {
+    this.trackControlGroup
+      ?.selectAll<SVGGElement, CorridorTrackControl>("g.corridor-track-control")
+      .each((control, index, groups) => {
+        const selected = control.corridorKey === this.selectedCorridorKey;
+        const group = d3.select(groups[index]);
+        group
+          .select("title")
+          .text(
+            selected
+              ? $localize`:@@app.view.editor-main-view.corridor.track-count-corridor-title:Max tracks on all segments of the selected corridor`
+              : $localize`:@@app.view.editor-main-view.corridor.track-count-title:Max tracks on the segment`,
+          );
+        group
+          .selectAll<SVGTextElement, TrackCount>("text.corridor-track-button")
+          .attr("aria-label", (count) =>
+            selected
+              ? $localize`:@@app.view.editor-main-view.corridor.track-count-corridor:Set the track count of all segments of the selected corridor to ${count}:count:`
+              : $localize`:@@app.view.editor-main-view.corridor.track-count-segment:Set the track count of this segment to ${count}:count:`,
+          );
+      });
+  }
+
+  private updateDrawNodeControlLabels() {
+    const group = this.drawNodePinGroup ?? this.drawNodeGroup ?? this.interactionGroup;
+    group
+      ?.selectAll<SVGCircleElement, DrawNodePin>("circle.corridor-drawnode-section-pin")
+      .select("title")
+      .text((pin) => {
+        const train = pin.section.getTrainrun();
+        const name = `${train.getCategoryShortName()}${train.getTitle()}`;
+        return $localize`:@@app.view.editor-main-view.corridor.drawnode-train-pin:Drag the pin to detach or reattach ${name}:train:.`;
+      });
+    const moveLabel = $localize`:@@app.view.editor-main-view.corridor.move-drawnode:Move DrawNode, including assigned trains hidden by filters`;
+    const convertLabel = $localize`:@@app.view.editor-main-view.corridor.convert-drawnode:Convert to node (S)`;
+    group?.selectAll("g.corridor-drawnode-move title").text(moveLabel);
+    group
+      ?.selectAll("g.corridor-drawnode-convert")
+      .attr("aria-label", convertLabel)
+      .select("title")
+      .text(convertLabel);
   }
 
   clearSelection() {
@@ -2528,9 +2581,6 @@ export class CorridorView {
         .selectAll<SVGTitleElement, CorridorTrackControl>("title")
         .data([control])
         .join("title")
-        .text(
-          $localize`:@@app.view.editor-main-view.corridor.track-count-title:Max tracks on the segment`,
-        )
         .lower();
       const buttons = group
         .selectAll<SVGTextElement, TrackCount>("text.corridor-track-button")
@@ -2544,12 +2594,11 @@ export class CorridorView {
         .attr("dominant-baseline", "central")
         .attr("role", "button")
         .attr("tabindex", 0)
-        .attr("aria-pressed", (count) => String(count === control.trackCount))
         .attr(
-          "aria-label",
-          (count) =>
-            $localize`:@@app.view.editor-main-view.corridor.track-count:Set corridor tracks to ${count}:count:`,
+          "aria-disabled",
+          String(!this.editorView.trainrunSectionPreviewLineView.getVariantIsWritable()),
         )
+        .attr("aria-pressed", (count) => String(count === control.trackCount))
         .classed("selected", (count) => count === control.trackCount)
         .text((count) => String(count))
         .on("mousedown", (event: MouseEvent) => event.stopPropagation())
@@ -2565,6 +2614,7 @@ export class CorridorView {
           }
         });
     });
+    this.updateTrackControlLabels();
     merged.raise();
     this.trackControlGroup.raise();
     this.handleGroup?.raise();
@@ -3040,6 +3090,12 @@ export class CorridorView {
         (this.active && drawNode.corridorKey === this.selectedCorridorKey) ||
         this.selectedDrawNodeKeys.has(drawNode.key),
     );
+    merged.classed(
+      "corridor-selected",
+      (drawNode) => this.active && drawNode.corridorKey === this.selectedCorridorKey,
+    );
+    merged.classed("multi-selected", (drawNode) => this.selectedDrawNodeKeys.has(drawNode.key));
+    merged.classed("point-selected", (drawNode) => drawNode.key === this.selectedDrawNodeKey);
     merged.classed("hover", (drawNode) => drawNode.key === this.hoveredDrawNodeKey);
     merged.classed("corridor-drawnode-dimmed", (drawNode) => {
       if (!this.draggedDrawNodeSegment) return false;
@@ -3130,7 +3186,7 @@ export class CorridorView {
         .attr("class", `corridor-drawnode-section-pin ${StaticDomTags.REMOVE_ON_EXPORT}`)
         .attr("r", DEFAULT_PIN_RADIUS);
       enterPins.append("title");
-      const mergedPins = enterPins
+      enterPins
         .merge(pins)
         .attr("data-section-id", (pin) => pin.section.getId())
         .attr("cx", (pin) => pin.position.getX() - drawNode.position.getX())
@@ -3176,11 +3232,6 @@ export class CorridorView {
               this.endSectionDrawNodeDrag(position, this.getDragScreenPosition(position));
             }),
         );
-      mergedPins.select("title").text((pin) => {
-        const train = pin.section.getTrainrun();
-        const name = `${train.getCategoryShortName()}${train.getTitle()}`;
-        return $localize`:@@app.view.editor-main-view.corridor.drawnode-train-pin:Drag the pin to detach or reattach ${name}:train:.`;
-      });
     });
     const isSameDrawNode = (target: EventTarget | null, drawNode: DrawNode): boolean =>
       target instanceof Element &&
@@ -3489,9 +3540,7 @@ export class CorridorView {
           .append("path")
           .attr("d", StaticDomTags.NODE_MOVE_ICON_PATH)
           .attr("transform", "translate(3,3)");
-        move
-          .append("title")
-          .text($localize`:@@app.view.editor-main-view.corridor.move-drawnode:Move DrawNode`);
+        move.append("title");
         const edit = group
           .append("g")
           .attr("class", "corridor-drawnode-convert")
@@ -3502,11 +3551,7 @@ export class CorridorView {
           .append("path")
           .attr("d", StaticDomTags.NODE_EDIT_ICON_PATH)
           .attr("transform", "translate(0,2) scale(0.7)");
-        edit
-          .append("title")
-          .text(
-            $localize`:@@app.view.editor-main-view.corridor.convert-drawnode:Convert to node (S)`,
-          );
+        edit.append("title");
         return group;
       });
     controls
@@ -3549,6 +3594,7 @@ export class CorridorView {
       .attr("height", (drawNode) => drawNode.height)
       .attr("rx", NODE_ROUND_EDGE_SIZE)
       .raise();
+    this.updateDrawNodeControlLabels();
     this.enablePointerEvents();
   }
 

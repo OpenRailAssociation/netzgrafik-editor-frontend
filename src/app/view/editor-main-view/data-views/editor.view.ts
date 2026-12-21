@@ -170,10 +170,16 @@ export class EditorView implements SVGMouseControllerObserver {
     null;
   isFilterNotesEnabled: (() => boolean) | null = null;
   areDrawNodesHidden(): boolean {
-    return this.filterService.isFilterDrawNodesEnabled() || this.isCorridorOnly();
+    return (
+      !this.filterService.isTemporaryDisableFilteringOfItemsInViewEnabled() &&
+      (this.filterService.isFilterDrawNodesEnabled() || this.filterService.isCorridorOnlyEnabled())
+    );
   }
   isCorridorOnly(): boolean {
-    return this.filterService.isCorridorOnlyEnabled();
+    return (
+      this.filterService.isCorridorOnlyEnabled() &&
+      !this.filterService.isTemporaryDisableFilteringOfItemsInViewEnabled()
+    );
   }
   replaceIntermediateStopWithNode:
     | ((trainsectionId: number, stopIndex: number, nodeId: number) => void)

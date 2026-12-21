@@ -41,15 +41,30 @@ export function createCorridorBandPath(
     .slice(1)
     .map((point, index) => Vec2D.norm(Vec2D.sub(point, points[index])));
   const total = lengths.reduce((sum, length) => sum + length, 0);
-  let distance = 0;
+  const radii = [0];
+  lengths.forEach((length) => radii.push(radii.at(-1)! + length));
+  const radiusAt = radii.map(
+    (distance) => (startWidth + (endWidth - startWidth) * (distance / total)) / 2,
+  );
+  const cross = (first: Vec2D, second: Vec2D) =>
+    first.getX() * second.getY() - first.getY() * second.getX();
   let path = "";
-  lengths.forEach((length, index) => {
+  const appendJoinPolygon = (polygon: Vec2D[]) => {
+    const area = polygon.reduce((sum, point, index) => {
+      const next = polygon[(index + 1) % polygon.length];
+      return sum + point.getX() * next.getY() - next.getX() * point.getY();
+    }, 0);
+    const ordered = area > 0 ? [...polygon].reverse() : polygon;
+    path += `${ordered.map((point, index) => `${index ? "L" : "M"}${point.getX()},${point.getY()}`).join("")}Z`;
+  };
+  const miterLimit = 2;
+  lengths.forEach((_, index) => {
     const start = points[index];
     const end = points[index + 1];
-    const normal = Vec2D.rot90(Vec2D.normalize(Vec2D.sub(end, start)));
-    const startRadius = (startWidth + (endWidth - startWidth) * (distance / total)) / 2;
-    distance += length;
-    const endRadius = (startWidth + (endWidth - startWidth) * (distance / total)) / 2;
+    const direction = Vec2D.normalize(Vec2D.sub(end, start));
+    const normal = Vec2D.rot90(direction);
+    const startRadius = radiusAt[index];
+    const endRadius = radiusAt[index + 1];
     const corners = [
       Vec2D.add(start, Vec2D.scale(normal, startRadius)),
       Vec2D.add(end, Vec2D.scale(normal, endRadius)),
@@ -57,10 +72,27 @@ export function createCorridorBandPath(
       Vec2D.sub(start, Vec2D.scale(normal, startRadius)),
     ];
     path += `${corners.map((point, i) => `${i === 0 ? "M" : "L"}${point.getX()},${point.getY()}`).join("")}Z`;
-    if (index < lengths.length - 1) {
-      const x = end.getX();
-      const y = end.getY();
-      path += `M${x + endRadius},${y}A${endRadius},${endRadius} 0 1,0 ${x - endRadius},${y}A${endRadius},${endRadius} 0 1,0 ${x + endRadius},${y}Z`;
+    if (index === lengths.length - 1) {
+      return;
+    }
+    const nextDirection = Vec2D.normalize(Vec2D.sub(points[index + 2], end));
+    const turn = cross(direction, nextDirection);
+    if (Math.abs(turn) < 1e-8 || endRadius === 0) {
+      return;
+    }
+
+    const side = turn > 0 ? -1 : 1;
+    const firstOffset = Vec2D.add(end, Vec2D.scale(Vec2D.rot90(direction), side * endRadius));
+    const secondOffset = Vec2D.add(end, Vec2D.scale(Vec2D.rot90(nextDirection), side * endRadius));
+    const distanceBetweenOffsets = Vec2D.sub(secondOffset, firstOffset);
+    const miter = Vec2D.add(
+      firstOffset,
+      Vec2D.scale(direction, cross(distanceBetweenOffsets, nextDirection) / turn),
+    );
+    if (Vec2D.norm(Vec2D.sub(miter, end)) <= endRadius * miterLimit) {
+      appendJoinPolygon([firstOffset, miter, secondOffset]);
+    } else {
+      appendJoinPolygon([end, firstOffset, secondOffset]);
     }
   });
   return path;

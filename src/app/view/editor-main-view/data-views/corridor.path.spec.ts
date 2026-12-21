@@ -32,6 +32,24 @@ describe("createCorridorBandPath", () => {
     svg.remove();
   });
 
+  it("uses a bounded join instead of a circular halo at a wide bend", () => {
+    const data = createCorridorBandPath(
+      [new Vec2D(0, 0), new Vec2D(100, 0), new Vec2D(100, 100)],
+      200,
+      200,
+    );
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", data);
+    svg.appendChild(path);
+    document.body.appendChild(svg);
+
+    expect(data).not.toContain("A");
+    expect(path.isPointInFill(new DOMPoint(120, -20))).toBe(false);
+
+    svg.remove();
+  });
+
   it("covers every lane in either direction without including an adjacent corridor", () => {
     const data = createCorridorBundlePath(
       [

@@ -70,8 +70,9 @@ Die visuelle Prüfung und der Export mit dem Filter «nur Korridore» sind noch 
 | D4   | Lösen abbrechen                  | Pin bei gedrückter Maustaste zurück in den ursprünglichen DrawNode ziehen und dort loslassen. Die Zuordnung bleibt erhalten.                                                                                                               |
 | D4   | Zug umhängen                     | Pin auf einen anderen DrawNode desselben Segments ziehen und dort loslassen. Die 32-Pixel-Schwelle gilt hierfür nicht.                                                                                                                     |
 | D5   | In Knoten umwandeln              | DrawNode anfahren und den Stift rechts anklicken oder `S` drücken. Nur die durch den DrawNode geführten Züge erhalten am neuen echten Knoten eine Durchfahrt; die übrigen bleiben direkt verbunden. Rechts öffnen sich die Knotendaten.    |
-| D6   | DrawNode löschen                 | DrawNode anfahren und `Delete` drücken; im Netzgrafikmodus darf kein Zug ausgewählt sein. Im Korridormodus hat ein ausgewählter Korridor beim Löschen Vorrang.                                                                             |
-| D6   | Weitere Löschgesten              | Einen DrawNode im Korridormodus auswählen und `Escape` drücken oder ihn auf einen echten Knoten ziehen. Das entfernt den Geometriepunkt, nicht den Zug.                                                                                    |
+| D6   | DrawNode löschen                 | Im Korridormodus den DrawNode auswählen und `Delete` drücken. Alternativ den DrawNode anfahren und `Delete` drücken, sofern kein Korridor ausgewählt ist; im Netzgrafikmodus darf kein Zug ausgewählt sein.                                |
+| D6   | Auswahl aufheben                 | `Escape` hebt im Korridormodus die DrawNode-Auswahl auf, ohne den Punkt zu löschen. Ein weiteres `Escape` hebt die Korridorauswahl auf.                                                                                                    |
+| D6   | Weitere Löschgeste               | Einen DrawNode auf einen echten Knoten ziehen. Das entfernt den Geometriepunkt, nicht den Zug.                                                                                                                                             |
 
 ## Korridore
 

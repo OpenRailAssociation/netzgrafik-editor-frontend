@@ -11,6 +11,7 @@ import {NetzgrafikColoringService} from "../../../services/data/netzgrafikColori
 import {UndoService} from "../../../services/data/undo.service";
 import {CopyService} from "../../../services/data/copy.service";
 import {LogService} from "../../../logger/log.service";
+import {I18nService} from "../../../core/i18n/i18n.service";
 import {LogPublishersService} from "../../../logger/log.publishers.service";
 import {LogNotificationToastComponent} from "../../../logger/log-notification-toast.component";
 import {SbbNotificationToast} from "@sbb-esta/angular/notification-toast";
@@ -78,6 +79,7 @@ describe("TrainrunSection-View", () => {
   let undoService: UndoService = null;
   let editorView: EditorView = null;
   let viewportCullService: ViewportCullService;
+  let i18nService: I18nService;
 
   beforeEach(() => {
     baseDataService = new BaseDataService();
@@ -168,6 +170,7 @@ describe("TrainrunSection-View", () => {
       viewportCullService,
     );
 
+    i18nService = new I18nService();
     const controller = new EditorMainViewComponent(
       nodeService,
       trainrunSectionService,
@@ -185,6 +188,7 @@ describe("TrainrunSection-View", () => {
       positionTransformationService,
       autoLayoutService,
       logService,
+      i18nService,
     );
 
     new EditorView(
@@ -740,14 +744,17 @@ describe("TrainrunSection-View", () => {
     expect(svg.querySelector(".corridor-transition-pin-hit-area")).toBeNull();
     const band = svg.querySelector<SVGPathElement>("path.corridor-band");
     const segment = corridorView["getCorridorBandSegments"](corridor, true)[0];
-    expect(band.getAttribute("fill-opacity")).toBe("0.5");
+    expect(band.getAttribute("fill-opacity")).toBe("0.58");
     expect(band.getAttribute("d")).toContain(
       createCorridorBundlePath(segment.routes, NODE_PIN_SPAN),
     );
     const originalStyles = document.documentElement.style.cssText;
     try {
-      band.classList.remove("selected");
       new ThemeFach();
+      expect(band.classList.contains("selected")).toBeTrue();
+      expect(band.getAttribute("fill")).toContain("COLOR_CORRIDOR_");
+      expect(band.getAttribute("stroke")).toBe("none");
+      band.classList.remove("selected");
       const lightFill = d3.color(getComputedStyle(band).fill).rgb();
       const lightColors = [1, 2, 4].map((count) =>
         d3
@@ -1153,6 +1160,9 @@ describe("TrainrunSection-View", () => {
     expectControlsClearOfNodes();
     expect(controls[0].querySelectorAll(".corridor-track-button").length).toBe(3);
     expect(controls[1].querySelector('[aria-pressed="true"]').textContent).toBe("2");
+    expect(controls[0].querySelector(".corridor-track-button").getAttribute("aria-label")).toBe(
+      "Set the track count of this segment to 1",
+    );
     const horizontalButtons =
       controls[0].querySelectorAll<SVGTextElement>(".corridor-track-button");
     expect(horizontalButtons[0].getAttribute("y")).toBe(horizontalButtons[1].getAttribute("y"));
@@ -1198,6 +1208,93 @@ describe("TrainrunSection-View", () => {
     const matrix = controls[0].transform.baseVal.consolidate().matrix;
     expect(Math.atan2(matrix.b, matrix.a)).toBeCloseTo(Math.atan2(100, 200));
     expect((matrix.e - points[0].getX()) * 100).toBeCloseTo((matrix.f - points[0].getY()) * 200);
+  });
+
+  it("updates existing corridor and DrawNode labels when the language changes", async () => {
+    const originalLanguage = i18nService.language;
+    const originalStoredLanguage = localStorage.getItem("i18nLng");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    document.body.appendChild(svg);
+    try {
+      await i18nService.setLanguage("en");
+      dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+      const view = editorView.corridorView;
+      const corridor = view["createCorridor"](0, 1, new Vec2D(0, 0), new Vec2D(200, 0));
+      corridor.sections = [trainrunSectionService.getTrainrunSectionFromId(0)];
+      const root = d3.select<SVGSVGElement, undefined>(svg);
+      view.setInteractionGroup(root.append("g"));
+      view.setDrawNodePinGroup(root.append("g"));
+      view.setTrackControlGroup(root.append("g"));
+      view["renderTrackControls"]([corridor]);
+
+      const pinGroup = root.select("g.corridor-editor-drawnode-pins");
+      const pin = pinGroup
+        .append("circle")
+        .datum({section: corridor.sections[0], position: new Vec2D()})
+        .attr("class", "corridor-drawnode-section-pin");
+      pin.append("title");
+      const move = pinGroup.append("g").attr("class", "corridor-drawnode-move");
+      move.append("title");
+      const convert = pinGroup.append("g").attr("class", "corridor-drawnode-convert");
+      convert.append("title");
+      view["selectedCorridorKey"] = corridor.key;
+      view.refreshLocalizedLabels();
+      const button = svg.querySelector<SVGTextElement>(".corridor-track-button");
+      button.focus();
+      expect(button.getAttribute("aria-label")).toBe(
+        "Set the track count of all segments of the selected corridor to 1",
+      );
+
+      await i18nService.setLanguage("de");
+      expect(svg.querySelector(".corridor-track-button")).toBe(button);
+      expect(document.activeElement).toBe(button);
+      expect(button.getAttribute("aria-label")).toBe(
+        "Gleiszahl aller Segmente des ausgewählten Korridors auf 1 setzen",
+      );
+      expect(move.select("title").text()).toContain("ausgefilterte Züge");
+      expect(convert.attr("aria-label")).toBe("In Knoten umwandeln (S)");
+      expect(pin.select("title").text()).toContain("Pin ziehen");
+
+      await Promise.all([i18nService.setLanguage("en"), i18nService.setLanguage("fr")]);
+      expect(button.getAttribute("aria-label")).toBe(
+        "Définir à 1 le nombre de voies de tous les segments du corridor sélectionné",
+      );
+      expect(convert.attr("aria-label")).toBe("Convertir en nœud (S)");
+    } finally {
+      editorView.controller.ngOnDestroy();
+      await i18nService.setLanguage(originalLanguage);
+      if (originalStoredLanguage === null) {
+        localStorage.removeItem("i18nLng");
+      } else {
+        localStorage.setItem("i18nLng", originalStoredLanguage);
+      }
+      svg.remove();
+    }
+  });
+
+  it("marks track controls disabled and does not change tracks in read-only mode", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const writable = spyOn(
+      editorView.trainrunSectionPreviewLineView,
+      "getVariantIsWritable",
+    ).and.returnValue(false);
+    const setCounts = spyOn(editorView, "setCorridorTrackCounts");
+    const view = editorView.corridorView;
+    const corridor = view["createCorridor"](0, 1, new Vec2D(0, 0), new Vec2D(200, 0));
+    corridor.sections = [trainrunSectionService.getTrainrunSectionFromId(0)];
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    view.setTrackControlGroup(d3.select<SVGSVGElement, undefined>(svg).append("g"));
+    view["renderTrackControls"]([corridor]);
+    const button = svg.querySelector<SVGTextElement>(".corridor-track-button");
+
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    button.dispatchEvent(new MouseEvent("click", {bubbles: true}));
+    button.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+    expect(setCounts).not.toHaveBeenCalled();
+
+    writable.and.returnValue(true);
+    view["renderTrackControls"]([corridor]);
+    expect(button.getAttribute("aria-disabled")).toBe("false");
   });
 
   it("shows only the hovered segment's track controls and keeps them usable on pointer entry", () => {
@@ -1344,6 +1441,12 @@ describe("TrainrunSection-View", () => {
     const controls = [...svg.querySelectorAll<SVGGElement>(".corridor-track-control")];
     expect(controls.length).toBe(4);
     expect(controls.every((control) => control.classList.contains("visible"))).toBeTrue();
+    expect(controls[0].querySelector("title").textContent).toBe(
+      "Max tracks on all segments of the selected corridor",
+    );
+    expect(controls[0].querySelector(".corridor-track-button").getAttribute("aria-label")).toBe(
+      "Set the track count of all segments of the selected corridor to 1",
+    );
 
     view["updateCorridors"] = jasmine.createSpy("updateCorridors");
     view["renderCorridors"] = jasmine.createSpy("renderCorridors");
@@ -2680,6 +2783,103 @@ describe("TrainrunSection-View", () => {
     document.body.dispatchEvent(new KeyboardEvent("keydown", {key: "Delete", bubbles: true}));
     expect(deleteDrawNode).toHaveBeenCalledOnceWith("0:1:1");
     window.removeEventListener("keydown", view["onKeyDown"], true);
+  });
+
+  it("deselects a DrawNode with Escape and deletes the selected point with Delete", () => {
+    const view = editorView.corridorView;
+    const writable = spyOn(
+      editorView.trainrunSectionPreviewLineView,
+      "getVariantIsWritable",
+    ).and.returnValue(true);
+    spyOn(editorView, "refreshAfterCorridorChange");
+    const points = [new Vec2D(0, 0), new Vec2D(50, 20), new Vec2D(100, 0)];
+    const corridor: Parameters<(typeof view)["removeDrawNode"]>[0] = {
+      key: "0:1",
+      sourceNodeId: 0,
+      targetNodeId: 1,
+      sourcePosition: points[0].toPointDto(),
+      targetPosition: points[2].toPointDto(),
+      drawNodes: [],
+      points,
+      pathNodeIds: [null],
+      sections: [],
+    };
+    view["corridors"].set(corridor.key, corridor);
+    view["persistTopology"] = () => {};
+    view["renderCorridors"] = () => {};
+    view.setActive(true);
+    view["selectedCorridorKey"] = corridor.key;
+    view["selectedDrawNodeKey"] = "0:1:1";
+
+    document.body.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+    expect(view["selectedDrawNodeKey"]).toBeNull();
+    expect(view["selectedCorridorKey"]).toBe(corridor.key);
+    expect(corridor.pathNodeIds).toEqual([null]);
+
+    view["selectedDrawNodeKey"] = "0:1:1";
+    view["hoveredDrawNodeKey"] = null;
+    writable.and.returnValue(false);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", {key: "Delete", bubbles: true}));
+    expect(corridor.pathNodeIds).toEqual([null]);
+    writable.and.returnValue(true);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", {key: "Delete", bubbles: true}));
+    expect(corridor.pathNodeIds).toEqual([]);
+    window.removeEventListener("keydown", view["onKeyDown"], true);
+  });
+
+  it("visually distinguishes the selected DrawNode from the rest of its corridor", () => {
+    const view = editorView.corridorView;
+    const points = [new Vec2D(0, 0), new Vec2D(50, 20), new Vec2D(100, 20), new Vec2D(150, 0)];
+    view["corridors"].set("0:1", {
+      key: "0:1",
+      sourceNodeId: 0,
+      targetNodeId: 1,
+      sourcePosition: points[0].toPointDto(),
+      targetPosition: points[3].toPointDto(),
+      drawNodes: [],
+      points,
+      pathNodeIds: [null, null],
+      sections: [],
+    });
+    spyOn(editorView, "doCullCheckPositionsInViewport").and.returnValue(true);
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const root = d3.select<SVGSVGElement, undefined>(svg);
+    view.setInteractionGroup(root.append("g"));
+    view.setDrawNodeGroup(root.append("g"));
+    view["renderCorridors"] = () => view["renderDrawNodes"]();
+    view.setActive(true);
+    view["selectedCorridorKey"] = "0:1";
+    view["renderDrawNodes"]();
+
+    const drawNodes = svg.querySelectorAll("g.corridor-drawnode");
+    expect(drawNodes[0].classList.contains("corridor-selected")).toBeTrue();
+    expect(drawNodes[1].classList.contains("corridor-selected")).toBeTrue();
+    expect(drawNodes[0].classList.contains("point-selected")).toBeFalse();
+    drawNodes[0].dispatchEvent(new MouseEvent("click", {bubbles: true}));
+    expect(drawNodes[0].classList.contains("point-selected")).toBeTrue();
+    expect(drawNodes[1].classList.contains("point-selected")).toBeFalse();
+    document.body.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+    expect(svg.querySelector("g.corridor-drawnode.point-selected")).toBeNull();
+    expect(drawNodes[0].classList.contains("corridor-selected")).toBeTrue();
+    window.removeEventListener("keydown", view["onKeyDown"], true);
+  });
+
+  it("temporarily disables the DrawNode and corridor-only filters", () => {
+    filterService.setFilterDrawNodes(true);
+    filterService.setCorridorOnly(true);
+
+    expect(editorView.areDrawNodesHidden()).toBeTrue();
+    expect(editorView.isCorridorOnly()).toBeTrue();
+
+    filterService.toggleTemporaryDisableFilteringOfItemsInView();
+
+    expect(editorView.areDrawNodesHidden()).toBeFalse();
+    expect(editorView.isCorridorOnly()).toBeFalse();
+
+    filterService.toggleTemporaryDisableFilteringOfItemsInView();
+
+    expect(editorView.areDrawNodesHidden()).toBeTrue();
+    expect(editorView.isCorridorOnly()).toBeTrue();
   });
 
   it("supports copy shortcuts in corridor mode and switches select-all to multi-selection", () => {
@@ -5577,11 +5777,14 @@ describe("TrainrunSection-View", () => {
     const corridor = view["findCorridorForEdge"](0, 1);
     view["insertDrawNode"](corridor, new Vec2D(100, 100));
     const withDrawNode = structuredClone(dataService.getTopologyData());
-    view["removeDrawNode"](corridor, 1);
-    expect(dataService.getTopologyData()).not.toEqual(withDrawNode);
-
     spyOn(editorView.trainrunSectionPreviewLineView, "getVariantIsWritable").and.returnValue(true);
     view.setActive(true);
+    view["selectedCorridorKey"] = corridor.key;
+    view["selectedDrawNodeKey"] = `${corridor.key}:1`;
+    view["hoveredDrawNodeKey"] = null;
+    document.body.dispatchEvent(new KeyboardEvent("keydown", {key: "Delete", bubbles: true}));
+    expect(dataService.getTopologyData()).not.toEqual(withDrawNode);
+
     document.body.dispatchEvent(
       new KeyboardEvent("keydown", {key: "z", code: "KeyY", ctrlKey: true, bubbles: true}),
     );

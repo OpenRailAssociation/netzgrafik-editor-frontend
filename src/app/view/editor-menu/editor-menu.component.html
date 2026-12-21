@@ -191,10 +191,12 @@
       [class.readonly]="isStreckengrafikEditing() || isAnalytics() || !getVariantIsWritable()"
       [disabled]="isStreckengrafikEditing() || isAnalytics() || !getVariantIsWritable()"
       (click)="onCorridorEditor()"
+      [attr.aria-pressed]="isCorridorEditing()"
       [title]="
-        isCorridorEditing()
-          ? 'Korridorsicht ausschalten; Ziehen auf einem Segment fügt einen DrawNode hinzu, Shift+Ziehen verschiebt Formpunkte, Esc löscht den ausgewählten Punkt'
-          : 'Korridormodus einschalten'
+        (isCorridorEditing()
+          ? 'app.view.editor-menu.corridor-editor-enabled'
+          : 'app.view.editor-menu.corridor-editor-disabled'
+        ) | translate
       "
       data-testid="corridor-editor-button"
     >

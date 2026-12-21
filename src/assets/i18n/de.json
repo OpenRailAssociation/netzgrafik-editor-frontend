@@ -183,7 +183,17 @@
       "editor-main-view": {
         "corridor": {
           "track-count-title": "Maximale Anzahl Gleise auf dem Segment",
+          "track-count-corridor-title": "Maximale Gleiszahl aller Segmente des ausgewählten Korridors",
+          "track-count-corridor": "Gleiszahl aller Segmente des ausgewählten Korridors auf {$count} setzen",
+          "track-count-segment": "Gleiszahl dieses Segments auf {$count} setzen",
+          "move-drawnode": "DrawNode verschieben; auch zugeordnete, ausgefilterte Züge folgen",
+          "convert-drawnode": "In Knoten umwandeln (S)",
           "drawnode-train-pin": "Pin ziehen, um Zug {$train} zu lösen oder umzuhängen.",
+          "merge": {
+            "title": "Korridor zusammenführen",
+            "confirm": "Einige Zuglaufabschnitte beginnen oder enden an diesem Knoten und können nicht zusammengeführt werden. Diese Abschnitte löschen und den Korridor zusammenführen?",
+            "track-count": "Korridorsegmente mit unterschiedlicher Gleiszahl können nicht zusammengeführt werden."
+          },
           "edit": {
             "occupied": "Dieser Korridor wird von Zügen genutzt. Ändere zuerst die Zugläufe, bevor du seine Enden änderst oder ihn löschst."
           },
@@ -194,6 +204,7 @@
           },
           "reattach": {
             "same-node": "Die beiden Enden eines Korridorsegments müssen unterschiedliche Knoten sein.",
+            "train-already-present": "Ein Zug auf diesem Korridor fährt bereits durch den Zielknoten.",
             "target-exists": "Auf der Zielverbindung besteht bereits ein Korridor. Seine Geometrie und Eigenschaften wurden nicht verändert."
           }
         }
@@ -472,6 +483,8 @@
         "zoom-in": "Hereinzoomen",
         "topology-editor-disabled": "Topologie-Editor deaktiviert",
         "topology-editor-enabled": "Topologie-Editor aktiviert",
+        "corridor-editor-disabled": "Korridor-Editor deaktiviert",
+        "corridor-editor-enabled": "Korridor-Editor aktiviert",
         "multiple-selection-tool-disabled": "Mehrfachauswahl-Tool ist deaktiviert",
         "multiple-selection-tool-enabled": "Mehrfachauswahl-Tool ist aktiviert",
         "note-editor-disabled": "Notiz-Editor deaktiviert",
