@@ -1,11 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="840" height="340" viewBox="0 0 840 340" role="img" aria-labelledby="title">
-  <title id="title">Korridor: zeichnen, auswählen, formen und Gleiszahl ändern</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="510" viewBox="0 0 840 510" role="img" aria-labelledby="title">
+  <title id="title">Korridor: zeichnen, auswählen, formen und Gleiszahl für Segment oder Korridor ändern</title>
   <view id="C1" viewBox="0 0 420 170"/><view id="C2" viewBox="420 0 420 170"/><view id="C3" viewBox="0 170 420 170"/><view id="C4" viewBox="420 170 420 170"/>
+  <view id="C5" viewBox="0 340 420 170"/><view id="C6" viewBox="420 340 420 170"/>
   <defs>
-    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#087f70"/></marker>
-    <style>text{font:16px sans-serif;fill:#222}.heading{font-weight:bold}.node{fill:#fff;stroke:#596b78;stroke-width:2}.band{fill:none;stroke:#d5dde3;stroke-width:24}.line{fill:none;stroke:#6c94b1;stroke-width:3}.guide{fill:none;stroke:#087f70;stroke-width:3;marker-end:url(#arrow)}</style>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#4fc9c4"/></marker>
+    <style>text{font:16px sans-serif;fill:#777}.heading{fill:#36bdb8}.node{fill:#fff;stroke:#999;stroke-width:1}.band{fill:none;stroke:#edf4f6;stroke-width:24}.line{fill:none;stroke:#999;stroke-width:1.5}.guide{fill:none;stroke:#4fc9c4;stroke-width:1.5;marker-end:url(#arrow)}</style>
   </defs>
-  <rect width="840" height="340" fill="#fff"/>
+  <rect width="840" height="510" fill="#fff"/>
   <g transform="translate(20 15)">
     <text class="heading" x="0" y="18">C1 · Korridor zeichnen</text><text x="0" y="43">Korridormodus: A nach B ziehen</text>
     <rect class="node" x="0" y="70" width="70" height="50" rx="7"/><text x="29" y="101">A</text><path class="guide" d="M72 95h145"/><rect class="node" x="220" y="70" width="70" height="50" rx="7"/><text x="249" y="101">B</text>
@@ -16,10 +17,24 @@
   </g>
   <g transform="translate(20 180)">
     <text class="heading" x="0" y="18">C3 · Form ändern</text><text x="0" y="43">Ziehen / Doppelklick · Shift + ziehen</text>
-    <path class="band" d="M10 115L140 75L290 115"/><path class="line" d="M10 115L140 75L290 115"/><rect x="128" y="64" width="24" height="22" rx="4" fill="#d3e1ec" stroke="#087f70"/><path class="guide" d="M140 57V28"/>
+    <path class="band" d="M10 115L140 75L290 115"/><path class="line" d="M10 115L140 75L290 115"/><rect x="128" y="64" width="24" height="22" rx="4" fill="#fff" stroke="#4fc9c4"/><path class="guide" d="M140 57V28"/>
   </g>
   <g transform="translate(430 180)">
     <text class="heading" x="0" y="18">C4 · Gleise / Endpunkte</text><text x="0" y="43">Gleiszahl wählen · leeres Ende ziehen</text>
-    <path class="band" d="M15 95h260"/><path class="line" d="M15 95h260"/><rect x="65" y="60" width="110" height="28" fill="#fff" stroke="#aaa"/><text x="76" y="80">1   2   4</text><circle cx="275" cy="95" r="8" fill="#fff" stroke="#087f70" stroke-width="3"/><path class="guide" d="M290 95h60"/>
+    <path class="band" d="M15 95h260"/><path class="line" d="M15 95h260"/><rect x="65" y="60" width="110" height="28" fill="#fff" stroke="#aaa"/><text x="76" y="80">1   2   4</text><circle cx="275" cy="95" r="8" fill="#fff" stroke="#4fc9c4" stroke-width="1.5"/><path class="guide" d="M290 95h60"/>
+  </g>
+  <g transform="translate(20 350)">
+    <text class="heading" x="0" y="18">C5 · Ein Segment</text><text x="0" y="43">Nur A–B erhält die neue Gleiszahl</text>
+    <path d="M60 100H160" fill="none" stroke="#4fc9c4" stroke-width="5"/><path class="line" d="M200 100H300"/>
+    <rect class="node" x="20" y="80" width="40" height="40" rx="3"/><text x="34" y="106">A</text>
+    <rect class="node" x="160" y="80" width="40" height="40" rx="3"/><text x="174" y="106">B</text>
+    <rect class="node" x="300" y="80" width="40" height="40" rx="3"/><text x="314" y="106">C</text>
+  </g>
+  <g transform="translate(430 350)">
+    <text class="heading" x="0" y="18">C6 · Ganzer Korridor</text><text x="0" y="43">A–B und B–C erhalten die Gleiszahl</text>
+    <path d="M60 100H300" fill="none" stroke="#4fc9c4" stroke-width="5"/>
+    <rect class="node" x="20" y="80" width="40" height="40" rx="3"/><text x="34" y="106">A</text>
+    <rect class="node" x="160" y="80" width="40" height="40" rx="3"/><text x="174" y="106">B</text>
+    <rect class="node" x="300" y="80" width="40" height="40" rx="3"/><text x="314" y="106">C</text>
   </g>
 </svg>

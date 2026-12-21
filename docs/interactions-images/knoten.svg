@@ -2,13 +2,13 @@
   <title id="title">Knoten: erstellen, verschieben, bearbeiten und entfernen</title>
   <view id="K1" viewBox="0 0 420 170"/><view id="K2" viewBox="420 0 420 170"/><view id="K3" viewBox="0 170 420 170"/><view id="K4" viewBox="420 170 420 170"/>
   <defs>
-    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#087f70"/></marker>
-    <style>text{font:16px sans-serif;fill:#222}.heading{font-weight:bold}.node{fill:#fff;stroke:#596b78;stroke-width:2}.guide{fill:none;stroke:#087f70;stroke-width:3;marker-end:url(#arrow)}.line{fill:none;stroke:#6c94b1;stroke-width:4}.key{fill:#f4f4f4;stroke:#999}</style>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#4fc9c4"/></marker>
+    <style>text{font:16px sans-serif;fill:#777}.heading{fill:#36bdb8}.node{fill:#fff;stroke:#999;stroke-width:1}.guide{fill:none;stroke:#4fc9c4;stroke-width:1.5;marker-end:url(#arrow)}.line{fill:none;stroke:#999;stroke-width:1.5}.key{fill:#fff;stroke:#aaa}</style>
   </defs>
   <rect width="840" height="340" fill="#fff"/>
   <g transform="translate(20 15)">
     <text class="heading" x="0" y="18">K1 · Erstellen</text><text x="0" y="43">Knotenwerkzeug + Klick</text>
-    <path d="M40 95h24m-12-12v24" stroke="#087f70" stroke-width="3"/><path class="guide" d="M85 95h100"/>
+    <path d="M40 95h24m-12-12v24" stroke="#4fc9c4" stroke-width="1.5"/><path class="guide" d="M85 95h100"/>
     <rect class="node" x="205" y="68" width="100" height="55" rx="7"/><text x="240" y="101">Neu</text>
   </g>
   <g transform="translate(430 15)">

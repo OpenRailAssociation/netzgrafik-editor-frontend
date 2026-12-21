@@ -1577,16 +1577,24 @@ describe("TrainrunSection-View", () => {
     expect(options[1].getAttribute("aria-pressed")).toBe("true");
     options[0].dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
     expect(options[0].getAttribute("aria-pressed")).toBe("true");
+    expect(options[0].classList.contains("selected")).toBeTrue();
+    expect(options[1].classList.contains("selected")).toBeFalse();
+    expect(
+      options[0].querySelector(".corridor-track-scope-check").getAttribute("aria-hidden"),
+    ).toBe("true");
     expect(track.getAttribute("aria-label")).toBe("Set the track count of this segment to 4");
     expect(bands.map((band) => band.classed("track-scope"))).toEqual([true, false]);
+    expect(bands.map((band) => band.classed("track-scope-excluded"))).toEqual([false, true]);
     control.dispatchEvent(new MouseEvent("mouseleave"));
     expect(options[1].getAttribute("aria-pressed")).toBe("true");
+    expect(bands.map((band) => band.classed("track-scope-excluded"))).toEqual([false, false]);
     options[0].dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
     track.dispatchEvent(new MouseEvent("click", {bubbles: true}));
     expect(change).toHaveBeenCalledWith([{sourceNodeId: 0, targetNodeId: 1}], 4);
 
     options[1].dispatchEvent(new MouseEvent("click", {bubbles: true}));
     expect(bands.map((band) => band.classed("track-scope"))).toEqual([true, true]);
+    expect(bands.map((band) => band.classed("track-scope-excluded"))).toEqual([false, false]);
     track.dispatchEvent(new MouseEvent("click", {bubbles: true}));
     expect(change).toHaveBeenCalledWith(
       [
@@ -3312,6 +3320,13 @@ describe("TrainrunSection-View", () => {
       expect(down).not.toBeNull();
       down.dispatchEvent(new MouseEvent("click", {bubbles: true}));
       expect(point.getY()).toBe(332);
+      down.focus();
+      down.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+      expect(point.getY()).toBe(364);
+      expect(document.activeElement.getAttribute("aria-label")).toBe("Move form point down");
+      document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {key: " ", bubbles: true}));
+      expect(point.getY()).toBe(396);
+      expect(document.activeElement.getAttribute("aria-label")).toBe("Move form point down");
       expect([section.getSourceNodeId(), section.getTargetNodeId()]).toEqual(endpoints);
       expect(view["getDrawNodeMembership"](point).trainrunSectionIds).toEqual([section.getId()]);
     } finally {

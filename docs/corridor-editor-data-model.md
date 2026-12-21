@@ -147,7 +147,7 @@ A hovered DrawNode shows per-train pins for detaching a train or moving it betwe
 
 In both modes DrawNode areas are behind train paths and their hover pins remain above. Train filtering does not hide points, including points without trains; moving or deleting a point affects all its assigned Sections, including filtered trains. The separate DrawNode display filter and corridor-only mode hide the points without deleting them or changing their routes; visible corridor bands cover the full DrawNode area in the segment color. Visual and export validation remains open.
 
-Track controls are visible on the hovered segment and on every segment of a selected Corridor. Changing a selected Corridor's control changes all of its segments as one action; if that merges adjacent Corridors, selection moves to the resulting Corridor. All controls are hidden while a DrawNode is dragged. See the [routing and UX sketches](./corridor-editor-routing-ux.md) for diagrams and edge cases.
+Track controls are visible on the hovered segment and on every segment of a selected Corridor. By default an unselected control affects its segment and a selected Corridor's control affects all its segments; the contextual selector can override that scope for the next change. A change affecting all segments is one action; if it merges adjacent Corridors, selection moves to the resulting Corridor. All controls are hidden while a DrawNode is dragged. See the [routing and UX sketches](./corridor-editor-routing-ux.md) for diagrams and edge cases.
 
 ## 8. Validation and open questions
 

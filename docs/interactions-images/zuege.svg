@@ -2,8 +2,8 @@
   <title id="title">Züge: zeichnen, verlängern, umhängen und Durchfahrt ändern</title>
   <view id="Z1" viewBox="0 0 420 170"/><view id="Z2" viewBox="420 0 420 170"/><view id="Z3" viewBox="0 170 420 170"/><view id="Z4" viewBox="420 170 420 170"/>
   <defs>
-    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#087f70"/></marker>
-    <style>text{font:16px sans-serif;fill:#222}.heading{font-weight:bold}.node{fill:#fff;stroke:#596b78;stroke-width:2}.line{fill:none;stroke:#6c94b1;stroke-width:4}.guide{fill:none;stroke:#087f70;stroke-width:3;marker-end:url(#arrow)}.pin{fill:#fff;stroke:#087f70;stroke-width:3}</style>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#4fc9c4"/></marker>
+    <style>text{font:16px sans-serif;fill:#777}.heading{fill:#36bdb8}.node{fill:#fff;stroke:#999;stroke-width:1}.line{fill:none;stroke:#999;stroke-width:1.5}.guide{fill:none;stroke:#4fc9c4;stroke-width:1.5;marker-end:url(#arrow)}.pin{fill:#fff;stroke:#4fc9c4;stroke-width:1.5}</style>
   </defs>
   <rect width="840" height="340" fill="#fff"/>
   <g transform="translate(20 15)">

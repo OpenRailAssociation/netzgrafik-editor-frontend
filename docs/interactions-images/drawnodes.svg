@@ -2,8 +2,8 @@
   <title id="title">DrawNodes: erstellen, verschieben, lösen, zurücklegen, umwandeln und löschen</title>
   <view id="D1" viewBox="0 0 420 165"/><view id="D2" viewBox="420 0 420 165"/><view id="D3" viewBox="0 165 420 160"/><view id="D4" viewBox="420 165 420 160"/><view id="D5" viewBox="0 325 420 165"/><view id="D6" viewBox="420 325 420 165"/>
   <defs>
-    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#087f70"/></marker>
-    <style>text{font:16px sans-serif;fill:#222}.heading{font-weight:bold}.node{fill:#d3e1ec;stroke:#087f70;stroke-width:3}.line{fill:none;stroke:#6c94b1;stroke-width:4}.guide{fill:none;stroke:#087f70;stroke-width:3;marker-end:url(#arrow)}.pin{fill:#fff;stroke:#087f70;stroke-width:3}.key{fill:#f4f4f4;stroke:#999}</style>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#4fc9c4"/></marker>
+    <style>text{font:16px sans-serif;fill:#777}.heading{fill:#36bdb8}.node{fill:#fff;stroke:#4fc9c4;stroke-width:1.5}.line{fill:none;stroke:#999;stroke-width:1.5}.guide{fill:none;stroke:#4fc9c4;stroke-width:1.5;marker-end:url(#arrow)}.pin{fill:#fff;stroke:#4fc9c4;stroke-width:1.5}.key{fill:#fff;stroke:#aaa}</style>
   </defs>
   <rect width="840" height="490" fill="#fff"/>
   <g transform="translate(20 15)">
@@ -24,7 +24,7 @@
   </g>
   <g transform="translate(20 335)">
     <text class="heading" x="0" y="18">D5 · In Knoten umwandeln</text><text x="0" y="43">Knotensymbol rechts oder S bei Hover</text>
-    <path class="line" d="M5 100h300"/><rect class="node" x="120" y="78" width="60" height="42" rx="7"/><path d="M190 92h22v22h-22z M194 103h14 M201 96v14" fill="none" stroke="#087f70" stroke-width="2"/><rect class="key" x="245" y="78" width="42" height="42" rx="6"/><text x="259" y="105">S</text>
+    <path class="line" d="M5 100h300"/><rect class="node" x="120" y="78" width="60" height="42" rx="7"/><path d="M190 92h22v22h-22z M194 103h14 M201 96v14" fill="none" stroke="#4fc9c4" stroke-width="1.5"/><rect class="key" x="245" y="78" width="42" height="42" rx="6"/><text x="259" y="105">S</text>
   </g>
   <g transform="translate(430 335)">
     <text class="heading" x="0" y="18">D6 · Löschen</text><text x="0" y="43">DrawNode anfahren + Delete</text>

@@ -2798,8 +2798,13 @@ export class CorridorView {
             .attr("tabindex", 0);
           option.append("rect").attr("width", 88).attr("height", 26).attr("rx", 4);
           option
+            .append("path")
+            .attr("class", "corridor-track-scope-check")
+            .attr("d", "M8,13 L11,16 L17,9")
+            .attr("aria-hidden", "true");
+          option
             .append("text")
-            .attr("x", 44)
+            .attr("x", 50)
             .attr("y", 13)
             .attr("text-anchor", "middle")
             .attr("dominant-baseline", "central");
@@ -2890,6 +2895,14 @@ export class CorridorView {
           (this.trackEditScope(control) === "corridor"
             ? segment.corridorKey === control.corridorKey
             : segment.key.startsWith(`${this.trackControlSegmentKey(control)}:`)),
+      )
+      .classed(
+        "track-scope-excluded",
+        (segment) =>
+          !!control &&
+          this.trackEditScope(control) === "segment" &&
+          segment.corridorKey === control.corridorKey &&
+          !segment.key.startsWith(`${this.trackControlSegmentKey(control)}:`),
       );
   }
 
@@ -3957,7 +3970,7 @@ export class CorridorView {
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
               event.stopPropagation();
-              this.moveDrawNodeByOffset(drawNode, nudge.offset);
+              this.moveDrawNodeByOffset(drawNode, nudge.offset, nudge.key);
             }
           })
           .select("text")

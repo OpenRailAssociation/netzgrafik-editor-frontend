@@ -40,14 +40,14 @@ Independent preparation can run in parallel. Decisions are required before the a
 
 ## 2. Current baseline and risks
 
-| Area             | POC status                                                                                                                                            | Remaining risk                                                                                          |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Topology         | Serialized `TopologyDto.corridorSegments` holds direct segments; the editor uses the same flat shape internally and derives corridors at runtime.     | Enforce invariants on all mutations and exercise legacy files.                                          |
-| Resources        | `trackCount` is optional in the DTO and allows 1, 2 or 4; capacity is separate.                                                                       | Verify split independence, lifecycle, ID mapping and invalid values.                                    |
-| Synchronization  | `DataService.getNetzgrafikDto()` calls `synchronizeCorridorTopology(..., true)` and may create or modify topology/resources.                          | Undo, intermediate states and repeated serialization need explicit transaction boundaries.              |
-| Grouping/routing | The editor derives Corridor groups; serialization writes flat segments. `CorridorRouter` routes through virtual points in both editor views.          | Keep grouping consistent and avoid competing authoritative geometry.                                    |
-| UI               | Bands, track controls and DrawNode dragging exist. DrawNode areas are behind trains; pins stay above. Topology handles are shown for empty Corridors. | Validate dense Nodes, overlap, zoom, hover/selection, read-only and keyboard behavior in real browsers. |
-| Tests            | An earlier full run passed 832 tests. The latest focused filter, corridor-path and editor-view run passed 277 tests.                                  | Run broader regression and visual/export checks; independently verify remote CI.                        |
+| Area             | POC status                                                                                                                                                                                 | Remaining risk                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Topology         | Serialized `TopologyDto.corridorSegments` holds direct segments; the editor uses the same flat shape internally and derives corridors at runtime.                                          | Enforce invariants on all mutations and exercise legacy files.                                          |
+| Resources        | `trackCount` is optional in the DTO and allows 1, 2 or 4; capacity is separate.                                                                                                            | Verify split independence, lifecycle, ID mapping and invalid values.                                    |
+| Synchronization  | `DataService.getNetzgrafikDto()` calls `synchronizeCorridorTopology(..., true)` and may create or modify topology/resources.                                                               | Undo, intermediate states and repeated serialization need explicit transaction boundaries.              |
+| Grouping/routing | The editor derives Corridor groups; serialization writes flat segments. `CorridorRouter` routes through virtual points in both editor views.                                               | Keep grouping consistent and avoid competing authoritative geometry.                                    |
+| UI               | Bands, track controls and DrawNode dragging exist. DrawNode areas are behind trains; pins stay above. Topology handles are shown for empty Corridors.                                      | Validate dense Nodes, overlap, zoom, hover/selection, read-only and keyboard behavior in real browsers. |
+| Tests            | An earlier full run passed 832 tests. Focused runs passed 290 tests for dialog, routing, filters, theme and editor view, then 219 for editor view and theme after the scope visual update. | Run broader regression and visual/export checks; independently verify remote CI.                        |
 
 Key source files: [DTOs](../src/app/data-structures/business.data.structures.ts), [DataService](../src/app/services/data/data.service.ts), [ResourceService](../src/app/services/data/resource.service.ts), [CorridorView](../src/app/view/editor-main-view/data-views/corridor.view.ts), [path functions](../src/app/view/editor-main-view/data-views/corridor.path.ts), [CorridorRouter](../src/app/services/util/corridor.routing.ts), [TrainrunSectionsView](../src/app/view/editor-main-view/data-views/trainrunsections.view.ts), [CopyService](../src/app/services/data/copy.service.ts) and [UndoService](../src/app/services/data/undo.service.ts).
 
@@ -148,7 +148,7 @@ flowchart TD
 ### Step 6: UI, placement and interaction
 
 1. Apply segment colors and 1/2/4 control states. On hover show controls for the segment; show all controls for a selected Corridor, and hide them while dragging a DrawNode.
-2. Changing a selected Corridor updates every segment together. Preserve selection when the change merges groups; unselected controls affect only their segment.
+2. The default scope is the hovered segment or the whole selected Corridor. The contextual selector can override it for the next change. Preserve selection when a whole-Corridor change merges groups.
 3. Occupied segments use straight horizontal/vertical controls on the drawn lane; empty segments use controls rotated with the local line.
 4. Keep text/background above hover and selection layers. Avoid Nodes and other controls; retain attribution and the 64-SVG-unit limit.
 5. Verify hover-to-control movement, focus, `aria-pressed`, Enter/Space, light/dark themes, read-only and event isolation.
@@ -200,7 +200,7 @@ CHROME_BIN=/usr/bin/google-chrome npm test -- --include='src/app/services/data/{
 git diff --check
 ```
 
-The earlier targeted baselines had failures in undo, geometry, resources, copy and transition routing. A previous full local suite passed; the latest focused run passed 277 filter, corridor-path and editor-view tests. Retain the focused commands above for broader regression investigation and confirm remote CI independently.
+The earlier targeted baselines had failures in undo, geometry, resources, copy and transition routing. A previous full local suite passed; later focused runs passed 290 dialog, routing, filter, theme and editor-view tests, then 219 editor-view and theme tests after the scope visual update. These do not replace a full regression run. Retain the focused commands above for broader investigation and confirm remote CI independently.
 
 ## 7. Definition of done
 

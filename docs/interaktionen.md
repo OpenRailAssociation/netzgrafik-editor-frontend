@@ -1,7 +1,12 @@
 # Interaktionen im Netzgrafik-Editor
 
-Die Bilder sind schematisch und zeigen keine echten Fahrplandaten. Nummern im Bild entsprechen den
-Tabellenzeilen. **Ziehen** bedeutet: linke Maustaste gedrückt halten, bewegen und am Ziel loslassen.
+Die eigenen schematischen Bilder sind an die ruhige Bildsprache von
+[Tim Schochs XD-Entwurf](https://xd.adobe.com/view/e4664ae0-be8f-40e4-6a55-88aec9eafd8d-9257/)
+angelehnt, aber keine Originalbilder und keine pixelgenaue Darstellung des Editors. Sie zeigen keine
+echten Fahrplandaten; Türkis kennzeichnet die jeweilige Handlung bzw. deren Wirkungsbereich. Nummern
+im Bild entsprechen den Tabellenzeilen. Die anschliessenden **Editorbeispiele** sind echte
+Screenshots der isolierten englischen Demo vom 21. Dezember 2026; pro Bereich zeigen sie einen
+repräsentativen Zustand, nicht jede einzelne Geste. **Ziehen** bedeutet: linke Maustaste gedrückt halten, bewegen und am Ziel loslassen.
 Änderungen setzen eine beschreibbare Variante voraus. Tastenkürzel gelten ausserhalb von Textfeldern.
 
 ## Bilderübersicht
@@ -27,6 +32,10 @@ Tabellenzeilen. **Ziehen** bedeutet: linke Maustaste gedrückt halten, bewegen u
 | K3   | Löschen             | Knoten anfahren und `Delete` drücken. Angeschlossene Zugabschnitte werden ebenfalls entfernt.                                                               |
 | K4   | Knoten entfernen    | Knoten anfahren und `S` drücken: Durchbindungen werden gelöst und Abschnitte verbunden, statt die Züge mit dem Knoten zu löschen.                           |
 
+**Editorbeispiel K2:** Olten bei Hover; links der Verschiebegriff, rechts der Bearbeitungsstift.
+
+![Demo-Screenshot: angefahrener Knoten Olten mit Verschiebegriff und Bearbeitungsstift](interactions-images/beispiel-knoten.png)
+
 ## Züge und Übergänge
 
 ![Züge zeichnen, verlängern und Übergänge bearbeiten](interactions-images/zuege.svg)
@@ -44,15 +53,21 @@ Tabellenzeilen. **Ziehen** bedeutet: linke Maustaste gedrückt halten, bewegen u
 | Z4   | Übergang verschieben       | Übergang auf einen anderen geeigneten Knoten ziehen. Loslassen auf dem ursprünglichen Knoten bricht ab.                                                     |
 | Z4   | Zwischenhalt zu Knoten     | Einen Zwischenhalt eines ausgewählten Abschnitts auf einen Knoten ziehen.                                                                                   |
 
+**Editorbeispiel Z1:** Der Zug IR35 ist ausgewählt und sein Bearbeitungsdialog geöffnet.
+
+![Demo-Screenshot: ausgewählter Zug IR35 mit geöffnetem Zugdialog](interactions-images/beispiel-zug.png)
+
 ## DrawNodes: virtuelle Geometriepunkte
 
 ![DrawNodes erstellen, bewegen, lösen, umwandeln und löschen](interactions-images/drawnodes.svg)
 
 Ein DrawNode verändert zunächst nur die Darstellung; er ist kein betrieblicher Knoten.
 Im aktuellen Arbeitsstand blendet ein Zugfilter DrawNodes nicht aus: Verschieben oder Löschen
-betrifft auch zugeordnete, ausgefilterte Züge. Beim Anfahren oder bei der Punktauswahl zeigt ein
-Hinweis die Anzahl betroffener ausgefilterter Züge für Verschieben und Löschen getrennt an; beim
-Löschen wird der DrawNode entfernt, nicht der Zug. Der separate DrawNode-Filter und «nur Korridore»
+betrifft auch zugeordnete, ausgefilterte Züge. Der zugängliche Name des Punkts nennt die Anzahl
+betroffener Züge und ausgefilterter Züge; ein sichtbarer Mengentext wird nicht eingeblendet. Beim
+Löschen mit betroffenen ausgefilterten Zügen erscheint eine Bestätigung mit Anzahl und Abbruch;
+entfernt wird der DrawNode, nicht der Zug. Vor dem Verschieben fehlt für sehende Mausbenutzer
+ein gleichwertig sichtbarer Mengenhinweis. Der separate DrawNode-Filter und «nur Korridore»
 blenden die Punkte aus, ohne ihre Zugwege zu verändern; sichtbare Korridorbänder bleiben durchgehend.
 Die gesamte DrawNode-Fläche wird dabei in der Farbe des zugehörigen Segmentbands gefüllt.
 «Anzeigefilter zurücksetzen» zeigt DrawNodes wieder an und deaktiviert «nur Korridore»,
@@ -65,6 +80,7 @@ Die visuelle Prüfung und der Export mit dem Filter «nur Korridore» sind noch 
 | D1   | Gemeinsamen DrawNode erstellen   | Im Korridormodus das Korridorband mehr als 32 Bildschirm-Pixel ziehen und loslassen. Alternativ das Band doppelklicken.                                                                                                                        |
 | D2   | Erstellung abbrechen             | Bei weiterhin gedrückter Maustaste innerhalb der 32-Pixel-Grenze zurückgehen; die Vorschau verschwindet. Dort loslassen erstellt keinen Punkt.                                                                                                 |
 | D3   | DrawNode verschieben             | Fläche oder Verschiebesymbol links ziehen. Die zugeordneten Züge folgen; beim Loslassen wird auf das Raster ausgerichtet.                                                                                                                      |
+| D3   | Mit Tastatur verschieben         | Im Korridormodus den Punkt mit `Enter` auswählen und die Pfeiltasten oder die eingeblendeten Richtungsknöpfe verwenden. Bei wiederholter Betätigung bleibt der Fokus auf dem Richtungsknopf.                                                   |
 | D3   | Mehrere Punkte bewegen           | Ist der Korridor ausgewählt, beeinflusst das Ziehen eines DrawNodes auch die Geometrie im Segment. `Shift` und Ziehen des Bandes bewegt seine DrawNodes gemeinsam.                                                                             |
 | D3   | Punkte zusammenführen            | DrawNode auf einen anderen Punkt desselben Segments ziehen; während des Ziehens ist die Zusammenführung reversibel, beim Loslassen wird sie übernommen.                                                                                        |
 | D4   | Pins anzeigen                    | DrawNode anfahren: Rand und Zug-Pins erscheinen; der angefahrene Pin wird grösser.                                                                                                                                                             |
@@ -75,6 +91,11 @@ Die visuelle Prüfung und der Export mit dem Filter «nur Korridore» sind noch 
 | D6   | DrawNode löschen                 | Im Korridormodus den DrawNode auswählen und `Delete` drücken. Alternativ den DrawNode anfahren und `Delete` drücken, sofern kein Korridor ausgewählt ist; im Netzgrafikmodus darf kein Zug ausgewählt sein.                                    |
 | D6   | Auswahl aufheben                 | `Escape` hebt im Korridormodus die DrawNode-Auswahl auf, ohne den Punkt zu löschen. Ein weiteres `Escape` hebt die Korridorauswahl auf.                                                                                                        |
 | D6   | Weitere Löschgeste               | Einen DrawNode auf einen echten Knoten ziehen. Das entfernt den Geometriepunkt, nicht den Zug.                                                                                                                                                 |
+
+**Editorbeispiel D3/D4:** Ein gemeinsamer Formpunkt wurde aus dem Korridorband gezogen;
+beim Anfahren erscheinen die zugeordneten Zug-Pins und die Kontextaktionen.
+
+![Demo-Screenshot: gemeinsamer Formpunkt mit Zug-Pins im Korridormodus](interactions-images/beispiel-drawnode.png)
 
 ## Korridore
 
@@ -88,6 +109,22 @@ Die visuelle Prüfung und der Export mit dem Filter «nur Korridore» sind noch 
 | C3   | Form bearbeiten        | Band ziehen oder doppelklicken, um einen DrawNode zu erstellen; DrawNodes anschliessend verschieben.                                                          |
 | C4   | Gleiszahl              | `1`, `2` oder `4` wählen. Bei Hover oder Tastaturfokus zeigen Beschriftung und Band, ob das Segment oder der ganze ausgewählte Korridor betroffen ist.        |
 | C4   | Leere Topologie ändern | Endpunkt oder sechseckigen Übergangsgriff eines leeren ausgewählten Korridors ziehen. Belegte Segmente und kollidierende Verbindungen werden nicht umgehängt. |
+| C5   | Segment                | `Segment` wählen: Die Gleiszahl gilt nur für den direkten Abschnitt zwischen zwei echten Knoten, hier A–B.                                                    |
+| C6   | Ganzer Korridor        | `Korridor` wählen: Die Gleiszahl gilt für alle Segmente des aktuell abgeleiteten Korridors, hier A–B und B–C.                                                 |
+
+Im Schema bilden A–B und B–C **nur dann** einen Korridor, wenn die Gruppierungsregeln dies zulassen:
+Ein Abzweig, ein Zuganfang oder -ende oder unterschiedliche Gleiszahlen begrenzen ihn. Die
+Segmentdaten bleiben getrennt; die Wahl verändert keine Zugwege. Ohne Korridorauswahl ist zunächst
+`Segment`, mit Korridorauswahl zunächst `Korridor` aktiv. Die Option kann für die nächste Änderung
+umgestellt werden. Das Häkchen zeigt die aktive Option zusätzlich zur Farbe; beim Segment-Scope
+treten die übrigen Segmente des ausgewählten Korridors zurück. Die Wahl wird zurückgesetzt, sobald
+das Control weder Hover noch Tastaturfokus hat, sowie nach einer tatsächlichen Gleiszahländerung.
+
+**Editorbeispiel C4/C6:** Die Demo zeigt den ausgewählten Korridor mit geöffnetem Scope-Schalter.
+Dieses Beispiel besteht aus einem Segment; der Unterschied bei mehreren Segmenten ist in C5/C6
+schematisch dargestellt.
+
+![Demo-Screenshot: gewählter Korridor mit Gleiszahl und aktivem Korridor-Scope](interactions-images/beispiel-korridor.png)
 
 ## Auswahl, Zwischenablage und Notizen
 
@@ -104,5 +141,10 @@ Die visuelle Prüfung und der Export mit dem Filter «nur Korridore» sind noch 
 | A4   | Notiz erstellen     | Notizwerkzeug wählen und auf die leere Fläche klicken.                                                                    |
 | A4   | Notiz löschen       | Notiz anfahren und `Delete` drücken, sofern kein Zug oder eine vorrangige Auswahl aktiv ist.                              |
 
+**Editorbeispiel A1:** Mehrfachauswahl mit `Ctrl+A`; die ausgewählten Knoten sind hervorgehoben.
+
+![Demo-Screenshot: mehrere ausgewählte Knoten im Mehrfachauswahlmodus](interactions-images/beispiel-auswahl.png)
+
 Siehe auch [Korridor-Routing und UX](corridor-editor-routing-ux.md) und
-[Korridor-Editor](corridor-editor.md).
+[Korridor-Editor](corridor-editor.md). Das [UX- und Interaktionskonzept](ux-design-konzept.md)
+erklärt die Grundprinzipien mit annotierten Editorbeispielen.

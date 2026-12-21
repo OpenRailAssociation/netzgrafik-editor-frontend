@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="630" viewBox="0 0 1000 630" role="img" aria-labelledby="title description">
   <title id="title">Korridor und DrawNode: Interaktionszustände</title>
-  <desc id="description">Schematische Beispiele für Segment, gewählten Korridor und Hinweise an einem DrawNode. Links hell und rechts dunkel.</desc>
+  <desc id="description">Schematische Beispiele für Segment, gewählten Korridor und einen DrawNode. Links hell und rechts dunkel. Die Zugzahlen sind nicht sichtbar am Punkt eingeblendet.</desc>
   <defs>
     <style>
       .heading{font:600 19px sans-serif;fill:#252b30}
@@ -76,15 +76,14 @@
     <text class="sub" x="15" y="25">3 · DrawNode bei aktivem Zugfilter</text>
     <path d="M45 95H435" stroke="#c7dce8" stroke-width="32"/>
     <path class="train-light" d="M45 87H435 M45 103H435"/>
-    <rect x="215" y="76" width="35" height="39" rx="4" fill="#afc7d6" stroke="#e344d5" stroke-width="3"/>
+    <rect x="215" y="76" width="35" height="39" rx="4" fill="#afc7d6" stroke="#e344d5" stroke-width="2"/>
     <circle cx="232" cy="87" r="5" fill="#fff" stroke="#e344d5"/>
     <circle cx="232" cy="103" r="5" fill="#fff" stroke="#e344d5"/>
-    <text class="label light" x="232" y="42" text-anchor="middle">Ausgefilterte Züge betroffen</text>
-    <text class="label light" x="232" y="58" text-anchor="middle">Verschieben: 2 · DrawNode löschen: 1</text>
     <path d="M256 100h16v16h-16z M260 108h8 M264 104v8" fill="none" stroke="#e344d5" stroke-width="2"/>
     <text class="label light" x="280" y="112">In Knoten umwandeln (S)</text>
-    <text class="sub" x="485" y="66">Die Zahlen beschreiben betroffene Züge,</text>
-    <text class="sub" x="485" y="88">nicht das Löschen von Zügen.</text>
-    <text class="sub" x="485" y="118">Ein DrawNode ist zunächst nur Geometrie.</text>
+    <text class="sub" x="485" y="58">Der zugängliche Name zählt betroffene Züge.</text>
+    <text class="sub" x="485" y="80">Beim Löschen mit ausgefilterten Zügen erscheint</text>
+    <text class="sub" x="485" y="102">eine Bestätigung. Es werden keine Züge gelöscht.</text>
+    <text class="sub" x="485" y="124">Vor dem Verschieben fehlt ein sichtbarer Mengentext.</text>
   </g>
 </svg>

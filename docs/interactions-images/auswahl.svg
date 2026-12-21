@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="840" height="340" viewBox="0 0 840 340" role="img" aria-labelledby="title">
   <title id="title">Auswahl, Kopieren, Rückgängig und Notizen</title>
   <view id="A1" viewBox="0 0 420 170"/><view id="A2" viewBox="420 0 420 170"/><view id="A3" viewBox="0 170 420 170"/><view id="A4" viewBox="420 170 420 170"/>
-  <defs><style>text{font:16px sans-serif;fill:#222}.heading{font-weight:bold}.node{fill:#fff;stroke:#596b78;stroke-width:2}.key{fill:#f4f4f4;stroke:#999}.box{fill:#d3e1ec;fill-opacity:.3;stroke:#087f70;stroke-dasharray:6 4}</style></defs>
+  <defs><style>text{font:16px sans-serif;fill:#777}.heading{fill:#36bdb8}.node{fill:#fff;stroke:#999;stroke-width:1}.key{fill:#fff;stroke:#aaa}.box{fill:#eaf8f8;fill-opacity:.3;stroke:#4fc9c4;stroke-width:1.5;stroke-dasharray:6 4}</style></defs>
   <rect width="840" height="340" fill="#fff"/>
   <g transform="translate(20 15)">
     <text class="heading" x="0" y="18">A1 · Mehrfachauswahl</text><text x="0" y="43">Rahmen ziehen oder Ctrl+A</text>
