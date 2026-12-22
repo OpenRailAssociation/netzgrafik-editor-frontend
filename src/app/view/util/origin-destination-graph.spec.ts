@@ -5,8 +5,6 @@ import {TrainrunService} from "../../services/data/trainrun.service";
 import {TrainrunSectionService} from "../../services/data/trainrunsection.service";
 import {BaseDataService} from "../../services/data/basedata.service";
 import {NoteService} from "../../services/data/note.service";
-import {LogService} from "../../logger/log.service";
-import {LogPublishersService} from "../../logger/log.publishers.service";
 import {LabelGroupService} from "../../services/data/labelgroup.service";
 import {LabelService} from "../../services/data/label.service";
 import {NetzgrafikUnitTesting} from "../../../integration-testing/netzgrafik.unit.testing";
@@ -30,11 +28,10 @@ describe("Origin-destination graph", () => {
   beforeEach(() => {
     const baseDataService = new BaseDataService();
     const resourceService = new ResourceService();
-    const logService = new LogService(new LogPublishersService());
     const labelGroupService = new LabelGroupService();
     const labelService = new LabelService(labelGroupService);
     const filterService = new FilterService(labelService, labelGroupService);
-    trainrunService = new TrainrunService(logService, labelService, filterService);
+    trainrunService = new TrainrunService(labelService, filterService);
     trainrunSectionService = new TrainrunSectionService(trainrunService, filterService);
     nodeService = new NodeService(
       resourceService,
