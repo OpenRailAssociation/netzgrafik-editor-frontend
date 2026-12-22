@@ -336,7 +336,7 @@ export interface FilterDataDto {
 export interface CorridorDrawNodeDto extends PointDto {
   /** Stable identifier within the segment in the visual-path format. */
   id?: string;
-  /** Preserve a planned point even when it is not referenced. */
+  /** Legacy point-retention marker, accepted for migration only. */
   keepWhenUnused?: boolean;
   /** Legacy/runtime membership; visual paths are the persisted source of truth. */
   trainrunSectionIds?: number[];
@@ -350,8 +350,14 @@ export interface CorridorVisualPathDto {
   drawNodeIds: string[];
 }
 
-export interface CorridorVisualSectionPathDto extends CorridorVisualPathDto {
-  sectionId: number;
+export interface CorridorVisualTrainrunSectionPathDto extends CorridorVisualPathDto {
+  trainrunSectionId: number;
+}
+
+export interface CorridorVisualElementsDto {
+  drawNodes: (PointDto & {id: string})[];
+  visualPath: CorridorVisualPathDto | null;
+  visualTrainrunSectionPaths: CorridorVisualTrainrunSectionPathDto[];
 }
 
 /** A direct connection between two real nodes; endpoint order determines path orientation. */
@@ -361,10 +367,22 @@ export interface CorridorSegmentDto {
   /** Retained for legacy or dangling endpoints; real-node positions need not be serialized. */
   sourcePosition?: PointDto;
   targetPosition?: PointDto;
+  keepWhenUnused?: boolean;
+  /** References the segment's track resource, independently of operational capacity. */
+  resourceId?: number;
+  visualElements: CorridorVisualElementsDto;
+}
+
+/** Editor representation, including legacy fields accepted during migration. */
+export interface CorridorPathDto {
+  sourceNodeId: number;
+  targetNodeId: number;
+  sourcePosition: PointDto;
+  targetPosition: PointDto;
   drawNodes: CorridorDrawNodeDto[];
   /** Common path for Sections without an individual path; null means no common path. */
   visualPath?: CorridorVisualPathDto | null;
-  visualSectionPaths?: CorridorVisualSectionPathDto[];
+  visualTrainrunSectionPaths?: CorridorVisualTrainrunSectionPathDto[];
   keepWhenUnused?: boolean;
   /** A manually created or edited segment may remain without trainrun sections. */
   manual?: boolean;
@@ -372,19 +390,13 @@ export interface CorridorSegmentDto {
   resourceId?: number;
   /** Derived at runtime; accepted from older files but not serialized. */
   trainrunSectionIds?: number[];
-}
-
-export interface CorridorPathDto extends CorridorSegmentDto {
-  /** Always set in the editor: resolved from the node centers when loading. */
-  sourcePosition: PointDto;
-  targetPosition: PointDto;
   /** Legacy grouped-path data, also used temporarily for routing. */
   pathPoints?: CorridorPathPointDto[];
 }
 
 /** Legacy grouped format; corridors are derived at runtime and no longer serialized. */
 export interface CorridorDto {
-  corridorSegments: CorridorSegmentDto[];
+  corridorSegments: (CorridorPathDto | CorridorSegmentDto)[];
 }
 
 export interface CorridorPathPointDto {

@@ -30,7 +30,6 @@ describe("corridor visual paths", () => {
     expect(visualPathForSection(segment, 11)).toEqual(["p0", "p2"]);
     expect(visualPathForSection(segment, 12)).toEqual(["p0"]);
     expect(segment.keepWhenUnused).toBeTrue();
-    expect(segment.drawNodes.map((point) => point.keepWhenUnused)).toEqual([true, false, false]);
   });
 
   it("keeps individual order and an explicitly empty path distinct from the common path", () => {
@@ -42,9 +41,9 @@ describe("corridor visual paths", () => {
         {id: "p2", x: 2, y: 0},
       ],
       visualPath: {drawNodeIds: ["p1", "p2"]},
-      visualSectionPaths: [
-        {sectionId: 10, drawNodeIds: ["p2", "p1"]},
-        {sectionId: 11, drawNodeIds: []},
+      visualTrainrunSectionPaths: [
+        {trainrunSectionId: 10, drawNodeIds: ["p2", "p1"]},
+        {trainrunSectionId: 11, drawNodeIds: []},
       ],
     };
     validateVisualSegment(segment, new Set([10, 11]));
@@ -61,13 +60,13 @@ describe("corridor visual paths", () => {
       targetNodeId: 2,
       drawNodes: [{id: "p1", x: 1, y: 0}],
       visualPath: {drawNodeIds: ["missing"]},
-      visualSectionPaths: [],
+      visualTrainrunSectionPaths: [],
     };
     expect(() => validateVisualSegment(segment, new Set([10]))).toThrowError(
       "Unknown DrawNode ID: missing",
     );
     segment.visualPath = null;
-    segment.visualSectionPaths = [{sectionId: 11, drawNodeIds: ["p1"]}];
+    segment.visualTrainrunSectionPaths = [{trainrunSectionId: 11, drawNodeIds: ["p1"]}];
     expect(() => validateVisualSegment(segment, new Set([10]))).toThrowError(
       "Section 11 does not belong to this segment",
     );
@@ -79,7 +78,7 @@ describe("corridor visual paths", () => {
       targetNodeId: 2,
       drawNodes: [{id: "p1", x: 1, y: 0}],
       visualPath: null,
-      visualSectionPaths: [{sectionId: 10, drawNodeIds: ["p1", "p1"]}],
+      visualTrainrunSectionPaths: [{trainrunSectionId: 10, drawNodeIds: ["p1", "p1"]}],
     };
     expect(() => validateVisualSegment(segment, new Set([10]))).toThrowError(
       "Repeated DrawNode ID in path: p1",
@@ -95,7 +94,7 @@ describe("corridor visual paths", () => {
         {id: "b", x: 20, y: 0},
       ],
       visualPath: {drawNodeIds: ["b", "a"]},
-      visualSectionPaths: [{sectionId: 10, drawNodeIds: ["a", "b"]}],
+      visualTrainrunSectionPaths: [{trainrunSectionId: 10, drawNodeIds: ["a", "b"]}],
     };
     const second: VisualCorridorSegment = {
       sourceNodeId: 3,
@@ -105,7 +104,7 @@ describe("corridor visual paths", () => {
         {id: "b", x: 40, y: 0},
       ],
       visualPath: {drawNodeIds: ["a", "b"]},
-      visualSectionPaths: [{sectionId: 20, drawNodeIds: ["b", "a"]}],
+      visualTrainrunSectionPaths: [{trainrunSectionId: 20, drawNodeIds: ["b", "a"]}],
     };
     const merged = mergeVisualSegments(first, second, 2, [
       {sectionId: 100, firstSectionId: 10, secondSectionId: 20},

@@ -178,41 +178,21 @@ export class CopyService implements OnDestroy {
         if (!include) {
           return [];
         }
-        if (segment.visualPath !== undefined) {
-          if (!segment.visualSectionPaths) {
-            throw new CorridorTopologyError("Missing visualSectionPaths");
-          }
-          const visualSectionPaths = segment.visualSectionPaths.filter((path) =>
-            sectionIds.has(path.sectionId),
-          );
-          const referenced = new Set([
-            ...(segment.visualPath?.drawNodeIds ?? []),
-            ...visualSectionPaths.flatMap((path) => path.drawNodeIds),
-          ]);
-          return [
-            {
-              ...segment,
-              visualSectionPaths,
-              drawNodes: segment.drawNodes.filter(
-                (node) => node.keepWhenUnused || (node.id !== undefined && referenced.has(node.id)),
-              ),
-            },
-          ];
-        }
+        const visualTrainrunSectionPaths = segment.visualElements.visualTrainrunSectionPaths.filter(
+          (path) => sectionIds.has(path.trainrunSectionId),
+        );
+        const referenced = new Set([
+          ...(segment.visualElements.visualPath?.drawNodeIds ?? []),
+          ...visualTrainrunSectionPaths.flatMap((path) => path.drawNodeIds),
+        ]);
         return [
           {
             ...segment,
-            drawNodes: segment.drawNodes.flatMap((node) => {
-              if (node.trainrunSectionIds === undefined) return [node];
-              const ids = node.trainrunSectionIds.filter((id) => sectionIds.has(id));
-              if (!(node.retainWhenEmpty ?? node.shared !== false) && ids.length === 0) return [];
-              return [{...node, trainrunSectionIds: ids}];
-            }),
-            ...(segment.trainrunSectionIds === undefined
-              ? {}
-              : {
-                  trainrunSectionIds: segment.trainrunSectionIds.filter((id) => sectionIds.has(id)),
-                }),
+            visualElements: {
+              ...segment.visualElements,
+              visualTrainrunSectionPaths,
+              drawNodes: segment.visualElements.drawNodes.filter((node) => referenced.has(node.id)),
+            },
           },
         ];
       },

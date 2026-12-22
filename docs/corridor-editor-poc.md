@@ -48,7 +48,7 @@ The stored endpoint order determines the order of DrawNodes, not a travel direct
 - Corridor bands, trainrun lines, DrawNodes and handles use the editor's viewport culling, including the full-render mode used for exports.
 - Train filters do not hide or split DrawNodes; moving or deleting a point also affects assigned filtered trains. The point's visible and accessible labels count affected trains; hovering a corridor with filtered trains also warns. Deleting a point that affects filtered trains requires confirmation. The separate DrawNode filter hides points without changing routes. “Show only corridors and nodes” also hides DrawNodes, train lines, transitions, connections and notes; the bands remain continuous in their segment colors. Turning it off restores the separate DrawNode filter's effect. Resetting display filters shows DrawNodes and disables corridor-only without resetting train or label filters; resetting all filters also clears both options.
 - DrawNodes route with the regular node port-span and port-ordering rules, without reserving a station-name area: each trainrun section gets separate incoming and outgoing ports, and source/target sides follow the first/last corridor segment. Neighboring DrawNodes preserve the port order across their shared link. Render them as flat corridor-colored areas with the same rounded outer corners as nodes, without a station card, with an opaque editor-colored outline on hover. DrawNodes remain geometry only: they do not create network topology, trainrun sections, or transitions. A dragged train line follows the pointer from 3 screen pixels; beyond 32 pixels a new DrawNode and its routes are previewed. Releasing without a DrawNode restores the line. Dragging the corridor body more than 32 screen pixels also previews a new DrawNode; returning within that distance removes the preview, and releasing outside commits it. Double-clicking a corridor remains an alternate way to add one. Drag a DrawNode's area to reposition it, press Delete to remove the selected point, or drop it inside a real node to remove it. Shift-dragging the corridor body moves all its DrawNodes together.
-- Hovering a DrawNode reveals its visible train pins, which grow on hover. Drag a pin to preview detaching its train or attaching it to another DrawNode on the same segment, without a distance threshold. The original DrawNode remains visible during the drag. Releasing inside it keeps the assignment; releasing outside detaches or reattaches the train. A point remains if a visual path references it or `keepWhenUnused` is set.
+- Hovering a DrawNode reveals its visible train pins, which grow on hover. Drag a pin to preview detaching its train or attaching it to another DrawNode on the same segment, without a distance threshold. The original DrawNode remains visible during the drag. Releasing inside it keeps the assignment; releasing outside detaches or reattaches the train. A point remains while a visual path references it.
 - Hovering also reveals a move handle on the left and a node-conversion control on the right. Clicking it or pressing `S` converts the DrawNode into a real node, routes only sections using that DrawNode through it as non-stop transitions, and opens the node editor. Other sections retain their direct route, and other DrawNodes and their assignments are retained. The [illustrated interaction guide](./interaktionen.md) summarizes these and the other editor gestures.
 - The entire corridor area is selectable and draggable; hovering highlights the corridor band behind the train lines.
 - Inserting a stop node with `S` splits the stored corridor geometry at that node before trainrun sections are updated, so the rebuilt corridor topology and routes follow the new node immediately.
@@ -64,7 +64,7 @@ The stored endpoint order determines the order of DrawNodes, not a travel direct
 
 ## JSON schema
 
-Persist corridor topology as direct segments in the optional top-level `topology` object. Each segment stores its endpoint node IDs, user-drawn geometry and whether it was manually created or edited. Endpoint positions are derived from real Nodes; dangling ends are rejected. The following is an excerpt from the current format, not a complete network DTO:
+Persist corridor topology as direct segments in the optional top-level `topology` object. Each segment stores its endpoint node IDs, visual geometry and optional segment-level retention flag. Endpoint positions are derived from real Nodes; dangling ends are rejected. The following is an excerpt from the current format, not a complete network DTO:
 
 ```json
 {
@@ -74,9 +74,13 @@ Persist corridor topology as direct segments in the optional top-level `topology
       {
         "sourceNodeId": 10,
         "targetNodeId": 15,
-        "drawNodes": [{"x": 220, "y": 40}],
-        "manual": true,
-        "resourceId": 55
+        "resourceId": 55,
+        "keepWhenUnused": true,
+        "visualElements": {
+          "drawNodes": [{"id": "P1", "x": 220, "y": 40}],
+          "visualPath": {"drawNodeIds": ["P1"]},
+          "visualTrainrunSectionPaths": []
+        }
       }
     ]
   }

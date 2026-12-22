@@ -114,7 +114,7 @@ In corridor mode, a thin theme-aware outline distinguishes each DrawNode from th
 
 Line and corridor-body drags show a new point only after moving more than 32 screen pixels from the start. Returning within that radius removes the new-point preview; releasing there creates no point. The 32-pixel threshold does not apply when detaching or reattaching a train at an existing DrawNode.
 
-Hover highlights the DrawNode's border and reveals its train pins; a hovered pin grows. Dragging the area moves the DrawNode, while dragging a pin previews that train's route. The original DrawNode remains visible throughout the drag, even if its last train is temporarily outside. Releasing inside leaves its assignment unchanged; releasing outside removes the assignment. A point is kept while a visual path references it or when `keepWhenUnused` is set.
+Hover highlights the DrawNode's border and reveals its train pins; a hovered pin grows. Dragging the area moves the DrawNode, while dragging a pin previews that train's route. The original DrawNode remains visible throughout the drag, even if its last train is temporarily outside. Releasing inside leaves its assignment unchanged; releasing outside removes the assignment. A point is kept while a visual path references it.
 
 Hover also reveals a move handle below left and a conversion button below right, behind the
 two-pixel hover outline. Clicking the node-plus control, or pressing `S` over the DrawNode,

@@ -7,13 +7,15 @@ operational route or timetable.
 
 [Requirements](./corridor-editor.md) ·
 [Implementation](./corridor-editor-implementation.md) ·
-[Routing and UX](./corridor-editor-routing-ux.md)
+[Routing and UX](./corridor-editor-routing-ux.md) ·
+[Discussion history (German)](./corridor-editor-entwicklungsgeschichte.md)
 
 ## Persisted structure
 
 `topology.corridorSegments` is a flat list of direct segments. At most one
-segment exists for an unordered pair of real Nodes. Larger corridor groups are
-derived for display; they are not stored.
+segment exists for an unordered pair of real Nodes. Missing segments for
+existing TrainrunSections are created during synchronization. Larger corridor
+groups are derived for display; they are not stored.
 
 ```json
 {
@@ -21,16 +23,18 @@ derived for display; they are not stored.
   "targetNodeId": 20,
   "resourceId": 55,
   "keepWhenUnused": true,
-  "drawNodes": [
-    {"id": "P1", "x": 100, "y": 50},
-    {"id": "P2", "x": 200, "y": 80},
-    {"id": "P3", "x": 200, "y": 20, "keepWhenUnused": true}
-  ],
-  "visualPath": {"drawNodeIds": ["P1", "P2"]},
-  "visualSectionPaths": [
-    {"sectionId": 102, "drawNodeIds": ["P1", "P3"]},
-    {"sectionId": 103, "drawNodeIds": []}
-  ]
+  "visualElements": {
+    "drawNodes": [
+      {"id": "P1", "x": 100, "y": 50},
+      {"id": "P2", "x": 200, "y": 80},
+      {"id": "P3", "x": 200, "y": 20}
+    ],
+    "visualPath": {"drawNodeIds": ["P1", "P2"]},
+    "visualTrainrunSectionPaths": [
+      {"trainrunSectionId": 102, "drawNodeIds": ["P1", "P3"]},
+      {"trainrunSectionId": 103, "drawNodeIds": []}
+    ]
+  }
 }
 ```
 
@@ -44,8 +48,8 @@ Nodes. A segment's Resource stores its track count independently of capacity.
 | `resourceId`                   | Reference to the segment's independent track Resource.                                              |
 | `drawNodes`                    | Available visual points, each with a stable ID unique within this segment and `x`, `y` coordinates. |
 | `visualPath`                   | Common ordered point IDs for Sections without an individual path, or `null`.                        |
-| `visualSectionPaths`           | Explicit ordered overrides, identified by `sectionId`.                                              |
-| `keepWhenUnused`               | Optional segment or DrawNode flag for retaining a planned, currently unused object.                 |
+| `visualTrainrunSectionPaths`   | Explicit ordered overrides, identified by `trainrunSectionId`.                                      |
+| `keepWhenUnused`               | Optional segment flag for retaining a planned segment without Sections.                             |
 
 Section 102 follows P1 → P3, not the common P1 → P2. Section 103 follows no
 DrawNodes because its explicit empty path overrides the common one. A Section
@@ -60,8 +64,10 @@ common path. `drawNodes` is an array: use `[]` for a segment without points,
 not `null`. An override with `drawNodeIds: []` is different from omitting the
 override.
 
-IDs are local to the segment. Several paths may refer to the same ID; moving
-that DrawNode changes every referencing path, including filtered trains.
+IDs are local to the segment. A DrawNode belongs only to its own segment;
+the same ID on another segment identifies a different point. Within one
+segment, several paths may refer to the same ID; moving that DrawNode changes
+every referencing path, including filtered trains.
 Different paths can use the same points in different orders. Paths are stored
 in segment endpoint order and are traversed in reverse by a Section travelling
 in the opposite direction. A single path cannot visit the same DrawNode twice;
@@ -74,9 +80,10 @@ individual paths.
 
 ## Lifetime and validation
 
-A referenced DrawNode must be retained. `keepWhenUnused: true` also retains an
-unreferenced planned DrawNode or a segment without Sections; otherwise unused
-automatically created objects may be removed. Explicit deletion is a separate
+A referenced DrawNode must be retained, including when a common path is used
+as a plan without trains. Unreferenced DrawNodes are removed. A segment's
+`keepWhenUnused: true` retains the segment without Sections but does not
+retain unreferenced points or Section-specific overrides. Explicit deletion is a separate
 operation and removes the affected visual references. In particular, a point
 referenced by the common path remains in use even when every current Section
 has an override.
@@ -91,7 +98,7 @@ replacing or merging the network.
 ## Copy, merge, undo and migration
 
 Copy retains the selected Sections' overrides, the common path and referenced
-or explicitly retained points. Paste remaps real Node and Section IDs. When
+points. Paste remaps real Node and Section IDs. When
 merging into an existing segment, colliding point IDs are remapped and each
 imported Section keeps its ordered route. The destination segment retains its
 common path; imported routes that differ are represented as overrides. A merge
@@ -101,10 +108,11 @@ Undo snapshots include the visual paths and point identities.
 Older files using `shared`, `trainrunSectionIds`, `retainWhenEmpty`, `manual`,
 grouped corridors or no topology remain readable. They are normalized into
 direct segments and migrated to visual paths, preserving each existing
-Section's geometry. Legacy points that were already unused are retained during
-migration to avoid discarding user data. New serialized output uses
-`drawNodes`, `visualPath`, `visualSectionPaths` and `keepWhenUnused`, not the
-legacy membership fields. The editor may still use derived point memberships
+Section's referenced geometry. Unreferenced legacy points are removed.
+Previously flat visual fields, including `visualSectionPaths` and `sectionId`,
+are read and reserialized under `visualElements` using
+`visualTrainrunSectionPaths` and `trainrunSectionId`. New serialized output
+does not use legacy point membership or retention fields. The editor may still use derived point memberships
 internally for routing and interaction; they are not another persisted source
 of truth.
 

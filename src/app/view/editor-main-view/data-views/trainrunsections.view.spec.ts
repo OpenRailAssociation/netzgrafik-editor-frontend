@@ -289,7 +289,7 @@ describe("TrainrunSection-View", () => {
     );
     segment.drawNodes = [{id: "p", x: 210, y: 180}];
     segment.visualPath = null;
-    segment.visualSectionPaths = [{sectionId: 0, drawNodeIds: ["p"]}];
+    segment.visualTrainrunSectionPaths = [{trainrunSectionId: 0, drawNodeIds: ["p"]}];
     dataService.setTopologyData(topology);
     const sections = trainrunSectionService.getTrainrunSections();
     const view = editorView.corridorView;
@@ -551,7 +551,7 @@ describe("TrainrunSection-View", () => {
     );
     segment.drawNodes = [{id: "p", x: 210, y: 180}];
     segment.visualPath = null;
-    segment.visualSectionPaths = [{sectionId: 0, drawNodeIds: ["p"]}];
+    segment.visualTrainrunSectionPaths = [{trainrunSectionId: 0, drawNodeIds: ["p"]}];
     dataService.setTopologyData(topology);
     const view = editorView.corridorView;
     const sections = trainrunSectionService.getTrainrunSections();
@@ -1048,14 +1048,14 @@ describe("TrainrunSection-View", () => {
       (item) =>
         item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
     );
-    saved.drawNodes = [
+    saved.visualElements.drawNodes = [
       {id: "p1", x: 100, y: 80},
       {id: "p2", x: 200, y: 80},
     ];
-    saved.visualPath = {drawNodeIds: ["p1", "p2"]};
-    saved.visualSectionPaths = [
-      {sectionId: secondId, drawNodeIds: ["p2", "p1"]},
-      {sectionId: emptyId, drawNodeIds: []},
+    saved.visualElements.visualPath = {drawNodeIds: ["p1", "p2"]};
+    saved.visualElements.visualTrainrunSectionPaths = [
+      {trainrunSectionId: secondId, drawNodeIds: ["p2", "p1"]},
+      {trainrunSectionId: emptyId, drawNodeIds: []},
     ];
     const view = editorView.corridorView;
     const verify = () => {
@@ -1091,17 +1091,17 @@ describe("TrainrunSection-View", () => {
       (item) =>
         item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
     );
-    expect(exportedSegment.visualPath).toEqual({drawNodeIds: ["p1", "p2"]});
-    expect(exportedSegment.visualSectionPaths).toEqual([
-      {sectionId: secondId, drawNodeIds: ["p2", "p1"]},
-      {sectionId: emptyId, drawNodeIds: []},
+    expect(exportedSegment.visualElements.visualPath).toEqual({drawNodeIds: ["p1", "p2"]});
+    expect(exportedSegment.visualElements.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: secondId, drawNodeIds: ["p2", "p1"]},
+      {trainrunSectionId: emptyId, drawNodeIds: []},
     ]);
-    expect(exportedSegment.manual).toBeUndefined();
-    expect(exportedSegment.trainrunSectionIds).toBeUndefined();
-    exportedSegment.drawNodes.forEach((point) => {
-      expect(point.shared).toBeUndefined();
-      expect(point.trainrunSectionIds).toBeUndefined();
-      expect(point.retainWhenEmpty).toBeUndefined();
+    expect("manual" in exportedSegment).toBeFalse();
+    expect("trainrunSectionIds" in exportedSegment).toBeFalse();
+    exportedSegment.visualElements.drawNodes.forEach((point) => {
+      expect("shared" in point).toBeFalse();
+      expect("trainrunSectionIds" in point).toBeFalse();
+      expect("retainWhenEmpty" in point).toBeFalse();
     });
     dataService.loadNetzgrafikDto(exported);
     verify();
@@ -1118,10 +1118,12 @@ describe("TrainrunSection-View", () => {
         {id: "b", x: 12, y: 0},
       ],
       visualPath: {drawNodeIds: ["a", "b"]},
-      visualSectionPaths: [{sectionId: 1, drawNodeIds: ["b", "a"]}],
+      visualTrainrunSectionPaths: [{trainrunSectionId: 1, drawNodeIds: ["b", "a"]}],
     });
     expect(normalized.visualPath).toEqual({drawNodeIds: ["b", "a"]});
-    expect(normalized.visualSectionPaths).toEqual([{sectionId: 1, drawNodeIds: ["a", "b"]}]);
+    expect(normalized.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: 1, drawNodeIds: ["a", "b"]},
+    ]);
   });
 
   it("inserts a section point in its own path order and restores it on undo", () => {
@@ -1134,12 +1136,14 @@ describe("TrainrunSection-View", () => {
       (item) =>
         item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
     );
-    saved.drawNodes = [
+    saved.visualElements.drawNodes = [
       {id: "p1", x: 450, y: 200},
       {id: "p2", x: 650, y: 200},
     ];
-    saved.visualPath = {drawNodeIds: ["p1", "p2"]};
-    saved.visualSectionPaths = [{sectionId: secondId, drawNodeIds: ["p2", "p1"]}];
+    saved.visualElements.visualPath = {drawNodeIds: ["p1", "p2"]};
+    saved.visualElements.visualTrainrunSectionPaths = [
+      {trainrunSectionId: secondId, drawNodeIds: ["p2", "p1"]},
+    ];
     dataService.loadNetzgrafikDto(dto);
     const view = editorView.corridorView;
     const sections = trainrunSectionService.getTrainrunSections();
@@ -1161,13 +1165,19 @@ describe("TrainrunSection-View", () => {
         (item) =>
           item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
       );
-    const point = edited.drawNodes.find((item) => item.x === 550 && item.y === 400);
+    const point = edited.visualElements.drawNodes.find((item) => item.x === 550 && item.y === 400);
     expect(point).toBeDefined();
-    expect(edited.visualPath.drawNodeIds).toEqual(["p1", "p2"]);
+    expect(edited.visualElements.visualPath.drawNodeIds).toEqual(["p1", "p2"]);
     expect(
-      edited.visualSectionPaths.find((path) => path.sectionId === secondId).drawNodeIds,
+      edited.visualElements.visualTrainrunSectionPaths.find(
+        (path) => path.trainrunSectionId === secondId,
+      ).drawNodeIds,
     ).toEqual(["p2", point.id, "p1"]);
-    expect(edited.visualSectionPaths.find((path) => path.sectionId === firstId)).toBeUndefined();
+    expect(
+      edited.visualElements.visualTrainrunSectionPaths.find(
+        (path) => path.trainrunSectionId === firstId,
+      ),
+    ).toBeUndefined();
 
     undoService.undo();
     const restored = dataService
@@ -1176,9 +1186,11 @@ describe("TrainrunSection-View", () => {
         (item) =>
           item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
       );
-    expect(restored.visualPath.drawNodeIds).toEqual(["p1", "p2"]);
-    expect(restored.visualSectionPaths).toEqual([{sectionId: secondId, drawNodeIds: ["p2", "p1"]}]);
-    expect(restored.drawNodes.some((item) => item.id === point.id)).toBeFalse();
+    expect(restored.visualElements.visualPath.drawNodeIds).toEqual(["p1", "p2"]);
+    expect(restored.visualElements.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: secondId, drawNodeIds: ["p2", "p1"]},
+    ]);
+    expect(restored.visualElements.drawNodes.some((item) => item.id === point.id)).toBeFalse();
   });
 
   it("adds a common point without changing explicit individual paths", () => {
@@ -1192,14 +1204,14 @@ describe("TrainrunSection-View", () => {
       (item) =>
         item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
     );
-    saved.drawNodes = [
+    saved.visualElements.drawNodes = [
       {id: "p1", x: 450, y: 200},
       {id: "p2", x: 650, y: 200},
     ];
-    saved.visualPath = {drawNodeIds: ["p1", "p2"]};
-    saved.visualSectionPaths = [
-      {sectionId: individualId, drawNodeIds: ["p2", "p1"]},
-      {sectionId: emptyId, drawNodeIds: []},
+    saved.visualElements.visualPath = {drawNodeIds: ["p1", "p2"]};
+    saved.visualElements.visualTrainrunSectionPaths = [
+      {trainrunSectionId: individualId, drawNodeIds: ["p2", "p1"]},
+      {trainrunSectionId: emptyId, drawNodeIds: []},
     ];
     dataService.loadNetzgrafikDto(dto);
     const view = editorView.corridorView;
@@ -1218,11 +1230,11 @@ describe("TrainrunSection-View", () => {
         (item) =>
           item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
       );
-    const point = result.drawNodes.find((item) => item.x === 550 && item.y === 200);
-    expect(result.visualPath.drawNodeIds).toEqual(["p1", point.id, "p2"]);
-    expect(result.visualSectionPaths).toEqual([
-      {sectionId: individualId, drawNodeIds: ["p2", "p1"]},
-      {sectionId: emptyId, drawNodeIds: []},
+    const point = result.visualElements.drawNodes.find((item) => item.x === 550 && item.y === 200);
+    expect(result.visualElements.visualPath.drawNodeIds).toEqual(["p1", point.id, "p2"]);
+    expect(result.visualElements.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: individualId, drawNodeIds: ["p2", "p1"]},
+      {trainrunSectionId: emptyId, drawNodeIds: []},
     ]);
   });
 
@@ -1232,10 +1244,10 @@ describe("TrainrunSection-View", () => {
     const second = new Vec2D(80, 20);
     const paths: {
       visualPath: {drawNodeIds: string[]} | null;
-      visualSectionPaths: {sectionId: number; drawNodeIds: string[]}[];
+      visualTrainrunSectionPaths: {trainrunSectionId: number; drawNodeIds: string[]}[];
     } = {
       visualPath: {drawNodeIds: ["a", "b"]},
-      visualSectionPaths: [],
+      visualTrainrunSectionPaths: [],
     };
     const corridor: Parameters<(typeof view)["mergeDrawNodes"]>[0]["corridor"] = {
       key: "0:1",
@@ -1253,15 +1265,15 @@ describe("TrainrunSection-View", () => {
     view["drawNodeMembership"].set(second, {id: "b", shared: false, trainrunSectionIds: [2]});
     expect(view["canMergeDrawNodes"](corridor, first, second)).toBeFalse();
     paths.visualPath = null;
-    paths.visualSectionPaths = [
-      {sectionId: 1, drawNodeIds: ["a"]},
-      {sectionId: 2, drawNodeIds: ["b"]},
+    paths.visualTrainrunSectionPaths = [
+      {trainrunSectionId: 1, drawNodeIds: ["a"]},
+      {trainrunSectionId: 2, drawNodeIds: ["b"]},
     ];
     expect(view["canMergeDrawNodes"](corridor, first, second)).toBeTrue();
     view["mergeDrawNodes"]({corridor, source: first, target: second});
-    expect(paths.visualSectionPaths).toEqual([
-      {sectionId: 1, drawNodeIds: ["b"]},
-      {sectionId: 2, drawNodeIds: ["b"]},
+    expect(paths.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: 1, drawNodeIds: ["b"]},
+      {trainrunSectionId: 2, drawNodeIds: ["b"]},
     ]);
     expect(corridor.points).not.toContain(first);
     expect(view["getDrawNodeMembership"](second).trainrunSectionIds).toEqual([2, 1]);
@@ -1283,7 +1295,7 @@ describe("TrainrunSection-View", () => {
       keepWhenUnused: true,
       manual: true,
       visualPath: {drawNodeIds: ["b", "a"]},
-      visualSectionPaths: [],
+      visualTrainrunSectionPaths: [],
     });
     dataService.setTopologyData(topology);
     const view = editorView.corridorView;
@@ -1299,8 +1311,8 @@ describe("TrainrunSection-View", () => {
       .topology.corridorSegments.find(
         (item) => item.sourceNodeId === 2 && item.targetNodeId === newNode.getId(),
       );
-    expect(moved.visualPath).toEqual({drawNodeIds: ["a", "b"]});
-    expect(moved.drawNodes.map((point) => point.id).sort()).toEqual(["a", "b"]);
+    expect(moved.visualElements.visualPath).toEqual({drawNodeIds: ["a", "b"]});
+    expect(moved.visualElements.drawNodes.map((point) => point.id).sort()).toEqual(["a", "b"]);
   });
 
   it("preserves independently ordered visual paths when converting a point to a real node", () => {
@@ -1309,15 +1321,15 @@ describe("TrainrunSection-View", () => {
     const segment = dto.topology.corridorSegments.find(
       (item) => item.sourceNodeId === 0 && item.targetNodeId === 1,
     );
-    segment.drawNodes = [
+    segment.visualElements.drawNodes = [
       {id: "a", x: 150, y: 100},
       {id: "x", x: 210, y: 180},
       {id: "b", x: 270, y: 100},
     ];
-    segment.visualPath = null;
-    segment.visualSectionPaths = [
-      {sectionId: 0, drawNodeIds: ["b", "x", "a"]},
-      {sectionId: 3, drawNodeIds: ["a", "b"]},
+    segment.visualElements.visualPath = null;
+    segment.visualElements.visualTrainrunSectionPaths = [
+      {trainrunSectionId: 0, drawNodeIds: ["b", "x", "a"]},
+      {trainrunSectionId: 3, drawNodeIds: ["a", "b"]},
     ];
     dataService.loadNetzgrafikDto(dto);
     const view = editorView.corridorView;
@@ -1336,11 +1348,17 @@ describe("TrainrunSection-View", () => {
     const left = segments.find((item) => item.sourceNodeId === 0 && item.targetNodeId === nodeId);
     const right = segments.find((item) => item.sourceNodeId === 1 && item.targetNodeId === nodeId);
     const direct = segments.find((item) => item.sourceNodeId === 0 && item.targetNodeId === 1);
-    expect(left.visualSectionPaths).toEqual([{sectionId: 0, drawNodeIds: ["b"]}]);
-    expect(right.visualSectionPaths).toEqual([{sectionId: newSection.getId(), drawNodeIds: ["a"]}]);
-    expect(direct.visualSectionPaths).toEqual([{sectionId: 3, drawNodeIds: ["a", "b"]}]);
-    expect(left.drawNodes.map((point) => point.id)).toEqual(["b"]);
-    expect(right.drawNodes.map((point) => point.id)).toEqual(["a"]);
+    expect(left.visualElements.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: 0, drawNodeIds: ["b"]},
+    ]);
+    expect(right.visualElements.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: newSection.getId(), drawNodeIds: ["a"]},
+    ]);
+    expect(direct.visualElements.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: 3, drawNodeIds: ["a", "b"]},
+    ]);
+    expect(left.visualElements.drawNodes.map((point) => point.id)).toEqual(["b"]);
+    expect(right.visualElements.drawNodes.map((point) => point.id)).toEqual(["a"]);
   });
 
   it("preserves planned common path order and remaps point IDs when merging segments", () => {
@@ -1362,7 +1380,7 @@ describe("TrainrunSection-View", () => {
             {id: "b", x: 20, y: 200},
           ],
           visualPath: {drawNodeIds: ["b", "a"]},
-          visualSectionPaths: [],
+          visualTrainrunSectionPaths: [],
         },
         {
           ...segment12,
@@ -1372,7 +1390,7 @@ describe("TrainrunSection-View", () => {
             {id: "b", x: 40, y: 200},
           ],
           visualPath: {drawNodeIds: ["a", "b"]},
-          visualSectionPaths: [],
+          visualTrainrunSectionPaths: [],
         },
       ],
     });
@@ -1390,6 +1408,41 @@ describe("TrainrunSection-View", () => {
     const points = new Map(merged.drawNodes.map((point) => [point.id, point.x]));
     expect(merged.visualPath.drawNodeIds.map((id) => points.get(id))).toEqual([20, 10, 30, 40]);
     expect(new Set(merged.drawNodes.map((point) => point.id)).size).toBe(4);
+  });
+
+  it("keeps identically named DrawNodes on different segments independent", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const segments = dataService.getTopologyData().corridorSegments;
+    const first = segments.find((item) => item.sourceNodeId === 0 && item.targetNodeId === 1);
+    const second = segments.find((item) => item.sourceNodeId === 1 && item.targetNodeId === 2);
+    dataService.setTopologyData({
+      corridorSegments: [first, second].map(
+        (segment, index): CorridorSegmentTopologyDto["corridorSegments"][number] => ({
+          ...segment,
+          drawNodes: [{id: "p", x: 100 + index * 100, y: 200}],
+          visualPath: {drawNodeIds: ["p"]},
+          visualTrainrunSectionPaths: [],
+        }),
+      ),
+    });
+    const view = editorView.corridorView;
+    view["currentTrainrunSections"] = trainrunSectionService.getTrainrunSections();
+    view["updateCorridors"](view["currentTrainrunSections"]);
+    const corridor = view["findCorridorForEdge"](0, 1);
+    const point = corridor.points.find((item) => item.getX() === 100 && item.getY() === 200);
+
+    point.setData(150, 250);
+    view["persistTopology"]();
+
+    const result = dataService.getNetzgrafikDto().topology.corridorSegments;
+    expect(
+      result.find((item) => item.sourceNodeId === 0 && item.targetNodeId === 1).visualElements
+        .drawNodes,
+    ).toEqual([jasmine.objectContaining({id: "p", x: 150, y: 250})]);
+    expect(
+      result.find((item) => item.sourceNodeId === 1 && item.targetNodeId === 2).visualElements
+        .drawNodes,
+    ).toEqual([jasmine.objectContaining({id: "p", x: 200, y: 200})]);
   });
 
   it("preserves individual section paths when merging through a node", () => {
@@ -1423,7 +1476,9 @@ describe("TrainrunSection-View", () => {
               {id: "b", x: 20, y: 120},
             ],
             visualPath: {drawNodeIds: ["b", "a"]},
-            visualSectionPaths: [{sectionId: left.getId(), drawNodeIds: ["a", "b"]}],
+            visualTrainrunSectionPaths: [
+              {trainrunSectionId: left.getId(), drawNodeIds: ["a", "b"]},
+            ],
           };
         }
         if (segment.sourceNodeId === 1 && segment.targetNodeId === 2) {
@@ -1431,7 +1486,7 @@ describe("TrainrunSection-View", () => {
             ...segment,
             drawNodes: [{id: "a", x: 30, y: 220}],
             visualPath: {drawNodeIds: ["a"]},
-            visualSectionPaths: [{sectionId: right.getId(), drawNodeIds: []}],
+            visualTrainrunSectionPaths: [{trainrunSectionId: right.getId(), drawNodeIds: []}],
           };
         }
         return segment;
@@ -1453,7 +1508,9 @@ describe("TrainrunSection-View", () => {
       .getTopologyData()
       .corridorSegments.find((segment) => segment.sourceNodeId === 0 && segment.targetNodeId === 2);
     const coordinates = new Map(merged.drawNodes.map((point) => [point.id, point.x]));
-    const override = merged.visualSectionPaths.find((path) => path.sectionId === retained.getId());
+    const override = merged.visualTrainrunSectionPaths.find(
+      (path) => path.trainrunSectionId === retained.getId(),
+    );
     expect(override.drawNodeIds.map((id) => coordinates.get(id))).toEqual([10, 20]);
     expect(merged.visualPath.drawNodeIds.map((id) => coordinates.get(id))).toEqual([20, 10, 30]);
   });
@@ -1491,9 +1548,9 @@ describe("TrainrunSection-View", () => {
             {id: "planned", x: source.getX() + 100, y: source.getY() + 150, keepWhenUnused: true},
           ],
           visualPath: {drawNodeIds: ["a", "b"]},
-          visualSectionPaths: [
-            {sectionId: 0, drawNodeIds: ["b", "a"]},
-            {sectionId: 3, drawNodeIds: []},
+          visualTrainrunSectionPaths: [
+            {trainrunSectionId: 0, drawNodeIds: ["b", "a"]},
+            {trainrunSectionId: 3, drawNodeIds: []},
           ],
         },
       ],
@@ -1517,14 +1574,20 @@ describe("TrainrunSection-View", () => {
     const newSection = trainrunSectionService
       .getAllTrainrunSectionsForTrainrun(0)
       .find((item) => item.getSourceNodeId() === node.getId());
-    expect(left.visualPath).toEqual({drawNodeIds: ["a"]});
-    expect(right.visualPath).toEqual({drawNodeIds: ["b"]});
-    expect(left.visualSectionPaths).toEqual([{sectionId: 0, drawNodeIds: ["b"]}]);
-    expect(right.visualSectionPaths).toEqual([{sectionId: newSection.getId(), drawNodeIds: ["a"]}]);
-    expect(direct.visualPath).toEqual({drawNodeIds: ["a", "b"]});
-    expect(direct.visualSectionPaths).toEqual([{sectionId: 3, drawNodeIds: []}]);
-    expect(left.drawNodes.map((point) => point.id)).toEqual(["a", "b", "planned"]);
-    expect(right.drawNodes.map((point) => point.id)).toEqual(["a", "b", "planned"]);
+    expect(left.visualElements.visualPath).toEqual({drawNodeIds: ["a"]});
+    expect(right.visualElements.visualPath).toEqual({drawNodeIds: ["b"]});
+    expect(left.visualElements.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: 0, drawNodeIds: ["b"]},
+    ]);
+    expect(right.visualElements.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: newSection.getId(), drawNodeIds: ["a"]},
+    ]);
+    expect(direct.visualElements.visualPath).toEqual({drawNodeIds: ["a", "b"]});
+    expect(direct.visualElements.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: 3, drawNodeIds: []},
+    ]);
+    expect(left.visualElements.drawNodes.map((point) => point.id)).toEqual(["a", "b"]);
+    expect(right.visualElements.drawNodes.map((point) => point.id)).toEqual(["a", "b"]);
     expect([left, right, direct].every((item) => item.keepWhenUnused)).toBeTrue();
     expect(new Set([left.resourceId, right.resourceId, direct.resourceId]).size).toBe(3);
     expect(trainrunSectionService.getTrainrunSectionFromId(3).getTargetNodeId()).toBe(1);
@@ -1554,9 +1617,9 @@ describe("TrainrunSection-View", () => {
             {id: "b", ...point(0.8)},
           ],
           visualPath: {drawNodeIds: ["a", "b"]},
-          visualSectionPaths: [
-            {sectionId: 0, drawNodeIds: ["b", "a"]},
-            {sectionId: 3, drawNodeIds: []},
+          visualTrainrunSectionPaths: [
+            {trainrunSectionId: 0, drawNodeIds: ["b", "a"]},
+            {trainrunSectionId: 3, drawNodeIds: []},
           ],
         },
       ],
@@ -1593,14 +1656,16 @@ describe("TrainrunSection-View", () => {
     const shared = segments.find(
       (item) => item.sourceNodeId === 0 && item.targetNodeId === second.getId(),
     );
-    expect(shared.visualSectionPaths).toEqual([
-      {sectionId: 0, drawNodeIds: ["b"]},
-      {sectionId: 3, drawNodeIds: []},
+    expect(shared.visualElements.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: 0, drawNodeIds: ["b"]},
+      {trainrunSectionId: 3, drawNodeIds: []},
     ]);
     const between = segments.find(
       (item) => item.sourceNodeId === first.getId() && item.targetNodeId === second.getId(),
     );
-    expect(between.visualSectionPaths).toEqual([{sectionId: middle.getId(), drawNodeIds: []}]);
+    expect(between.visualElements.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: middle.getId(), drawNodeIds: []},
+    ]);
     expect(segments.some((item) => item.sourceNodeId === 0 && item.targetNodeId === 1)).toBeFalse();
   });
 
@@ -1630,9 +1695,9 @@ describe("TrainrunSection-View", () => {
             {id: "d", ...point(0.8, -80)},
           ],
           visualPath: null,
-          visualSectionPaths: [
-            {sectionId: 0, drawNodeIds: ["a", "b"]},
-            {sectionId: 3, drawNodeIds: ["c", "d"]},
+          visualTrainrunSectionPaths: [
+            {trainrunSectionId: 0, drawNodeIds: ["a", "b"]},
+            {trainrunSectionId: 3, drawNodeIds: ["c", "d"]},
           ],
         },
       ],
@@ -1657,12 +1722,12 @@ describe("TrainrunSection-View", () => {
     ).toBeFalse();
     expect(
       segments.find((item) => item.sourceNodeId === 0 && item.targetNodeId === first.getId())
-        .visualSectionPaths,
-    ).toEqual([{sectionId: 0, drawNodeIds: ["a"]}]);
+        .visualElements.visualTrainrunSectionPaths,
+    ).toEqual([{trainrunSectionId: 0, drawNodeIds: ["a"]}]);
     expect(
       segments.find((item) => item.sourceNodeId === 0 && item.targetNodeId === second.getId())
-        .visualSectionPaths,
-    ).toEqual([{sectionId: 3, drawNodeIds: ["c"]}]);
+        .visualElements.visualTrainrunSectionPaths,
+    ).toEqual([{trainrunSectionId: 3, drawNodeIds: ["c"]}]);
   });
 
   it("rejects ambiguous insertions without changing topology or sections", () => {
@@ -1683,7 +1748,7 @@ describe("TrainrunSection-View", () => {
           ...segment,
           drawNodes: [{id: "middle", ...midpoint}],
           visualPath: {drawNodeIds: ["middle"]},
-          visualSectionPaths: [],
+          visualTrainrunSectionPaths: [],
         },
       ],
     });
@@ -1755,7 +1820,7 @@ describe("TrainrunSection-View", () => {
           ...segment,
           drawNodes: [{id: "middle", ...position}],
           visualPath: {drawNodeIds: ["middle"]},
-          visualSectionPaths: [],
+          visualTrainrunSectionPaths: [],
         },
       ],
     });
@@ -1800,7 +1865,7 @@ describe("TrainrunSection-View", () => {
             {id: "b", ...point(0.8)},
           ],
           visualPath: null,
-          visualSectionPaths: [{sectionId: 6, drawNodeIds: ["b", "a"]}],
+          visualTrainrunSectionPaths: [{trainrunSectionId: 6, drawNodeIds: ["b", "a"]}],
         },
       ],
     });
@@ -1820,8 +1885,12 @@ describe("TrainrunSection-View", () => {
     const right = segments.find(
       (item) => item.sourceNodeId === 4 && item.targetNodeId === node.getId(),
     );
-    expect(left.visualSectionPaths).toEqual([{sectionId: newSection.getId(), drawNodeIds: ["b"]}]);
-    expect(right.visualSectionPaths).toEqual([{sectionId: 6, drawNodeIds: ["a"]}]);
+    expect(left.visualElements.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: newSection.getId(), drawNodeIds: ["b"]},
+    ]);
+    expect(right.visualElements.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: 6, drawNodeIds: ["a"]},
+    ]);
     expect(section.getTargetNodeId()).toBe(node.getId());
   });
 
@@ -1837,7 +1906,7 @@ describe("TrainrunSection-View", () => {
           ...segment,
           drawNodes: [],
           visualPath: null,
-          visualSectionPaths: [{sectionId: 0, drawNodeIds: []}],
+          visualTrainrunSectionPaths: [{trainrunSectionId: 0, drawNodeIds: []}],
         },
       ],
     });
@@ -1868,7 +1937,10 @@ describe("TrainrunSection-View", () => {
     const left = segments.find(
       (item) => item.sourceNodeId === 0 && item.targetNodeId === node.getId(),
     );
-    expect(left.visualSectionPaths).toContain({sectionId: 0, drawNodeIds: []});
+    expect(left.visualElements.visualTrainrunSectionPaths).toContain({
+      trainrunSectionId: 0,
+      drawNodeIds: [],
+    });
   });
 
   it("splits multiple nodes on the same corridor in path order and remaps every new section", () => {
@@ -3236,7 +3308,7 @@ describe("TrainrunSection-View", () => {
     delete legacy.manual;
     delete legacy.keepWhenUnused;
     delete legacy.visualPath;
-    delete legacy.visualSectionPaths;
+    delete legacy.visualTrainrunSectionPaths;
     legacy.drawNodes = legacy.drawNodes.map(
       ({x, y, trainrunSectionIds, shared, retainWhenEmpty}) => ({
         x,
@@ -4444,7 +4516,7 @@ describe("TrainrunSection-View", () => {
     svg.remove();
   });
 
-  it("preserves corridor-created points and removes line-created points after their last train", () => {
+  it("removes unreferenced points regardless of their origin", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const section = trainrunSectionService.getTrainrunSectionFromId(1);
     const view = editorView.corridorView;
@@ -4486,9 +4558,8 @@ describe("TrainrunSection-View", () => {
     view.endSectionDrawNodeDrag(new Vec2D(900, 600));
     view.beginSectionDrawNodeDrag(reloadedSection, restoredTransient.copy(), restoredTransient);
     view.endSectionDrawNodeDrag(new Vec2D(900, 600));
-    expect(restored.points).toContain(restoredPersistent);
+    expect(restored.points).not.toContain(restoredPersistent);
     expect(restored.points).not.toContain(restoredTransient);
-    expect(view["getDrawNodeMembership"](restoredPersistent).trainrunSectionIds).toEqual([]);
   });
 
   it("uses shared DrawNodes in reverse order for a section travelling in the opposite direction", () => {

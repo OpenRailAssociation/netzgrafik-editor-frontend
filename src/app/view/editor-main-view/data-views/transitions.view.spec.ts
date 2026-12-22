@@ -248,7 +248,7 @@ describe("Transitions-View", () => {
     const topology = dataService.getTopologyData();
     topology.corridorSegments[0].drawNodes = [{id: "p", x: 100, y: 32}];
     topology.corridorSegments[0].visualPath = {drawNodeIds: ["p"]};
-    topology.corridorSegments[0].visualSectionPaths = [];
+    topology.corridorSegments[0].visualTrainrunSectionPaths = [];
     dataService.setTopologyData(topology);
     editorView.corridorView.prepareRouting(trainrunSectionService.getTrainrunSections());
     const movedPort = editorView.corridorView.getRoutingPort(node, port1);
@@ -310,17 +310,19 @@ describe("Transitions-View", () => {
 
   it("uses a single existing corridor for multiple train sections on JSON load", () => {
     const netzgrafik = NetzgrafikUnitTesting.getUnitTestNetzgrafik();
-    netzgrafik.topology = {
-      corridorSegments: [
-        {
-          sourceNodeId: 0,
-          targetNodeId: 1,
-          sourcePosition: {x: 32, y: 32},
-          targetPosition: {x: 320, y: 32},
-          drawNodes: [{x: 350, y: 300}],
-        },
-      ],
-    };
+    netzgrafik.topology = JSON.parse(
+      JSON.stringify({
+        corridorSegments: [
+          {
+            sourceNodeId: 0,
+            targetNodeId: 1,
+            sourcePosition: {x: 32, y: 32},
+            targetPosition: {x: 320, y: 32},
+            drawNodes: [{x: 350, y: 300}],
+          },
+        ],
+      }),
+    );
     dataService.loadNetzgrafikDto(netzgrafik);
 
     editorView.corridorView.prepareRouting(trainrunSectionService.getTrainrunSections());

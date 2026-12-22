@@ -17,13 +17,28 @@ import {UiInteractionService} from "../ui/ui.interaction.service";
 import {LoadPerlenketteService} from "../../perlenkette/service/load-perlenkette.service";
 import {NetzgrafikUnitTesting} from "../../../integration-testing/netzgrafik.unit.testing";
 import {EditorMode} from "../../view/editor-menu/editor-mode";
-import {CorridorPathDto, CorridorSegmentDto} from "../../data-structures/business.data.structures";
+import {
+  CorridorDrawNodeDto,
+  CorridorPathDto,
+  CorridorSegmentDto,
+} from "../../data-structures/business.data.structures";
 
-const asLegacy = (segment: CorridorSegmentDto) => {
-  delete segment.visualPath;
-  delete segment.visualSectionPaths;
+const asLegacy = (
+  segment: CorridorSegmentDto | CorridorPathDto,
+  points?: CorridorDrawNodeDto[],
+) => {
+  if ("visualElements" in segment) {
+    const drawNodes = points ?? segment.visualElements.drawNodes;
+    Object.assign(segment, {drawNodes});
+    Reflect.deleteProperty(segment, "visualElements");
+  } else {
+    if (points) segment.drawNodes = points;
+  }
+  Reflect.deleteProperty(segment, "visualPath");
+  Reflect.deleteProperty(segment, "visualTrainrunSectionPaths");
   delete segment.keepWhenUnused;
-  segment.drawNodes.forEach((point) => {
+  const drawNodes = "drawNodes" in segment ? segment.drawNodes : points;
+  drawNodes?.forEach((point) => {
     delete point.id;
     delete point.keepWhenUnused;
   });
@@ -141,7 +156,7 @@ describe("CopyService", () => {
         {
           ...segment,
           visualPath: undefined,
-          visualSectionPaths: undefined,
+          visualTrainrunSectionPaths: undefined,
           trainrunSectionIds: [100, 101],
           drawNodes: [
             {x: 1, y: 1},
@@ -154,7 +169,7 @@ describe("CopyService", () => {
     const drawNodes = () => dataService.getTopologyData().corridorSegments[0].drawNodes;
     expect(drawNodes().map((node) => node.trainrunSectionIds)).toEqual([[100, 101], [100], [100]]);
     expect(drawNodes()[1]).toEqual(
-      jasmine.objectContaining({shared: false, retainWhenEmpty: true}),
+      jasmine.objectContaining({shared: false, retainWhenEmpty: false}),
     );
 
     sections.and.returnValue([section(100), section(101), section(102)]);
@@ -167,10 +182,10 @@ describe("CopyService", () => {
 
     sections.and.returnValue([section(101)]);
     dataService.setTopologyData(dataService.getTopologyData());
-    expect(drawNodes().map((node) => node.trainrunSectionIds)).toEqual([[101], []]);
+    expect(drawNodes().map((node) => node.trainrunSectionIds)).toEqual([[101]]);
     sections.and.returnValue([]);
     dataService.setTopologyData(dataService.getTopologyData());
-    expect(drawNodes().map((node) => node.trainrunSectionIds)).toEqual([[], []]);
+    expect(drawNodes().map((node) => node.trainrunSectionIds)).toEqual([[]]);
   });
 
   it("preserves excluded legacy sections by converting the point to explicit membership on load", () => {
@@ -184,10 +199,9 @@ describe("CopyService", () => {
       (item) =>
         item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
     );
-    savedSegment.drawNodes = [
+    asLegacy(savedSegment, [
       {x: 10, y: 20, shared: true, trainrunSectionIds: [segment.trainrunSectionIds[0]]},
-    ];
-    asLegacy(savedSegment);
+    ]);
 
     dataService.loadNetzgrafikDto(dto);
     const loaded = dataService
@@ -201,7 +215,7 @@ describe("CopyService", () => {
         x: 10,
         y: 20,
         shared: false,
-        retainWhenEmpty: true,
+        retainWhenEmpty: false,
         trainrunSectionIds: [segment.trainrunSectionIds[0]],
       }),
     );
@@ -219,7 +233,7 @@ describe("CopyService", () => {
         {
           ...segment,
           visualPath: undefined,
-          visualSectionPaths: undefined,
+          visualTrainrunSectionPaths: undefined,
           drawNodes: [
             {x: 1, y: 1, trainrunSectionIds: [included]},
             {x: 2, y: 2, trainrunSectionIds: [excluded], shared: false},
@@ -238,11 +252,13 @@ describe("CopyService", () => {
         candidate.sourceNodeId === segment.sourceNodeId &&
         candidate.targetNodeId === segment.targetNodeId,
     );
-    expect(copiedSegment.drawNodes.map(({x, y}) => ({x, y}))).toEqual([
+    expect(copiedSegment.visualElements.drawNodes.map(({x, y}) => ({x, y}))).toEqual([
       {x: 1, y: 1},
       {x: 3, y: 3},
     ]);
-    expect(copiedSegment.visualSectionPaths.map((path) => path.sectionId)).toEqual([included]);
+    expect(
+      copiedSegment.visualElements.visualTrainrunSectionPaths.map((path) => path.trainrunSectionId),
+    ).toEqual([included]);
     dataService.setTopologyData({corridorSegments: []});
     let remapped = new Map<number, number>();
     const create =
@@ -271,8 +287,7 @@ describe("CopyService", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const copied = copyService.copyCurrentVisibleNetzgrafik();
     const segment = copied.topology.corridorSegments[0];
-    segment.drawNodes = [{x: 1, y: 1, trainrunSectionIds: [999999]}];
-    asLegacy(segment);
+    asLegacy(segment, [{x: 1, y: 1, trainrunSectionIds: [999999]}]);
     const before = dataService.getNetzgrafikDto();
     expect(() => dataService.insertCopyNetzgrafikDto(copied)).toThrowError(
       "Cannot map imported trainrun section 999999",
@@ -284,8 +299,7 @@ describe("CopyService", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const before = structuredClone(dataService.getNetzgrafikDto());
     const copied = copyService.copyCurrentVisibleNetzgrafik();
-    copied.topology.corridorSegments[0].drawNodes = [{x: 1, y: 1, trainrunSectionIds: [999999]}];
-    asLegacy(copied.topology.corridorSegments[0]);
+    asLegacy(copied.topology.corridorSegments[0], [{x: 1, y: 1, trainrunSectionIds: [999999]}]);
     spyOn(copyService, "loadCopiedDataFromLocalStorage").and.returnValue(copied);
     const report = spyOn(logService, "error");
 
@@ -299,8 +313,7 @@ describe("CopyService", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const before = structuredClone(dataService.getNetzgrafikDto());
     const invalid = structuredClone(before);
-    invalid.topology.corridorSegments[0].drawNodes = [{x: 1, y: 1, trainrunSectionIds: [999999]}];
-    asLegacy(invalid.topology.corridorSegments[0]);
+    asLegacy(invalid.topology.corridorSegments[0], [{x: 1, y: 1, trainrunSectionIds: [999999]}]);
 
     expect(() => dataService.loadNetzgrafikDto(invalid)).toThrowError(
       "Cannot map imported trainrun section 999999",
@@ -326,8 +339,7 @@ describe("CopyService", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const dto = dataService.getNetzgrafikDto();
     const segment = dto.topology.corridorSegments[0];
-    segment.drawNodes = [{x: 10, y: 20}];
-    asLegacy(segment);
+    asLegacy(segment, [{x: 10, y: 20}]);
     dataService.loadNetzgrafikDto(dto);
     const loaded = dataService.getNetzgrafikDto().topology.corridorSegments[0];
     const sectionIds = dataService
@@ -337,7 +349,7 @@ describe("CopyService", () => {
           candidate.sourceNodeId === segment.sourceNodeId &&
           candidate.targetNodeId === segment.targetNodeId,
       ).trainrunSectionIds;
-    expect(loaded.drawNodes).toEqual([{id: "p0", x: 10, y: 20, keepWhenUnused: true}]);
+    expect(loaded.visualElements.drawNodes).toEqual([{id: "p0", x: 10, y: 20}]);
     expect(
       dataService.getTopologyData().corridorSegments[0].drawNodes[0].trainrunSectionIds,
     ).toEqual(sectionIds);
@@ -356,8 +368,7 @@ describe("CopyService", () => {
             section.targetNodeId === segment.sourceNodeId)
         ),
     );
-    segment.drawNodes = [{x: 1, y: 1, trainrunSectionIds: [other.id]}];
-    asLegacy(segment);
+    asLegacy(segment, [{x: 1, y: 1, trainrunSectionIds: [other.id]}]);
     expect(() => dataService.insertCopyNetzgrafikDto(copied)).toThrowError(
       `Imported trainrun section ${other.id} is not on its corridor`,
     );
@@ -374,8 +385,7 @@ describe("CopyService", () => {
         (section.sourceNodeId === imported.targetNodeId &&
           section.targetNodeId === imported.sourceNodeId),
     ).id;
-    imported.drawNodes = [{x: 10, y: 20, trainrunSectionIds: [sectionId], shared: false}];
-    asLegacy(imported);
+    asLegacy(imported, [{x: 10, y: 20, trainrunSectionIds: [sectionId], shared: false}]);
     dataService.setTopologyData({
       corridorSegments: dataService
         .getTopologyData()
@@ -404,8 +414,7 @@ describe("CopyService", () => {
         (item.sourceNodeId === imported.targetNodeId &&
           item.targetNodeId === imported.sourceNodeId),
     );
-    imported.drawNodes = [{x: 10, y: 20, trainrunSectionIds: [section.id], shared: false}];
-    asLegacy(imported);
+    asLegacy(imported, [{x: 10, y: 20, trainrunSectionIds: [section.id], shared: false}]);
     dto.nodes.forEach((node) => (node.id += 1000));
     dto.trainrunSections.forEach((item) => {
       item.sourceNodeId += 1000;
@@ -435,7 +444,7 @@ describe("CopyService", () => {
     expect(dataService.getNetzgrafikDto().topology).toEqual(before.topology);
   });
 
-  it("round-trips ordered paths, empty overrides, retained points and stable IDs", () => {
+  it("round-trips ordered paths, empty overrides and stable IDs while pruning unused points", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const segment = dataService
       .getTopologyData()
@@ -451,9 +460,9 @@ describe("CopyService", () => {
             {id: "planned", x: 30, y: 3, keepWhenUnused: true},
           ],
           visualPath: {drawNodeIds: ["a", "b"]},
-          visualSectionPaths: [
-            {sectionId: first, drawNodeIds: ["b", "a"]},
-            {sectionId: second, drawNodeIds: []},
+          visualTrainrunSectionPaths: [
+            {trainrunSectionId: first, drawNodeIds: ["b", "a"]},
+            {trainrunSectionId: second, drawNodeIds: []},
           ],
         },
       ],
@@ -463,13 +472,123 @@ describe("CopyService", () => {
       (item) =>
         item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
     );
-    expect(saved.visualSectionPaths).toEqual([
-      {sectionId: first, drawNodeIds: ["b", "a"]},
-      {sectionId: second, drawNodeIds: []},
+    expect(saved.visualElements.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: first, drawNodeIds: ["b", "a"]},
+      {trainrunSectionId: second, drawNodeIds: []},
     ]);
-    expect(saved.drawNodes.map((point) => point.id)).toEqual(["a", "b", "planned"]);
+    expect(saved.visualElements.drawNodes.map((point) => point.id)).toEqual(["a", "b"]);
     dataService.loadNetzgrafikDto(structuredClone(before));
     expect(dataService.getNetzgrafikDto().topology).toEqual(before.topology);
+  });
+
+  it("keeps a planned common path but removes section overrides and unused points when trains leave", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const segment = dataService.getTopologyData().corridorSegments[0];
+    const sections = trainrunSectionService.getTrainrunSections();
+    const sectionIds = segment.trainrunSectionIds;
+    dataService.setTopologyData({
+      corridorSegments: [
+        {
+          ...segment,
+          keepWhenUnused: true,
+          drawNodes: [
+            {id: "common", x: 10, y: 1},
+            {id: "individual", x: 20, y: 2},
+            {id: "unused", x: 30, y: 3, keepWhenUnused: true},
+          ],
+          visualPath: {drawNodeIds: ["common"]},
+          visualTrainrunSectionPaths: [
+            {trainrunSectionId: sectionIds[0], drawNodeIds: ["individual"]},
+          ],
+        },
+      ],
+    });
+    spyOn(trainrunSectionService, "getTrainrunSections").and.returnValue(
+      sections.filter((section) => !sectionIds.includes(section.getId())),
+    );
+
+    const saved = dataService
+      .getNetzgrafikDto()
+      .topology.corridorSegments.find(
+        (item) =>
+          item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
+      );
+    expect(saved.keepWhenUnused).toBeTrue();
+    expect(saved.visualElements).toEqual({
+      drawNodes: [{id: "common", x: 10, y: 1}],
+      visualPath: {drawNodeIds: ["common"]},
+      visualTrainrunSectionPaths: [],
+    });
+  });
+
+  it("migrates the previous visual path field names on load", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const segment = dataService.getTopologyData().corridorSegments[0];
+    const sectionId = segment.trainrunSectionIds[0];
+    const dto = structuredClone(dataService.getNetzgrafikDto());
+    const saved = dto.topology.corridorSegments.find(
+      (item) =>
+        item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
+    );
+    saved.visualElements.drawNodes = [{id: "p", x: 10, y: 20}];
+    saved.visualElements.visualPath = null;
+    const index = dto.topology.corridorSegments.indexOf(saved);
+    dto.topology.corridorSegments[index] = JSON.parse(
+      JSON.stringify({
+        ...saved,
+        ...saved.visualElements,
+        visualElements: undefined,
+        visualTrainrunSectionPaths: undefined,
+        visualSectionPaths: [{sectionId, drawNodeIds: ["p"]}],
+      }),
+    );
+
+    dataService.loadNetzgrafikDto(dto);
+
+    const result = dataService
+      .getNetzgrafikDto()
+      .topology.corridorSegments.find(
+        (item) =>
+          item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
+      );
+    expect(result.visualElements.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: sectionId, drawNodeIds: ["p"]},
+    ]);
+    expect("visualSectionPaths" in result).toBeFalse();
+  });
+
+  it("rejects mixed flat and nested visual fields without changing the network", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const before = structuredClone(dataService.getNetzgrafikDto());
+    const dto = structuredClone(before);
+    dto.topology.corridorSegments[0] = JSON.parse(
+      JSON.stringify({...dto.topology.corridorSegments[0], visualSectionPaths: []}),
+    );
+
+    expect(() => dataService.loadNetzgrafikDto(dto)).toThrowError(
+      "Conflicting visual corridor fields",
+    );
+    expect(dataService.getNetzgrafikDto()).toEqual(before);
+  });
+
+  it("rejects conflicting old and new visual path section IDs without changing the network", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const before = structuredClone(dataService.getNetzgrafikDto());
+    const dto = structuredClone(before);
+    const segment = dto.topology.corridorSegments[0];
+    const sectionId = before.trainrunSections.find(
+      (section) =>
+        [section.sourceNodeId, section.targetNodeId].includes(segment.sourceNodeId) &&
+        [section.sourceNodeId, section.targetNodeId].includes(segment.targetNodeId),
+    ).id;
+    segment.visualElements.visualTrainrunSectionPaths = JSON.parse(
+      JSON.stringify([{sectionId, trainrunSectionId: sectionId + 1000, drawNodeIds: []}]),
+    );
+
+    expect(() => dataService.loadNetzgrafikDto(dto)).toThrowError(
+      "Conflicting visual path section IDs",
+    );
+    expect(dataService.getNetzgrafikDto()).toEqual(before);
   });
 
   it("migrates legacy point edits on an empty automatic segment and retains manual edits", () => {
@@ -497,7 +616,7 @@ describe("CopyService", () => {
         {
           ...segment,
           visualPath: undefined,
-          visualSectionPaths: undefined,
+          visualTrainrunSectionPaths: undefined,
           drawNodes: [{x: 25, y: 30, trainrunSectionIds: [segment.trainrunSectionIds[0]]}],
         },
       ],
@@ -509,19 +628,20 @@ describe("CopyService", () => {
         (item) =>
           item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
       );
-    expect(saved.drawNodes).toEqual([jasmine.objectContaining({id: "p0", x: 25, y: 30})]);
-    expect(saved.visualPath).toBeDefined();
-    expect(saved.visualSectionPaths).toBeDefined();
+    expect(saved.visualElements.drawNodes).toEqual([
+      jasmine.objectContaining({id: "p0", x: 25, y: 30}),
+    ]);
+    expect(saved.visualElements.visualPath).toBeDefined();
+    expect(saved.visualElements.visualTrainrunSectionPaths).toBeDefined();
   });
 
-  it("preserves an already-unused private legacy point during migration", () => {
+  it("removes an already-unused private legacy point during migration", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const dto = structuredClone(dataService.getNetzgrafikDto());
     const segment = dto.topology.corridorSegments[0];
-    asLegacy(segment);
-    segment.drawNodes = [
+    asLegacy(segment, [
       {x: 25, y: 30, shared: false, retainWhenEmpty: false, trainrunSectionIds: []},
-    ];
+    ]);
     dataService.loadNetzgrafikDto(dto);
     const saved = dataService
       .getNetzgrafikDto()
@@ -529,8 +649,8 @@ describe("CopyService", () => {
         (item) =>
           item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
       );
-    expect(saved.drawNodes).toEqual([{id: "p0", x: 25, y: 30, keepWhenUnused: true}]);
-    expect(saved.visualPath).toBeNull();
+    expect(saved.visualElements.drawNodes).toEqual([]);
+    expect(saved.visualElements.visualPath).toBeNull();
   });
 
   it("copies reversed ordered paths into an existing segment without changing its sections", () => {
@@ -548,9 +668,9 @@ describe("CopyService", () => {
             {id: "p1", x: 20, y: 2},
           ],
           visualPath: {drawNodeIds: ["p0", "p1"]},
-          visualSectionPaths: [
-            {sectionId: selected, drawNodeIds: ["p1", "p0"]},
-            {sectionId: unselected, drawNodeIds: []},
+          visualTrainrunSectionPaths: [
+            {trainrunSectionId: selected, drawNodeIds: ["p1", "p0"]},
+            {trainrunSectionId: unselected, drawNodeIds: []},
           ],
         },
       ],
@@ -563,11 +683,13 @@ describe("CopyService", () => {
       (item) =>
         item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
     );
-    expect(source.visualSectionPaths).toEqual([{sectionId: selected, drawNodeIds: ["p1", "p0"]}]);
+    expect(source.visualElements.visualTrainrunSectionPaths).toEqual([
+      {trainrunSectionId: selected, drawNodeIds: ["p1", "p0"]},
+    ]);
     [source.sourceNodeId, source.targetNodeId] = [source.targetNodeId, source.sourceNodeId];
-    source.drawNodes.reverse();
-    source.visualPath.drawNodeIds.reverse();
-    source.visualSectionPaths.forEach((path) => path.drawNodeIds.reverse());
+    source.visualElements.drawNodes.reverse();
+    source.visualElements.visualPath.drawNodeIds.reverse();
+    source.visualElements.visualTrainrunSectionPaths.forEach((path) => path.drawNodeIds.reverse());
 
     const current = dataService
       .getTopologyData()
@@ -581,7 +703,7 @@ describe("CopyService", () => {
           ...current,
           drawNodes: [{id: "p0", x: 99, y: 99}],
           visualPath: {drawNodeIds: ["p0"]},
-          visualSectionPaths: [{sectionId: unselected, drawNodeIds: []}],
+          visualTrainrunSectionPaths: [{trainrunSectionId: unselected, drawNodeIds: []}],
         },
       ],
     });
@@ -598,14 +720,15 @@ describe("CopyService", () => {
         (item) =>
           item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
       );
-    const route = result.visualSectionPaths.find(
-      (path) => path.sectionId === sectionMap.get(selected),
+    const route = result.visualTrainrunSectionPaths.find(
+      (path) => path.trainrunSectionId === sectionMap.get(selected),
     );
     const points = new Map(result.drawNodes.map((point) => [point.id, point]));
     expect(route.drawNodeIds.map((id) => points.get(id).x)).toEqual([20, 10]);
     expect(new Set(result.drawNodes.map((point) => point.id)).size).toBe(result.drawNodes.length);
     expect(
-      result.visualSectionPaths.find((path) => path.sectionId === unselected).drawNodeIds,
+      result.visualTrainrunSectionPaths.find((path) => path.trainrunSectionId === unselected)
+        .drawNodeIds,
     ).toEqual([]);
     expect(result.visualPath.drawNodeIds).toEqual(["p0"]);
   });
@@ -614,7 +737,7 @@ describe("CopyService", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const before = structuredClone(dataService.getNetzgrafikDto());
     const invalid = structuredClone(before);
-    invalid.topology.corridorSegments[0].visualPath = {drawNodeIds: ["missing"]};
+    invalid.topology.corridorSegments[0].visualElements.visualPath = {drawNodeIds: ["missing"]};
     expect(() => dataService.insertCopyNetzgrafikDto(invalid)).toThrowError(/Unknown DrawNode ID/);
     expect(dataService.getNetzgrafikDto()).toEqual(before);
   });
@@ -623,7 +746,7 @@ describe("CopyService", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const before = structuredClone(dataService.getNetzgrafikDto());
     const invalid = structuredClone(before);
-    delete invalid.topology.corridorSegments[0].visualPath;
+    delete invalid.topology.corridorSegments[0].visualElements.visualPath;
     expect(() => dataService.loadNetzgrafikDto(invalid)).toThrowError(
       /Visual corridor fields require visualPath/,
     );
@@ -635,8 +758,8 @@ describe("CopyService", () => {
     const before = structuredClone(dataService.getNetzgrafikDto());
     const invalid = structuredClone(before);
     const segment = invalid.topology.corridorSegments[0];
-    segment.drawNodes = [{id: "p", x: 1, y: 2}];
-    segment.visualPath = {drawNodeIds: ["p", "p"]};
+    segment.visualElements.drawNodes = [{id: "p", x: 1, y: 2}];
+    segment.visualElements.visualPath = {drawNodeIds: ["p", "p"]};
     expect(() => dataService.mergeNetzgrafikDto(invalid)).toThrowError(/Repeated DrawNode ID/);
     expect(dataService.getNetzgrafikDto()).toEqual(before);
   });
@@ -662,7 +785,7 @@ describe("CopyService", () => {
             {id: "b", x: 20, y: 2},
           ],
           visualPath: {drawNodeIds: ["a", "b"]},
-          visualSectionPaths: [],
+          visualTrainrunSectionPaths: [],
         },
       ],
     });
@@ -672,8 +795,8 @@ describe("CopyService", () => {
       (item) =>
         item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
     );
-    changed.visualSectionPaths = [
-      {sectionId: segment.trainrunSectionIds[0], drawNodeIds: ["b", "a"]},
+    changed.visualElements.visualTrainrunSectionPaths = [
+      {trainrunSectionId: segment.trainrunSectionIds[0], drawNodeIds: ["b", "a"]},
     ];
     expect(() => dataService.mergeNetzgrafikDto(incoming)).toThrowError(/conflicting geometry/);
     expect(dataService.getNetzgrafikDto()).toEqual(before);
@@ -683,8 +806,8 @@ describe("CopyService", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const before = structuredClone(dataService.getNetzgrafikDto());
     const invalid = structuredClone(before);
-    const segment = invalid.topology.corridorSegments[0] as CorridorPathDto;
-    segment.pathPoints = [{nodeId: segment.sourceNodeId, position: {x: 1, y: 1}}];
+    const segment = invalid.topology.corridorSegments[0];
+    Object.assign(segment, {pathPoints: [{nodeId: segment.sourceNodeId, position: {x: 1, y: 1}}]});
     expect(() => dataService.loadNetzgrafikDto(structuredClone(invalid))).toThrowError(
       /require direct segments/,
     );
@@ -838,7 +961,9 @@ describe("CopyService", () => {
         sourceNodeId: segment.sourceNodeId,
         targetNodeId: segment.targetNodeId,
         keepWhenUnused: true,
-        drawNodes: [jasmine.objectContaining({x: 1400, y: 1000})],
+        visualElements: jasmine.objectContaining({
+          drawNodes: [jasmine.objectContaining({x: 1400, y: 1000})],
+        }),
       }),
     ]);
     dataService.loadNetzgrafikDto(copied);
@@ -884,12 +1009,9 @@ describe("CopyService", () => {
       jasmine.objectContaining({
         sourceNodeId: 0,
         targetNodeId: 1,
-        drawNodes: [
-          jasmine.objectContaining({
-            x: 50,
-            y: 50,
-          }),
-        ],
+        visualElements: jasmine.objectContaining({
+          drawNodes: [jasmine.objectContaining({x: 50, y: 50})],
+        }),
       }),
     ]);
   });
@@ -915,7 +1037,9 @@ describe("CopyService", () => {
         sourceNodeId: 0,
         targetNodeId: 1,
         keepWhenUnused: true,
-        drawNodes: [jasmine.objectContaining({x: 50, y: 20})],
+        visualElements: jasmine.objectContaining({
+          drawNodes: [jasmine.objectContaining({x: 50, y: 20})],
+        }),
       }),
     );
 
@@ -971,7 +1095,11 @@ describe("CopyService", () => {
     );
     expect(dataService.getNetzgrafikDto()).toEqual(before);
     const invalid = structuredClone(before);
-    invalid.topology.corridorSegments.push(reversed);
+    invalid.topology.corridorSegments.push({
+      ...invalid.topology.corridorSegments[0],
+      sourceNodeId: segment.targetNodeId,
+      targetNodeId: segment.sourceNodeId,
+    });
     expect(() => dataService.loadNetzgrafikDto(invalid)).toThrowError(
       `Duplicate corridor segment ${key}`,
     );
@@ -1040,7 +1168,7 @@ describe("CopyService", () => {
             x: 150,
             y: 100,
             shared: false,
-            retainWhenEmpty: true,
+            retainWhenEmpty: false,
             trainrunSectionIds: first.trainrunSectionIds.filter(
               (id) => !originalSections.get("0:1").includes(id),
             ),

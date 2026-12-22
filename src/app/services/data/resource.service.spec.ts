@@ -134,7 +134,7 @@ describe("ResourceService", () => {
       expect(dto.resources.find((resource) => resource.id === segment.resourceId)?.trackCount).toBe(
         2,
       );
-      expect(segment.trainrunSectionIds).toBeUndefined();
+      expect("trainrunSectionIds" in segment).toBeFalse();
     });
     dataService.loadNetzgrafikDto(dto);
     dataService.getTopologyData().corridorSegments.forEach((segment) => {
@@ -275,8 +275,8 @@ describe("ResourceService", () => {
     const migrated = dataService.getNetzgrafikDto();
     const segments = migrated.topology.corridorSegments;
     expect(segments.length).toBe(2);
-    expect(segments[0].drawNodes).toEqual([
-      jasmine.objectContaining({id: "p0", x: 50, y: 20, keepWhenUnused: true}),
+    expect(segments[0].visualElements.drawNodes).toEqual([
+      jasmine.objectContaining({id: "p0", x: 50, y: 20}),
     ]);
     expect(new Set(segments.map((segment) => segment.resourceId)).size).toBe(2);
     expect(

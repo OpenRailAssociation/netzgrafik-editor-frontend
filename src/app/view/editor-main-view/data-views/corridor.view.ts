@@ -4,7 +4,7 @@ import {
   CorridorPathPointDto,
   CorridorSegmentTopologyDto,
   CorridorVisualPathDto,
-  CorridorVisualSectionPathDto,
+  CorridorVisualTrainrunSectionPathDto,
   TrackCount,
 } from "../../../data-structures/business.data.structures";
 import {Node} from "../../../models/node.model";
@@ -71,7 +71,10 @@ interface Corridor extends CorridorPathDto {
   sections: TrainrunSection[];
   visualPaths?: Map<
     string,
-    {visualPath: CorridorVisualPathDto | null; visualSectionPaths: CorridorVisualSectionPathDto[]}
+    {
+      visualPath: CorridorVisualPathDto | null;
+      visualTrainrunSectionPaths: CorridorVisualTrainrunSectionPathDto[];
+    }
   >;
 }
 
@@ -1061,8 +1064,8 @@ export class CorridorView {
       throw new Error(`Missing DrawNode ID for ${key}`);
     }
     const visualSections = sections.map((entry) => {
-      const individual = visualPaths?.visualSectionPaths.find(
-        (path) => path.sectionId === entry.section.getId(),
+      const individual = visualPaths?.visualTrainrunSectionPaths.find(
+        (path) => path.trainrunSectionId === entry.section.getId(),
       );
       const ids = individual?.drawNodeIds ?? visualPaths?.visualPath?.drawNodeIds ?? [];
       if (visualPaths && !ids.includes(convertedId)) {
@@ -1165,12 +1168,6 @@ export class CorridorView {
           return position < 0 ? null : ([ids.slice(0, position), ids.slice(position + 1)] as const);
         };
         const defaultParts = visualPaths.visualPath && split(visualPaths.visualPath.drawNodeIds);
-        const physical = new Map(
-          splitGeometry.map((part) => [
-            this.corridorKey(part.sourceNodeId, part.targetNodeId),
-            new Set(part.drawNodes.map((point) => point.id)),
-          ]),
-        );
         const configureSide = (from: number, to: number, side: 0 | 1) => {
           const key = this.corridorKey(from, to);
           const item = topology.corridorSegments.find(
@@ -1194,20 +1191,17 @@ export class CorridorView {
             ) {
               return [];
             }
-            return [{sectionId, drawNodeIds: ids}];
+            return [{trainrunSectionId: sectionId, drawNodeIds: ids}];
           });
           const referenced = new Set([
             ...defaultIds,
             ...overrides.flatMap((path) => path.drawNodeIds),
           ]);
           item.drawNodes = originalDrawNodes.filter(
-            (point) =>
-              point.id !== convertedId &&
-              (referenced.has(point.id) ||
-                (point.keepWhenUnused && physical.get(key)?.has(point.id))),
+            (point) => point.id !== convertedId && referenced.has(point.id),
           );
           item.visualPath = defaultParts ? {drawNodeIds: defaultIds} : null;
-          item.visualSectionPaths = overrides;
+          item.visualTrainrunSectionPaths = overrides;
         };
         configureSide(firstNodeId, node.getId(), 0);
         configureSide(node.getId(), lastNodeId, 1);
@@ -1220,8 +1214,8 @@ export class CorridorView {
           original.visualPath = visualPaths.visualPath && {
             drawNodeIds: visualPaths.visualPath.drawNodeIds.filter((id) => id !== convertedId),
           };
-          original.visualSectionPaths = visualPaths.visualSectionPaths
-            .filter((path) => !movedIds.has(path.sectionId))
+          original.visualTrainrunSectionPaths = visualPaths.visualTrainrunSectionPaths
+            .filter((path) => !movedIds.has(path.trainrunSectionId))
             .map((path) => ({...path, drawNodeIds: [...path.drawNodeIds]}));
         }
       }
@@ -1325,7 +1319,7 @@ export class CorridorView {
           ? defaultParts.slice(Math.min(fromIndex, toIndex), Math.max(fromIndex, toIndex)).flat()
           : [];
         const defaultIds = orient(fromIndex < toIndex ? forwardDefault : forwardDefault.reverse());
-        const visualSectionPaths = splitRoutes.flatMap((route) => {
+        const visualTrainrunSectionPaths = splitRoutes.flatMap((route) => {
           const routeNodes = [
             segment.sourceNodeId,
             ...route.ordered.map((item) => item.node.getId()),
@@ -1347,11 +1341,11 @@ export class CorridorView {
           ) {
             return [];
           }
-          return [{sectionId: route.sectionIds[routeIndex], drawNodeIds: ids}];
+          return [{trainrunSectionId: route.sectionIds[routeIndex], drawNodeIds: ids}];
         });
         const referenced = new Set([
           ...defaultIds,
-          ...visualSectionPaths.flatMap((path) => path.drawNodeIds),
+          ...visualTrainrunSectionPaths.flatMap((path) => path.drawNodeIds),
         ]);
         return {
           sourceNodeId: Math.min(from, to),
@@ -1365,9 +1359,9 @@ export class CorridorView {
           resourceId: plan.resources[index],
           keepWhenUnused: segment.keepWhenUnused,
           manual: segment.manual,
-          drawNodes: drawNodes.filter((point) => referenced.has(point.id) || point.keepWhenUnused),
+          drawNodes: drawNodes.filter((point) => referenced.has(point.id)),
           visualPath: defaultParts ? {drawNodeIds: defaultIds} : null,
-          visualSectionPaths,
+          visualTrainrunSectionPaths,
         };
       });
       const moved = new Set(routes.map((route) => route.section.getId()));
@@ -1375,8 +1369,8 @@ export class CorridorView {
         ? [
             {
               ...segment,
-              visualSectionPaths: segment.visualSectionPaths.filter(
-                (path) => !moved.has(path.sectionId),
+              visualTrainrunSectionPaths: segment.visualTrainrunSectionPaths.filter(
+                (path) => !moved.has(path.trainrunSectionId),
               ),
             },
           ]
@@ -1468,7 +1462,7 @@ export class CorridorView {
         throw new Error("Corridor track count callback is not bound");
       }
       this.editorView.getCorridorTrackCount(segment.resourceId);
-      if (segment.visualPath === undefined || !segment.visualSectionPaths) {
+      if (segment.visualPath === undefined || !segment.visualTrainrunSectionPaths) {
         throw new Error(`Missing visual paths for corridor ${key}`);
       }
       const drawNodes = segment.drawNodes.map((point) => {
@@ -1482,7 +1476,7 @@ export class CorridorView {
         keepWhenUnused: segment.keepWhenUnused,
         drawNodes,
         visualPath: segment.visualPath,
-        visualSectionPaths: segment.visualSectionPaths,
+        visualTrainrunSectionPaths: segment.visualTrainrunSectionPaths,
       };
       validateVisualSegment(visual, new Set(edgeSections.map((section) => section.getId())));
       const points = new Map(drawNodes.map((point) => [point.id, new Vec2D(point.x, point.y)]));
@@ -1547,8 +1541,8 @@ export class CorridorView {
         ? locate(segment.visualPath?.drawNodeIds ?? [], group)
         : [];
       const routes = sections.map((section) => {
-        const override = segment.visualSectionPaths.find(
-          (path) => path.sectionId === section.getId(),
+        const override = segment.visualTrainrunSectionPaths.find(
+          (path) => path.trainrunSectionId === section.getId(),
         );
         const ids = override?.drawNodeIds ?? segment.visualPath?.drawNodeIds ?? [];
         const selected = group.filter((_, index) => selectedSets[index].has(section.getId()));
@@ -1846,7 +1840,7 @@ export class CorridorView {
                     edgeKey,
                     {
                       visualPath: stored.visualPath,
-                      visualSectionPaths: stored.visualSectionPaths ?? [],
+                      visualTrainrunSectionPaths: stored.visualTrainrunSectionPaths ?? [],
                     },
                   ],
                 ];
@@ -1952,9 +1946,9 @@ export class CorridorView {
       ...(dto.visualPath
         ? {visualPath: {drawNodeIds: [...dto.visualPath.drawNodeIds].reverse()}}
         : {}),
-      ...(dto.visualSectionPaths
+      ...(dto.visualTrainrunSectionPaths
         ? {
-            visualSectionPaths: dto.visualSectionPaths.map((path) => ({
+            visualTrainrunSectionPaths: dto.visualTrainrunSectionPaths.map((path) => ({
               ...path,
               drawNodeIds: [...path.drawNodeIds].reverse(),
             })),
@@ -2006,7 +2000,7 @@ export class CorridorView {
           : segment;
         if (paths) {
           paths.visualPath = reconciled.visualPath;
-          paths.visualSectionPaths = reconciled.visualSectionPaths;
+          paths.visualTrainrunSectionPaths = reconciled.visualTrainrunSectionPaths;
         }
         segments.set(key, {
           ...reconciled,
@@ -2043,7 +2037,9 @@ export class CorridorView {
               (section) =>
                 this.corridorKey(section.getSourceNodeId(), section.getTargetNodeId()) ===
                   edgeKey &&
-                !paths.visualSectionPaths.some((path) => path.sectionId === section.getId()),
+                !paths.visualTrainrunSectionPaths.some(
+                  (path) => path.trainrunSectionId === section.getId(),
+                ),
             )
             .map((section) => section.getId())
         : membership.trainrunSectionIds;
@@ -2060,7 +2056,6 @@ export class CorridorView {
       ...membership,
       id,
       ...(trainrunSectionIds === undefined ? {} : {trainrunSectionIds}),
-      keepWhenUnused: membership.retainWhenEmpty ?? membership.shared !== false,
     });
     return id;
   }
@@ -2069,7 +2064,7 @@ export class CorridorView {
     segment: CorridorPathDto,
     paths: {
       visualPath: CorridorVisualPathDto | null;
-      visualSectionPaths: CorridorVisualSectionPathDto[];
+      visualTrainrunSectionPaths: CorridorVisualTrainrunSectionPathDto[];
     },
     sectionIds: readonly number[],
   ): CorridorPathDto {
@@ -2094,8 +2089,10 @@ export class CorridorView {
       ),
     );
     const defaultIds = reconcile(oldDefault, wantedDefault);
-    const oldOverrides = new Map(paths.visualSectionPaths.map((path) => [path.sectionId, path]));
-    const visualSectionPaths = sectionIds.flatMap((sectionId) => {
+    const oldOverrides = new Map(
+      paths.visualTrainrunSectionPaths.map((path) => [path.trainrunSectionId, path]),
+    );
+    const visualTrainrunSectionPaths = sectionIds.flatMap((sectionId) => {
       const old = oldOverrides.get(sectionId);
       const wanted = new Set(
         nodes.flatMap((point) => {
@@ -2114,13 +2111,13 @@ export class CorridorView {
       ) {
         return [];
       }
-      return [{sectionId, drawNodeIds: ids}];
+      return [{trainrunSectionId: sectionId, drawNodeIds: ids}];
     });
     return {
       ...segment,
       visualPath:
         paths.visualPath === null && defaultIds.length === 0 ? null : {drawNodeIds: defaultIds},
-      visualSectionPaths,
+      visualTrainrunSectionPaths,
     };
   }
 
@@ -2195,8 +2192,8 @@ export class CorridorView {
     const key = this.corridorKey(section.getSourceNodeId(), section.getTargetNodeId());
     const paths = corridor.visualPaths?.get(key);
     if (paths) {
-      const individual = paths.visualSectionPaths.find(
-        (path) => path.sectionId === section.getId(),
+      const individual = paths.visualTrainrunSectionPaths.find(
+        (path) => path.trainrunSectionId === section.getId(),
       );
       const ids = individual?.drawNodeIds ?? paths.visualPath?.drawNodeIds ?? [];
       const orientedIds =
@@ -2689,12 +2686,12 @@ export class CorridorView {
       }
       const ids =
         section.getSourceNodeId() < section.getTargetNodeId() ? routeIds : routeIds.reverse();
-      const override = {sectionId: section.getId(), drawNodeIds: ids};
-      const existing = paths.visualSectionPaths.findIndex(
-        (path) => path.sectionId === section.getId(),
+      const override = {trainrunSectionId: section.getId(), drawNodeIds: ids};
+      const existing = paths.visualTrainrunSectionPaths.findIndex(
+        (path) => path.trainrunSectionId === section.getId(),
       );
-      if (existing < 0) paths.visualSectionPaths.push(override);
-      else paths.visualSectionPaths[existing] = override;
+      if (existing < 0) paths.visualTrainrunSectionPaths.push(override);
+      else paths.visualTrainrunSectionPaths[existing] = override;
     }
     this.hoveredDrawNodeKey = null;
     this.persistTopology();
@@ -4688,7 +4685,7 @@ export class CorridorView {
     const sourceId = this.drawNodeMembership.get(source)?.id;
     const targetId = this.drawNodeMembership.get(target)?.id;
     if (!paths || sourceId === undefined || targetId === undefined) return true;
-    return [paths.visualPath, ...paths.visualSectionPaths].every(
+    return [paths.visualPath, ...paths.visualTrainrunSectionPaths].every(
       (path) =>
         !path || !(path.drawNodeIds.includes(sourceId) && path.drawNodeIds.includes(targetId)),
     );
@@ -4711,7 +4708,7 @@ export class CorridorView {
       const replace = (ids: string[]) =>
         ids.map((id) => (id === sourceMembership.id ? targetMembership.id : id));
       paths.visualPath = paths.visualPath && {drawNodeIds: replace(paths.visualPath.drawNodeIds)};
-      paths.visualSectionPaths = paths.visualSectionPaths.map((path) => ({
+      paths.visualTrainrunSectionPaths = paths.visualTrainrunSectionPaths.map((path) => ({
         ...path,
         drawNodeIds: replace(path.drawNodeIds),
       }));
@@ -5523,10 +5520,10 @@ export class CorridorView {
               this.corridorKey(section.getSourceNodeId(), section.getTargetNodeId()) === key,
           )
           .map((section) => section.getId());
-        if (segment.visualPath === undefined && segment.visualSectionPaths === undefined) {
+        if (segment.visualPath === undefined && segment.visualTrainrunSectionPaths === undefined) {
           return migrateLegacyVisualSegment(segment, sectionIds);
         }
-        if (segment.visualPath === undefined || segment.visualSectionPaths === undefined) {
+        if (segment.visualPath === undefined || segment.visualTrainrunSectionPaths === undefined) {
           throw new Error(`Incomplete visual paths for corridor ${key}`);
         }
         const visual = {
@@ -5536,7 +5533,7 @@ export class CorridorView {
             return {...point, id: point.id};
           }),
           visualPath: segment.visualPath,
-          visualSectionPaths: segment.visualSectionPaths,
+          visualTrainrunSectionPaths: segment.visualTrainrunSectionPaths,
         };
         validateVisualSegment(visual, new Set(sectionIds));
         return visual;
@@ -5644,7 +5641,10 @@ export class CorridorView {
     const resourceMoves = new Map<string, number>();
     const visualMoves = new Map<
       string,
-      {visualPath: CorridorVisualPathDto | null; visualSectionPaths: CorridorVisualSectionPathDto[]}
+      {
+        visualPath: CorridorVisualPathDto | null;
+        visualTrainrunSectionPaths: CorridorVisualTrainrunSectionPathDto[];
+      }
     >();
     for (const neighborIndex of [previousIndex, nextIndex]) {
       const neighbor = this.getNodeIdAtPathIndex(corridor, neighborIndex);
@@ -5678,7 +5678,7 @@ export class CorridorView {
               ? [...paths.visualPath.drawNodeIds].reverse()
               : [...paths.visualPath.drawNodeIds],
           },
-          visualSectionPaths: paths.visualSectionPaths.map((path) => ({
+          visualTrainrunSectionPaths: paths.visualTrainrunSectionPaths.map((path) => ({
             ...path,
             drawNodeIds: reverse ? [...path.drawNodeIds].reverse() : [...path.drawNodeIds],
           })),

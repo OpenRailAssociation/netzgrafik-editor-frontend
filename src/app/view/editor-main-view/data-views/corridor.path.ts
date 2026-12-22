@@ -277,10 +277,10 @@ export function corridorPathToSegments(corridor: CorridorPathDto): CorridorPathD
                   ? {drawNodeIds: [...corridor.visualPath.drawNodeIds].reverse()}
                   : corridor.visualPath,
             }),
-        ...(corridor.visualSectionPaths === undefined
+        ...(corridor.visualTrainrunSectionPaths === undefined
           ? {}
           : {
-              visualSectionPaths: corridor.visualSectionPaths.map((path) =>
+              visualTrainrunSectionPaths: corridor.visualTrainrunSectionPaths.map((path) =>
                 reversed ? {...path, drawNodeIds: [...path.drawNodeIds].reverse()} : path,
               ),
             }),

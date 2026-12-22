@@ -3,6 +3,8 @@ import {
   CorridorPathDto,
   CorridorSegmentDto,
   CorridorSegmentTopologyDto,
+  CorridorVisualElementsDto,
+  CorridorVisualTrainrunSectionPathDto,
   LegacyTopologyDto,
   MetadataDto,
   NetzgrafikDto,
@@ -58,6 +60,45 @@ export class NetzgrafikLoadedInfo {
 export const DEFAULT_CONNECTION_PENALTY = 5;
 
 export class CorridorTopologyError extends Error {}
+
+function normalizeVisualSectionPath(path: unknown): CorridorVisualTrainrunSectionPathDto {
+  if (!path || typeof path !== "object") {
+    throw new CorridorTopologyError("Invalid section visual path");
+  }
+  const legacyId = "sectionId" in path ? path.sectionId : undefined;
+  const currentId = "trainrunSectionId" in path ? path.trainrunSectionId : undefined;
+  if (legacyId !== undefined && currentId !== undefined && legacyId !== currentId) {
+    throw new CorridorTopologyError("Conflicting visual path section IDs");
+  }
+  const trainrunSectionId = currentId === undefined ? legacyId : currentId;
+  if (typeof trainrunSectionId !== "number") {
+    throw new CorridorTopologyError("Missing visual path trainrunSectionId");
+  }
+  if (
+    !("drawNodeIds" in path) ||
+    !Array.isArray(path.drawNodeIds) ||
+    path.drawNodeIds.some((id: unknown) => typeof id !== "string")
+  ) {
+    throw new CorridorTopologyError("Invalid visual path DrawNode IDs");
+  }
+  return {trainrunSectionId, drawNodeIds: path.drawNodeIds};
+}
+
+function readVisualTrainrunSectionPaths(
+  segment: CorridorPathDto | CorridorVisualElementsDto,
+): CorridorVisualTrainrunSectionPathDto[] | undefined {
+  const legacyPaths = "visualSectionPaths" in segment ? segment.visualSectionPaths : undefined;
+  const currentPaths = segment.visualTrainrunSectionPaths;
+  if (legacyPaths !== undefined && currentPaths !== undefined) {
+    throw new CorridorTopologyError("Conflicting visual section path fields");
+  }
+  const paths = currentPaths === undefined ? legacyPaths : currentPaths;
+  if (paths === undefined) return undefined;
+  if (!Array.isArray(paths)) {
+    throw new CorridorTopologyError("Invalid visualTrainrunSectionPaths");
+  }
+  return paths.map(normalizeVisualSectionPath);
+}
 
 @Injectable({
   providedIn: "root",
@@ -302,7 +343,7 @@ export class DataService implements OnDestroy {
     mapNodeId: (id: number) => number | undefined = (id) => id,
     sections: readonly TrainrunSectionDto[] = [],
   ): CorridorPathDto[] {
-    const segments: CorridorSegmentDto[] =
+    const segments: (CorridorSegmentDto | CorridorPathDto)[] =
       "corridorSegments" in topology
         ? topology.corridorSegments
         : (topology.corridors ?? []).flatMap((corridor) =>
@@ -321,17 +362,36 @@ export class DataService implements OnDestroy {
     return segments.map((segment) => {
       const sourcePosition = segment.sourcePosition ?? center(segment.sourceNodeId);
       const targetPosition = segment.targetPosition ?? center(segment.targetNodeId);
-      if (segment.visualPath === undefined) {
+      const nested = "visualElements" in segment;
+      const elements = nested ? segment.visualElements : segment;
+      if (!elements || typeof elements !== "object" || Array.isArray(elements)) {
+        throw new CorridorTopologyError("Invalid visualElements");
+      }
+      if (
+        nested &&
+        (("drawNodes" in segment && segment.drawNodes !== undefined) ||
+          ("visualPath" in segment && segment.visualPath !== undefined) ||
+          ("visualSectionPaths" in segment && segment.visualSectionPaths !== undefined) ||
+          ("visualTrainrunSectionPaths" in segment &&
+            segment.visualTrainrunSectionPaths !== undefined))
+      ) {
+        throw new CorridorTopologyError("Conflicting visual corridor fields");
+      }
+      const visualTrainrunSectionPaths = readVisualTrainrunSectionPaths(elements);
+      if (elements.visualPath === undefined) {
         if (
-          segment.visualSectionPaths !== undefined ||
+          nested ||
+          visualTrainrunSectionPaths !== undefined ||
           segment.keepWhenUnused !== undefined ||
-          segment.drawNodes?.some(
-            (point) => point?.id !== undefined || point?.keepWhenUnused !== undefined,
+          elements.drawNodes?.some(
+            (point) =>
+              point?.id !== undefined ||
+              (point && "keepWhenUnused" in point && point.keepWhenUnused !== undefined),
           )
         ) {
           throw new CorridorTopologyError("Visual corridor fields require visualPath");
         }
-        return {...segment, sourcePosition, targetPosition};
+        return {...segment, sourcePosition, targetPosition, drawNodes: elements.drawNodes};
       }
       if (
         "pathPoints" in segment &&
@@ -340,13 +400,13 @@ export class DataService implements OnDestroy {
       ) {
         throw new CorridorTopologyError("Visual corridor paths require direct segments");
       }
-      if (!Array.isArray(segment.visualSectionPaths)) {
-        throw new CorridorTopologyError("Missing visualSectionPaths");
+      if (visualTrainrunSectionPaths === undefined) {
+        throw new CorridorTopologyError("Missing visualTrainrunSectionPaths");
       }
-      if (!Array.isArray(segment.drawNodes)) {
+      if (!Array.isArray(elements.drawNodes)) {
         throw new CorridorTopologyError("DrawNodes must be an array");
       }
-      const drawNodes = segment.drawNodes.map((point) => {
+      const drawNodes = elements.drawNodes.map((point) => {
         if (!point || point.id === undefined) {
           throw new CorridorTopologyError("Missing DrawNode ID");
         }
@@ -354,7 +414,6 @@ export class DataService implements OnDestroy {
           id: point.id,
           x: point.x,
           y: point.y,
-          ...(point.keepWhenUnused === undefined ? {} : {keepWhenUnused: point.keepWhenUnused}),
         };
       });
       const visual: VisualCorridorSegment = {
@@ -363,8 +422,8 @@ export class DataService implements OnDestroy {
         resourceId: segment.resourceId,
         keepWhenUnused: segment.keepWhenUnused,
         drawNodes,
-        visualPath: segment.visualPath,
-        visualSectionPaths: segment.visualSectionPaths,
+        visualPath: elements.visualPath,
+        visualTrainrunSectionPaths,
       };
       const sectionIds = sections
         .filter(
@@ -395,7 +454,15 @@ export class DataService implements OnDestroy {
         const visual = this.asVisualSegment(segment);
         // Endpoints are derived from the node centers; only dangling ends keep their position.
         return {
-          ...visual,
+          sourceNodeId: visual.sourceNodeId,
+          targetNodeId: visual.targetNodeId,
+          ...(visual.resourceId === undefined ? {} : {resourceId: visual.resourceId}),
+          ...(visual.keepWhenUnused === undefined ? {} : {keepWhenUnused: visual.keepWhenUnused}),
+          visualElements: {
+            drawNodes: visual.drawNodes.map(({id, x, y}) => ({id, x, y})),
+            visualPath: visual.visualPath,
+            visualTrainrunSectionPaths: visual.visualTrainrunSectionPaths,
+          },
           ...(nodeIds.has(segment.sourceNodeId) ? {} : {sourcePosition}),
           ...(nodeIds.has(segment.targetNodeId) ? {} : {targetPosition}),
         };
@@ -407,8 +474,8 @@ export class DataService implements OnDestroy {
     if (segment.visualPath === undefined) {
       return migrateLegacyVisualSegment(segment, segment.trainrunSectionIds ?? []);
     }
-    if (!Array.isArray(segment.visualSectionPaths)) {
-      throw new CorridorTopologyError("Missing visualSectionPaths");
+    if (!Array.isArray(segment.visualTrainrunSectionPaths)) {
+      throw new CorridorTopologyError("Missing visualTrainrunSectionPaths");
     }
     return {
       sourceNodeId: segment.sourceNodeId,
@@ -421,11 +488,10 @@ export class DataService implements OnDestroy {
           id: point.id,
           x: point.x,
           y: point.y,
-          ...(point.keepWhenUnused === undefined ? {} : {keepWhenUnused: point.keepWhenUnused}),
         };
       }),
       visualPath: segment.visualPath,
-      visualSectionPaths: segment.visualSectionPaths,
+      visualTrainrunSectionPaths: segment.visualTrainrunSectionPaths,
     };
   }
 
@@ -469,14 +535,16 @@ export class DataService implements OnDestroy {
             "Cannot copy train paths after corridor geometry changed",
           );
         }
-        const paths = current.visualSectionPaths.filter((path) => !copiedIds.has(path.sectionId));
+        const paths = current.visualTrainrunSectionPaths.filter(
+          (path) => !copiedIds.has(path.trainrunSectionId),
+        );
         sectionIds.forEach((copy, sourceId) => {
           if (
             old.trainrunSectionIds?.includes(sourceId) &&
             segment.trainrunSectionIds?.includes(copy)
           ) {
-            const individual = source.visualSectionPaths.find(
-              (path) => path.sectionId === sourceId,
+            const individual = source.visualTrainrunSectionPaths.find(
+              (path) => path.trainrunSectionId === sourceId,
             );
             const sourceDefault = source.visualPath?.drawNodeIds ?? [];
             const currentDefault = current.visualPath?.drawNodeIds ?? [];
@@ -485,14 +553,14 @@ export class DataService implements OnDestroy {
               sourceDefault.every((id, index) => id === currentDefault[index]);
             if (individual || !sameDefault) {
               paths.push({
-                sectionId: copy,
+                trainrunSectionId: copy,
                 drawNodeIds: [...visualPathForSection(source, sourceId)],
               });
             }
           }
         });
         return toRuntimeVisualSegment(
-          {...current, visualSectionPaths: paths},
+          {...current, visualTrainrunSectionPaths: paths},
           segment.trainrunSectionIds ?? [],
           segment.sourcePosition,
           segment.targetPosition,
@@ -589,7 +657,7 @@ export class DataService implements OnDestroy {
           },
           drawNodes: [],
           visualPath: null,
-          visualSectionPaths: [],
+          visualTrainrunSectionPaths: [],
         };
         segments.push(...corridorPathToSegments(segment));
         segmentKeys.add(sectionKey);
@@ -612,16 +680,16 @@ export class DataService implements OnDestroy {
       }
       usedResourceIds.add(resourceId);
       if (segment.visualPath !== undefined) {
-        if (!Array.isArray(segment.visualSectionPaths)) {
-          throw new CorridorTopologyError("Missing visualSectionPaths");
+        if (!Array.isArray(segment.visualTrainrunSectionPaths)) {
+          throw new CorridorTopologyError("Missing visualTrainrunSectionPaths");
         }
-        const visualSectionPaths = segment.visualSectionPaths.filter((path) =>
-          currentIdSet.has(path.sectionId),
+        const visualTrainrunSectionPaths = segment.visualTrainrunSectionPaths.filter((path) =>
+          currentIdSet.has(path.trainrunSectionId),
         );
         const visual = this.asVisualSegment({
           ...segment,
           ...(segment.manual === true ? {keepWhenUnused: true} : {}),
-          visualSectionPaths,
+          visualTrainrunSectionPaths,
         });
         // Validate before pruning, so invalid point references are never hidden.
         const runtime = toRuntimeVisualSegment(
@@ -632,7 +700,7 @@ export class DataService implements OnDestroy {
         );
         const referenced = new Set([
           ...(segment.visualPath?.drawNodeIds ?? []),
-          ...visualSectionPaths.flatMap((path) => path.drawNodeIds),
+          ...visualTrainrunSectionPaths.flatMap((path) => path.drawNodeIds),
         ]);
         return {
           ...runtime,
@@ -640,12 +708,14 @@ export class DataService implements OnDestroy {
           drawNodes: runtime.drawNodes.flatMap((node) => {
             const id = node.id;
             if (id === undefined) throw new CorridorTopologyError("Missing DrawNode ID");
-            if (!node.keepWhenUnused && !referenced.has(id)) return [];
+            if (!referenced.has(id)) return [];
             return [
               {
                 ...node,
                 trainrunSectionIds: currentIds.filter((sectionId) => {
-                  const path = visualSectionPaths.find((item) => item.sectionId === sectionId);
+                  const path = visualTrainrunSectionPaths.find(
+                    (item) => item.trainrunSectionId === sectionId,
+                  );
                   return (path?.drawNodeIds ?? segment.visualPath?.drawNodeIds ?? []).includes(id);
                 }),
               },
@@ -758,14 +828,19 @@ export class DataService implements OnDestroy {
             "corridorSegments" in corridor ? corridor.corridorSegments : [corridor],
           );
     importedSegments.forEach((segment) => {
-      if (segment.visualPath !== undefined && !Array.isArray(segment.visualSectionPaths)) {
-        throw new CorridorTopologyError("Missing visualSectionPaths");
+      const elements = "visualElements" in segment ? segment.visualElements : segment;
+      if (!elements || typeof elements !== "object" || Array.isArray(elements)) {
+        throw new CorridorTopologyError("Invalid visualElements");
       }
-      segment.visualSectionPaths?.forEach((path) => {
-        if (!path) throw new CorridorTopologyError("Invalid section visual path");
-        const {sectionId} = path;
-        if (sectionCounts.get(sectionId) !== 1) {
-          throw new CorridorTopologyError(`Cannot map imported trainrun section ${sectionId}`);
+      const visualTrainrunSectionPaths = readVisualTrainrunSectionPaths(elements);
+      if (elements.visualPath !== undefined && visualTrainrunSectionPaths === undefined) {
+        throw new CorridorTopologyError("Missing visualTrainrunSectionPaths");
+      }
+      visualTrainrunSectionPaths?.forEach(({trainrunSectionId}) => {
+        if (sectionCounts.get(trainrunSectionId) !== 1) {
+          throw new CorridorTopologyError(
+            `Cannot map imported trainrun section ${trainrunSectionId}`,
+          );
         }
       });
     });
@@ -1067,7 +1142,7 @@ export class DataService implements OnDestroy {
           trainrunSectionIds: [],
           drawNodes: [],
           visualPath: null,
-          visualSectionPaths: [],
+          visualTrainrunSectionPaths: [],
         });
       } else {
         importedNodes.set(key, {
@@ -1115,14 +1190,14 @@ export class DataService implements OnDestroy {
           visual = {
             ...incoming,
             resourceId: segment.resourceId,
-            visualSectionPaths: incoming.visualSectionPaths.map((path) => {
-              const sectionId = mappedIds.get(path.sectionId);
-              if (sectionId === undefined) {
+            visualTrainrunSectionPaths: incoming.visualTrainrunSectionPaths.map((path) => {
+              const trainrunSectionId = mappedIds.get(path.trainrunSectionId);
+              if (trainrunSectionId === undefined) {
                 throw new CorridorTopologyError(
-                  `Cannot map imported trainrun section ${path.sectionId}`,
+                  `Cannot map imported trainrun section ${path.trainrunSectionId}`,
                 );
               }
-              return {...path, sectionId};
+              return {...path, trainrunSectionId};
             }),
           };
         } else {
@@ -1133,7 +1208,6 @@ export class DataService implements OnDestroy {
           const usedByAdded = new Set(
             added.flatMap((id) => [...visualPathForSection(incoming, id)]),
           );
-          const defaultIds = new Set(incoming.visualPath?.drawNodeIds ?? []);
           const existingIds = new Set(visual.drawNodes.map((point) => point.id));
           const pointMap = new Map<string, string>();
           const currentDefault = visual.visualPath?.drawNodeIds ?? [];
@@ -1160,8 +1234,6 @@ export class DataService implements OnDestroy {
           const points = incoming.drawNodes.flatMap((point) => {
             const mapped = pointMap.get(point.id);
             if (mapped !== undefined) {
-              const target = targetPoints.get(mapped);
-              if (point.keepWhenUnused) target.keepWhenUnused = true;
               return [];
             }
             const target = targetPoints.get(point.id);
@@ -1171,10 +1243,9 @@ export class DataService implements OnDestroy {
               target.x === point.x &&
               target.y === point.y
             ) {
-              if (point.keepWhenUnused) target.keepWhenUnused = true;
               return [];
             }
-            if (!usedByAdded.has(point.id) && !point.keepWhenUnused && !defaultIds.has(point.id)) {
+            if (!usedByAdded.has(point.id)) {
               return [];
             }
             let id = point.id;
@@ -1184,15 +1255,15 @@ export class DataService implements OnDestroy {
             }
             existingIds.add(id);
             pointMap.set(point.id, id);
-            return [{...point, id, ...(!usedByAdded.has(point.id) ? {keepWhenUnused: true} : {})}];
+            return [{...point, id}];
           });
           visual = {
             ...visual,
             ...(incoming.keepWhenUnused ? {keepWhenUnused: true} : {}),
             drawNodes: [...visual.drawNodes, ...points],
-            visualSectionPaths: [
-              ...visual.visualSectionPaths.filter(
-                (path) => !added.some((id) => mappedIds.get(id) === path.sectionId),
+            visualTrainrunSectionPaths: [
+              ...visual.visualTrainrunSectionPaths.filter(
+                (path) => !added.some((id) => mappedIds.get(id) === path.trainrunSectionId),
               ),
               ...added.flatMap((id) => {
                 const drawNodeIds = visualPathForSection(incoming, id).map((pointId) => {
@@ -1202,8 +1273,8 @@ export class DataService implements OnDestroy {
                   }
                   return mapped;
                 });
-                const hasOverride = incoming.visualSectionPaths.some(
-                  (path) => path.sectionId === id,
+                const hasOverride = incoming.visualTrainrunSectionPaths.some(
+                  (path) => path.trainrunSectionId === id,
                 );
                 if (
                   !hasOverride &&
@@ -1212,7 +1283,7 @@ export class DataService implements OnDestroy {
                 ) {
                   return [];
                 }
-                return [{sectionId: mappedIds.get(id), drawNodeIds}];
+                return [{trainrunSectionId: mappedIds.get(id), drawNodeIds}];
               }),
             ],
           };

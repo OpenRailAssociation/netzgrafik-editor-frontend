@@ -187,7 +187,9 @@ describe("TrainrunService", () => {
       {id: "c", x: 600, y: 200},
     ];
     segment.visualPath = {drawNodeIds: ["b"]};
-    segment.visualSectionPaths = [{sectionId: section.getId(), drawNodeIds: ["c", "a"]}];
+    segment.visualTrainrunSectionPaths = [
+      {trainrunSectionId: section.getId(), drawNodeIds: ["c", "a"]},
+    ];
     dataService.setTopologyData(topology);
 
     const copy = trainrunService.duplicateTrainrunAndSections(section.getTrainrunId());
@@ -208,8 +210,9 @@ describe("TrainrunService", () => {
     expect(result.drawNodes[1].trainrunSectionIds).not.toContain(copiedSection.getId());
     expect(result.drawNodes[0].retainWhenEmpty).toBeFalse();
     expect(
-      result.visualSectionPaths.find((path) => path.sectionId === copiedSection.getId())
-        .drawNodeIds,
+      result.visualTrainrunSectionPaths.find(
+        (path) => path.trainrunSectionId === copiedSection.getId(),
+      ).drawNodeIds,
     ).toEqual(["c", "a"]);
   });
 
@@ -222,12 +225,9 @@ describe("TrainrunService", () => {
         [item.sourceNodeId, item.targetNodeId].includes(section.getSourceNodeId()) &&
         [item.sourceNodeId, item.targetNodeId].includes(section.getTargetNodeId()),
     );
-    segment.drawNodes = [
-      {id: "a", x: 400, y: 200},
-      {id: "b", x: 500, y: 200, keepWhenUnused: true},
-    ];
+    segment.drawNodes = [{id: "a", x: 400, y: 200}];
     segment.visualPath = {drawNodeIds: ["a"]};
-    segment.visualSectionPaths = [];
+    segment.visualTrainrunSectionPaths = [];
     dataService.setTopologyData(topology);
     const copy = trainrunService.duplicateTrainrunAndSections(section.getTrainrunId());
     const copiedSection = trainrunSectionService
@@ -243,8 +243,11 @@ describe("TrainrunService", () => {
         item.sourceNodeId === segment.sourceNodeId && item.targetNodeId === segment.targetNodeId,
     );
     expect(
-      current.visualSectionPaths.find((path) => path.sectionId === copiedSection.getId()),
+      current.visualTrainrunSectionPaths.find(
+        (path) => path.trainrunSectionId === copiedSection.getId(),
+      ),
     ).toBeUndefined();
+    current.drawNodes.push({id: "b", x: 500, y: 200});
     current.visualPath = {drawNodeIds: ["b"]};
     dataService.setTopologyData(updated);
     const result = dataService

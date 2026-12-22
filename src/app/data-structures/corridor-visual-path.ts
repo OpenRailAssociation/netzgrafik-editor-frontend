@@ -4,15 +4,14 @@ export interface VisualDrawNode {
   id: string;
   x: number;
   y: number;
-  keepWhenUnused?: boolean;
 }
 
 export interface VisualPath {
   drawNodeIds: string[];
 }
 
-export interface VisualSectionPath extends VisualPath {
-  sectionId: number;
+export interface VisualTrainrunSectionPath extends VisualPath {
+  trainrunSectionId: number;
 }
 
 export interface VisualCorridorSegment {
@@ -22,7 +21,7 @@ export interface VisualCorridorSegment {
   keepWhenUnused?: boolean;
   drawNodes: VisualDrawNode[];
   visualPath: VisualPath | null;
-  visualSectionPaths: VisualSectionPath[];
+  visualTrainrunSectionPaths: VisualTrainrunSectionPath[];
 }
 
 export interface VisualSegmentMergeSection {
@@ -41,12 +40,11 @@ export function migrateLegacyVisualSegment(
     id: `p${index}`,
     x: node.x,
     y: node.y,
-    keepWhenUnused: node.retainWhenEmpty ?? node.shared !== false,
   }));
   const defaultIds = segment.drawNodes.flatMap((node, index) =>
     node.shared !== false ? [drawNodes[index].id] : [],
   );
-  const visualSectionPaths = sectionIds.flatMap((sectionId) => {
+  const visualTrainrunSectionPaths = sectionIds.flatMap((sectionId) => {
     const drawNodeIds = segment.drawNodes.flatMap((node, index) =>
       node.trainrunSectionIds === undefined || node.trainrunSectionIds.includes(sectionId)
         ? [drawNodes[index].id]
@@ -55,7 +53,7 @@ export function migrateLegacyVisualSegment(
     return drawNodeIds.length === defaultIds.length &&
       drawNodeIds.every((id, index) => id === defaultIds[index])
       ? []
-      : [{sectionId, drawNodeIds}];
+      : [{trainrunSectionId: sectionId, drawNodeIds}];
   });
   return {
     sourceNodeId: segment.sourceNodeId,
@@ -64,7 +62,7 @@ export function migrateLegacyVisualSegment(
     keepWhenUnused: segment.manual === true,
     drawNodes,
     visualPath: defaultIds.length ? {drawNodeIds: defaultIds} : null,
-    visualSectionPaths,
+    visualTrainrunSectionPaths,
   };
 }
 
@@ -88,7 +86,7 @@ export function toRuntimeVisualSegment(
         visualPathForSection(segment, id).includes(point.id),
       ),
       shared: defaultIds.has(point.id),
-      retainWhenEmpty: point.keepWhenUnused || defaultIds.has(point.id),
+      retainWhenEmpty: defaultIds.has(point.id),
     })),
   };
 }
@@ -100,7 +98,7 @@ export function validateVisualSegment(
   if (!Array.isArray(segment.drawNodes)) {
     throw new VisualPathValidationError("DrawNodes must be an array");
   }
-  if (!Array.isArray(segment.visualSectionPaths)) {
+  if (!Array.isArray(segment.visualTrainrunSectionPaths)) {
     throw new VisualPathValidationError("Section visual paths must be an array");
   }
   if (segment.keepWhenUnused !== undefined && typeof segment.keepWhenUnused !== "boolean") {
@@ -117,9 +115,6 @@ export function validateVisualSegment(
     }
     if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) {
       throw new VisualPathValidationError(`Invalid DrawNode position: ${point.id}`);
-    }
-    if (point.keepWhenUnused !== undefined && typeof point.keepWhenUnused !== "boolean") {
-      throw new VisualPathValidationError(`Invalid DrawNode keepWhenUnused flag: ${point.id}`);
     }
     pointIds.add(point.id);
   });
@@ -138,17 +133,19 @@ export function validateVisualSegment(
   };
   if (segment.visualPath !== null) validatePath(segment.visualPath);
   const assignedSections = new Set<number>();
-  segment.visualSectionPaths.forEach((path) => {
+  segment.visualTrainrunSectionPaths.forEach((path) => {
     if (!path) throw new VisualPathValidationError("Invalid section visual path");
-    if (!sectionIds.has(path.sectionId)) {
+    if (!sectionIds.has(path.trainrunSectionId)) {
       throw new VisualPathValidationError(
-        `Section ${path.sectionId} does not belong to this segment`,
+        `Section ${path.trainrunSectionId} does not belong to this segment`,
       );
     }
-    if (assignedSections.has(path.sectionId)) {
-      throw new VisualPathValidationError(`Duplicate visual path for section ${path.sectionId}`);
+    if (assignedSections.has(path.trainrunSectionId)) {
+      throw new VisualPathValidationError(
+        `Duplicate visual path for section ${path.trainrunSectionId}`,
+      );
     }
-    assignedSections.add(path.sectionId);
+    assignedSections.add(path.trainrunSectionId);
     validatePath(path);
   });
 }
@@ -158,7 +155,8 @@ export function visualPathForSection(
   sectionId: number,
 ): readonly string[] {
   return (
-    segment.visualSectionPaths.find((path) => path.sectionId === sectionId)?.drawNodeIds ??
+    segment.visualTrainrunSectionPaths.find((path) => path.trainrunSectionId === sectionId)
+      ?.drawNodeIds ??
     segment.visualPath?.drawNodeIds ??
     []
   );
@@ -219,19 +217,23 @@ export function mergeVisualSegments(
     first.visualPath?.drawNodeIds ?? [],
     second.visualPath?.drawNodeIds ?? [],
   );
-  const visualSectionPaths = sections.flatMap((section) => {
+  const visualTrainrunSectionPaths = sections.flatMap((section) => {
     const ids = joined(
       visualPathForSection(first, section.firstSectionId),
       visualPathForSection(second, section.secondSectionId),
     );
     const individual =
-      first.visualSectionPaths.some((path) => path.sectionId === section.firstSectionId) ||
-      second.visualSectionPaths.some((path) => path.sectionId === section.secondSectionId);
+      first.visualTrainrunSectionPaths.some(
+        (path) => path.trainrunSectionId === section.firstSectionId,
+      ) ||
+      second.visualTrainrunSectionPaths.some(
+        (path) => path.trainrunSectionId === section.secondSectionId,
+      );
     return !individual &&
       ids.length === defaultIds.length &&
       ids.every((id, index) => id === defaultIds[index])
       ? []
-      : [{sectionId: section.sectionId, drawNodeIds: ids}];
+      : [{trainrunSectionId: section.sectionId, drawNodeIds: ids}];
   });
   return {
     sourceNodeId,
@@ -241,6 +243,6 @@ export function mergeVisualSegments(
     drawNodes,
     visualPath:
       first.visualPath === null && second.visualPath === null ? null : {drawNodeIds: defaultIds},
-    visualSectionPaths,
+    visualTrainrunSectionPaths,
   };
 }
