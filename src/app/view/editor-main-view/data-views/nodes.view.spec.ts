@@ -11,6 +11,7 @@ import {NetzgrafikColoringService} from "../../../services/data/netzgrafikColori
 import {UndoService} from "../../../services/data/undo.service";
 import {CopyService} from "../../../services/data/copy.service";
 import {LogService} from "../../../logger/log.service";
+import {I18nService} from "../../../core/i18n/i18n.service";
 import {LogPublishersService} from "../../../logger/log.publishers.service";
 import {FilterService} from "../../../services/ui/filter.service";
 import {UiInteractionService} from "../../../services/ui/ui.interaction.service";
@@ -23,6 +24,10 @@ import {LevelOfDetailService} from "../../../services/ui/level.of.detail.service
 import {ViewportCullService} from "../../../services/ui/viewport.cull.service";
 import {PositionTransformationService} from "../../../services/util/position.transformation.service";
 import {AutoLayoutService} from "../../../services/util/auto-layout.service";
+import * as d3 from "d3";
+import {Vec2D} from "../../../utils/vec2D";
+import {EditorMode} from "../../editor-menu/editor-mode";
+import {NodeViewObject} from "./nodeViewObject";
 
 describe("Nodes-View", () => {
   let dataService: DataService;
@@ -106,6 +111,7 @@ describe("Nodes-View", () => {
       filterService,
       uiInteractionService,
       undoService,
+      logService,
     );
 
     const levelOfDetailService = new LevelOfDetailService(uiInteractionService);
@@ -149,6 +155,8 @@ describe("Nodes-View", () => {
       undefined,
       positionTransformationService,
       autoLayoutService,
+      logService,
+      new I18nService(),
     );
 
     new EditorView(
@@ -176,5 +184,46 @@ describe("Nodes-View", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     const nodesView = new NodesView(editorView);
     nodesView.createViewNodeDataObjects(nodeService.getNodes());
+  });
+
+  [EditorMode.NetzgrafikEditing, EditorMode.CorridorEditing].forEach((mode) => {
+    it(`moves nodes smoothly and snaps on release in mode ${mode}`, () => {
+      dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+      const node = nodeService.getNodeFromId(0);
+      node.setPosition(0, 0);
+      const view = new NodesView(editorView);
+      editorView.editorMode = mode;
+      const grid = spyOn(editorView, "setDragGridVisible");
+      const outline = spyOn(editorView, "showDragSnapOutline");
+      spyOn(editorView.svgMouseController, "getCurrentMousePosition").and.callFake(
+        (event: MouseEvent) => new Vec2D(event.clientX, event.clientY),
+      );
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      document.body.appendChild(svg);
+      const element = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      svg.appendChild(element);
+      d3.select<SVGElement, NodeViewObject>(element).datum({key: "", node}).call(view.draggable);
+      try {
+        element.dispatchEvent(
+          new MouseEvent("mousedown", {bubbles: true, button: 0, view: window}),
+        );
+        window.dispatchEvent(
+          new MouseEvent("mousemove", {bubbles: true, clientX: 20, buttons: 1, view: window}),
+        );
+        expect(node.getPositionX()).toBe(20);
+        window.dispatchEvent(
+          new MouseEvent("mousemove", {bubbles: true, clientX: 50, buttons: 1, view: window}),
+        );
+        expect(node.getPositionX()).toBe(50);
+        expect(outline.calls.mostRecent().args[0]).toBe(64);
+        window.dispatchEvent(
+          new MouseEvent("mouseup", {bubbles: true, clientX: 50, button: 0, view: window}),
+        );
+        expect(node.getPositionX()).toBe(64);
+        expect(grid.calls.allArgs()).toEqual([[true], [false]]);
+      } finally {
+        svg.remove();
+      }
+    });
   });
 });

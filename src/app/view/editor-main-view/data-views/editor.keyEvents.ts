@@ -29,6 +29,7 @@ import {Vec2D} from "../../../utils/vec2D";
 import {TrainrunSectionViewObject} from "./trainrunSectionViewObject";
 import {NoteViewObject} from "./noteViewObject";
 import {NodeViewObject} from "./nodeViewObject";
+import {CorridorNodeInsertionError, type CorridorView} from "./corridor.view";
 
 export class EditorKeyEvents {
   private editorMode: EditorMode;
@@ -46,6 +47,7 @@ export class EditorKeyEvents {
     private trainrunSectionPreviewLineView: TrainrunSectionPreviewLineView,
     private positionTransformationService: PositionTransformationService,
     private autoLayoutService: AutoLayoutService,
+    private corridorView: CorridorView,
   ) {
     this.activateMousekeyDownHandler(EditorMode.NetzgrafikEditing);
   }
@@ -140,7 +142,13 @@ export class EditorKeyEvents {
           }
           break;
         case "KeyL":
-          this.autoLayoutService.optimizeLayout(shiftKey);
+          this.corridorView.startNodeDrag();
+          try {
+            this.autoLayoutService.optimizeLayout(shiftKey);
+            this.corridorView.updateMovedNodes();
+          } finally {
+            this.corridorView.endNodeDrag();
+          }
           event.preventDefault();
           break;
         case "ArrowLeft":
@@ -250,27 +258,60 @@ export class EditorKeyEvents {
   }
 
   private insertStopNodes(groupedSections: Map<string, TrainrunSection[]>): Node[] {
-    const addedNodes: Node[] = [];
+    const candidates: Array<{
+      x: number;
+      y: number;
+      sections: TrainrunSection[];
+      sourceNodeId: number;
+      targetNodeId: number;
+    }> = [];
 
     for (const sections of groupedSections.values()) {
       const anchor = sections[0];
       if (!anchor) continue;
 
       const {x, y} = this.calculateAveragePosition(sections, anchor);
-      const node = this.nodeService.addNodeWithPosition(x, y);
-      addedNodes.push(node);
-
-      sections.forEach((ts) => {
-        ts.setNumberOfStops(ts.getNumberOfStops() + 1);
-        this.trainrunSectionService.replaceIntermediateStopWithNode(
-          ts.getId(),
-          Math.ceil(ts.getNumberOfStops() / 2) - 1,
-          node.getId(),
-        );
+      candidates.push({
+        x,
+        y,
+        sections,
+        sourceNodeId: anchor.getSourceNodeId(),
+        targetNodeId: anchor.getTargetNodeId(),
       });
-
-      this.trainrunSectionService.unselectAllTrainrunSections();
     }
+    try {
+      this.corridorView.validateNodesIntoCorridors(
+        candidates.map(({x, y, sections, sourceNodeId, targetNodeId}) => ({
+          x,
+          y,
+          sourceNodeId,
+          targetNodeId,
+          sectionIds: sections.map((section) => section.getId()),
+        })),
+      );
+    } catch (error) {
+      if (!(error instanceof CorridorNodeInsertionError)) throw error;
+      this.corridorView.warnNodeInsertionFailed();
+      return [];
+    }
+    this.undoService.recordCurrentVersion();
+    const nodeInsertions = candidates.map((candidate) => ({
+      ...candidate,
+      node: this.nodeService.addNodeWithPosition(candidate.x, candidate.y),
+    }));
+    const addedNodes = nodeInsertions.map(({node}) => node);
+
+    this.corridorView.insertNodesIntoCorridors(
+      nodeInsertions.map(({node, sections, sourceNodeId, targetNodeId}) => ({
+        node,
+        sourceNodeId,
+        targetNodeId,
+        sectionIds: sections.map((section) => section.getId()),
+        splitAtMiddle: true,
+      })),
+    );
+    this.trainrunSectionService.unselectAllTrainrunSections();
+    this.undoService.recordCurrentVersion();
 
     return addedNodes;
   }
@@ -403,6 +444,25 @@ export class EditorKeyEvents {
   private onCopyAllVisibleElementsToCopyCache(): boolean {
     this.copyService.copyCurrentVisibleNetzgrafik();
     return false;
+  }
+
+  handleCorridorCopyShortcut(event: KeyboardEvent): boolean {
+    if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
+      return false;
+    }
+    switch (event.code) {
+      case "KeyA":
+        this.onSelectAll();
+        return true;
+      case "KeyC":
+        this.onCopyAllVisibleElementsToCopyCache();
+        return true;
+      case "KeyV":
+        this.onInsertAllVisibleElementsFromCopyCache();
+        return true;
+      default:
+        return false;
+    }
   }
 
   private onInsertAllVisibleElementsFromCopyCache(): boolean {
@@ -687,6 +747,7 @@ export class EditorKeyEvents {
       this.nodeService.unselectAllNodes();
       this.noteService.unselectAllNotes();
       this.trainrunSectionService.unselectAllTrainrunSections();
+      this.corridorView.clearSelectedDrawNodes();
     }
     return true;
   }
@@ -694,7 +755,8 @@ export class EditorKeyEvents {
   private onSelectAll(): boolean {
     if (
       this.uiInteractionService.getEditorMode() === EditorMode.MultiNodeMoving ||
-      this.uiInteractionService.getEditorMode() === EditorMode.NetzgrafikEditing
+      this.uiInteractionService.getEditorMode() === EditorMode.NetzgrafikEditing ||
+      this.uiInteractionService.getEditorMode() === EditorMode.CorridorEditing
     ) {
       this.uiInteractionService.setEditorMode(EditorMode.MultiNodeMoving);
       this.noteService.getNotes().forEach((n: Note) => {

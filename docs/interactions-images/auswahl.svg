@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="340" viewBox="0 0 840 340" role="img" aria-labelledby="title">
+  <title id="title">Auswahl, Kopieren, Rückgängig und Notizen</title>
+  <view id="A1" viewBox="0 0 420 170"/><view id="A2" viewBox="420 0 420 170"/><view id="A3" viewBox="0 170 420 170"/><view id="A4" viewBox="420 170 420 170"/>
+  <defs><style>text{font:16px sans-serif;fill:#777}.heading{fill:#36bdb8}.node{fill:#fff;stroke:#999;stroke-width:1}.key{fill:#fff;stroke:#aaa}.box{fill:#eaf8f8;fill-opacity:.3;stroke:#4fc9c4;stroke-width:1.5;stroke-dasharray:6 4}</style></defs>
+  <rect width="840" height="340" fill="#fff"/>
+  <g transform="translate(20 15)">
+    <text class="heading" x="0" y="18">A1 · Mehrfachauswahl</text><text x="0" y="43">Rahmen ziehen oder Ctrl+A</text>
+    <rect class="box" x="12" y="60" width="210" height="70"/><rect class="node" x="32" y="75" width="55" height="40" rx="5"/><rect class="node" x="142" y="75" width="55" height="40" rx="5"/>
+  </g>
+  <g transform="translate(430 15)">
+    <text class="heading" x="0" y="18">A2 · Kopieren / einfügen</text><text x="0" y="43">Sichtbare Elemente kopieren</text>
+    <rect class="key" x="15" y="72" width="95" height="42" rx="6"/><text x="27" y="99">Ctrl+C</text><text x="132" y="99">→</text><rect class="key" x="165" y="72" width="95" height="42" rx="6"/><text x="177" y="99">Ctrl+V</text>
+  </g>
+  <g transform="translate(20 180)">
+    <text class="heading" x="0" y="18">A3 · Rückgängig / duplizieren</text><text x="0" y="43">Änderung zurück / Auswahl kopieren</text>
+    <rect class="key" x="15" y="72" width="95" height="42" rx="6"/><text x="27" y="99">Ctrl+Z</text><rect class="key" x="150" y="72" width="95" height="42" rx="6"/><text x="162" y="99">Ctrl+D</text>
+  </g>
+  <g transform="translate(430 180)">
+    <text class="heading" x="0" y="18">A4 · Notiz</text><text x="0" y="43">Notizwerkzeug + Klick</text>
+    <path d="M25 67h120v62H25z" fill="#fff6c6" stroke="#a99b62"/><path d="M40 85h90M40 99h75M40 113h85" stroke="#a99b62" stroke-width="2"/>
+  </g>
+</svg>

@@ -11,9 +11,12 @@ import {TransitionViewObject} from "./transitionViewObject";
 import {LinePatternRefs} from "../../../data-structures/business.data.structures";
 
 export class TransitionsView {
+  transitionsRootGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   transitionsGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   selectedTransitionsGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   editorView: EditorView;
+  private corridorMode = false;
+  private lastTransitions: Transition[] | null = null;
 
   constructor(editorView: EditorView) {
     this.editorView = editorView;
@@ -161,15 +164,42 @@ export class TransitionsView {
       )
       .on("mouseout", (event: MouseEvent, t: TransitionViewObject) =>
         this.onTransitionButtonOut(event, t.transition),
-      );
+      )
+      .style("pointer-events", this.corridorMode ? "none" : null);
   }
 
   setGroup(transitionsGroup: d3.Selection<SVGGElement, undefined, Element, undefined>) {
     transitionsGroup.attr("class", "TransitionsView");
+    this.transitionsRootGroup = transitionsGroup;
     this.transitionsGroup = transitionsGroup.append(StaticDomTags.GROUP_SVG);
     this.transitionsGroup.attr("class", "transitions");
     this.selectedTransitionsGroup = transitionsGroup.append(StaticDomTags.GROUP_SVG);
     this.selectedTransitionsGroup.attr("class", "selectedTransitions");
+  }
+
+  setCorridorMode(enabled: boolean) {
+    this.corridorMode = enabled;
+    this.transitionsGroup.attr("display", null);
+    this.selectedTransitionsGroup.attr("display", null);
+    const buttonPointerEvents = enabled ? "none" : null;
+    this.transitionsGroup
+      .selectAll(StaticDomTags.TRANSITION_BUTTON_DOM_REF)
+      .style("pointer-events", buttonPointerEvents);
+    this.selectedTransitionsGroup
+      .selectAll(StaticDomTags.TRANSITION_BUTTON_DOM_REF)
+      .style("pointer-events", buttonPointerEvents);
+    this.refreshRoutes();
+  }
+
+  refreshRoutes() {
+    if (this.lastTransitions && this.transitionsGroup && this.selectedTransitionsGroup) {
+      const currentTransitions = new Set(
+        this.editorView.getNodes().flatMap((node) => node.getTransitions()),
+      );
+      this.displayTransitions(
+        this.lastTransitions.filter((transition) => currentTransitions.has(transition)),
+      );
+    }
   }
 
   filtertransitionToDisplay(transition: Transition, trainrun: Trainrun) {
@@ -186,6 +216,7 @@ export class TransitionsView {
   }
 
   displayTransitions(inputTransitions: Transition[]) {
+    this.lastTransitions = inputTransitions;
     const selectedTrainrun: Trainrun = this.editorView.getSelectedTrainrun();
     let connectedTrainIds: number[] = [];
     if (selectedTrainrun !== null) {
@@ -219,7 +250,7 @@ export class TransitionsView {
     }
 
     const transitionsGroup = rootGroup
-      .selectAll<SVGElement, TransitionViewObject>(StaticDomTags.TRANSITION_ROOT_CONTAINER_DOM_REF)
+      .selectAll<SVGGElement, TransitionViewObject>(StaticDomTags.TRANSITION_ROOT_CONTAINER_DOM_REF)
       .data(
         TransitionsView.createTransitionViewObjects(
           this.editorView,
@@ -272,6 +303,11 @@ export class TransitionsView {
       connectedTrainIds,
       this.editorView,
     );
+
+    transitionsGroup
+      .merge(grpEnter)
+      .selectAll<SVGPathElement, TransitionViewObject>(`.${StaticDomTags.TRANSITION_LINE_CLASS}`)
+      .style("pointer-events", this.corridorMode ? "none" : null);
 
     if (!this.editorView.isElementDragging()) {
       this.createNonStopToggle(grpEnter, selectedTrainrun, connectedTrainIds);

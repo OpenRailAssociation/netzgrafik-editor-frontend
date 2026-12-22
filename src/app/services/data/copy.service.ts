@@ -1,5 +1,5 @@
 import {Injectable, OnDestroy} from "@angular/core";
-import {DataService} from "./data.service";
+import {CorridorTopologyError, DataService} from "./data.service";
 import {
   FreeFloatingTextDto,
   NetzgrafikDto,
@@ -20,6 +20,7 @@ import {Node} from "../../models/node.model";
 import {ConnectionDto, PortDto} from "../../data-structures/technical.data.structures";
 import {NoteService} from "./note.service";
 import {Note} from "../../models/note.model";
+import {LogService} from "../../logger/log.service";
 
 @Injectable({
   providedIn: "root",
@@ -34,6 +35,7 @@ export class CopyService implements OnDestroy {
     private readonly filterService: FilterService,
     private readonly uiInteractionService: UiInteractionService,
     private readonly undoService: UndoService,
+    private readonly logService: LogService,
   ) {}
 
   ngOnDestroy() {
@@ -48,6 +50,7 @@ export class CopyService implements OnDestroy {
     this.filterTrainrunSection(copiedNetzgrafik);
     this.filterNote(copiedNetzgrafik);
     this.filterMultiSelected(copiedNetzgrafik);
+    this.filterCorridors(copiedNetzgrafik);
     this.removeEmptyTrainruns(copiedNetzgrafik);
     this.removeConnections(copiedNetzgrafik);
     this.saveCopiedDataToLocalStorage(copiedNetzgrafik);
@@ -158,6 +161,44 @@ export class CopyService implements OnDestroy {
     );
   }
 
+  private filterCorridors(copiedNetzgrafik: NetzgrafikDto) {
+    if (!copiedNetzgrafik.topology) {
+      return;
+    }
+    const nodeIds = new Set(copiedNetzgrafik.nodes.map((node) => node.id));
+    const sectionIds = new Set(copiedNetzgrafik.trainrunSections.map((section) => section.id));
+    const existingNodeIds = new Set(this.nodeService.getNodes().map((node) => node.getId()));
+    const allNodesCopied = [...existingNodeIds].every((id) => nodeIds.has(id));
+    copiedNetzgrafik.topology.corridorSegments = copiedNetzgrafik.topology.corridorSegments.flatMap(
+      (segment) => {
+        const endpoints = [segment.sourceNodeId, segment.targetNodeId];
+        const include =
+          endpoints.every((id) => nodeIds.has(id) || !existingNodeIds.has(id)) &&
+          (allNodesCopied || endpoints.some((id) => nodeIds.has(id)));
+        if (!include) {
+          return [];
+        }
+        const visualTrainrunSectionPaths = segment.visualElements.visualTrainrunSectionPaths.filter(
+          (path) => sectionIds.has(path.trainrunSectionId),
+        );
+        const referenced = new Set([
+          ...(segment.visualElements.visualPath?.drawNodeIds ?? []),
+          ...visualTrainrunSectionPaths.flatMap((path) => path.drawNodeIds),
+        ]);
+        return [
+          {
+            ...segment,
+            visualElements: {
+              ...segment.visualElements,
+              visualTrainrunSectionPaths,
+              drawNodes: segment.visualElements.drawNodes.filter((node) => referenced.has(node.id)),
+            },
+          },
+        ];
+      },
+    );
+  }
+
   private removeConnections(copiedNetzgrafik: NetzgrafikDto) {
     copiedNetzgrafik.nodes.forEach((n: NodeDto) => {
       n.connections = n.connections.filter((c: ConnectionDto) => {
@@ -179,8 +220,15 @@ export class CopyService implements OnDestroy {
     const netzgrafik: NetzgrafikDto = this.loadCopiedDataFromLocalStorage();
     if (netzgrafik !== undefined) {
       this.undoService.pushCurrentVersion(true);
-      this.dataService.insertCopyNetzgrafikDto(netzgrafik);
+      try {
+        this.dataService.insertCopyNetzgrafikDto(netzgrafik);
+      } catch (error) {
+        if (!(error instanceof CorridorTopologyError)) throw error;
+        this.logService.error(error.message);
+        return;
+      }
       this.nodeService.unselectAllNodes();
+      this.undoService.recordCurrentVersion();
     }
   }
 

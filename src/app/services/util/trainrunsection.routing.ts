@@ -23,6 +23,19 @@ import {TrafficSide} from "../../data-structures/business.data.structures";
 import {Node} from "../../models/node.model";
 import {Port} from "../../models/port.model";
 
+export interface TrainrunSectionRoutingNode {
+  getPositionX(): number;
+  getPositionY(): number;
+  getNodeWidth(): number;
+  getNodeHeight(): number;
+  getNodeTextAreaHeight(): number;
+}
+
+export interface TrainrunSectionRoutingPort {
+  getPositionAlignment(): PortAlignment;
+  getPositionIndex(): number;
+}
+
 export class SimpleTrainrunSectionRouter {
   private static trafficSideType: TrafficSide = "leftHand";
 
@@ -37,7 +50,10 @@ export class SimpleTrainrunSectionRouter {
     );
   }
 
-  static getPortPositionForTrainrunSectionRouting(node: Node, port: Port): Vec2D {
+  static getPortPositionForTrainrunSectionRouting(
+    node: TrainrunSectionRoutingNode,
+    port: TrainrunSectionRoutingPort,
+  ): Vec2D {
     const topLeftPosition = new Vec2D(node.getPositionX(), node.getPositionY());
 
     let x = 0;
@@ -67,7 +83,10 @@ export class SimpleTrainrunSectionRouter {
     return new Vec2D(x, y);
   }
 
-  static getPortPositionForTransitionAndConnectionRouting(node: Node, port: Port): Vec2D {
+  static getPortPositionForTransitionAndConnectionRouting(
+    node: TrainrunSectionRoutingNode,
+    port: TrainrunSectionRoutingPort,
+  ): Vec2D {
     const topLeftPosition = new Vec2D(node.getPositionX(), node.getPositionY());
 
     let x = 0;
@@ -97,7 +116,10 @@ export class SimpleTrainrunSectionRouter {
     return new Vec2D(x, y);
   }
 
-  static getSimpleTrainrunSectionFirstPoint(portPosition: Vec2D, port: Port): Vec2D | undefined {
+  static getSimpleTrainrunSectionFirstPoint(
+    portPosition: Vec2D,
+    port: TrainrunSectionRoutingPort,
+  ): Vec2D | undefined {
     if (port.getPositionAlignment() === PortAlignment.Top) {
       return Vec2D.add(
         portPosition,
@@ -124,7 +146,7 @@ export class SimpleTrainrunSectionRouter {
 
   static getSimpleTransitionFirstPoint(
     portPosition: Vec2D,
-    port: Port,
+    port: TrainrunSectionRoutingPort,
     scaleFactor: number,
   ): Vec2D | undefined {
     if (port.getPositionAlignment() === PortAlignment.Top) {
@@ -141,7 +163,7 @@ export class SimpleTrainrunSectionRouter {
 
   static getBezierCurveControlPoint(
     portPosition: Vec2D,
-    port: Port,
+    port: TrainrunSectionRoutingPort,
     oppositePortPosition: Vec2D,
   ): Vec2D | undefined {
     if (port.getPositionAlignment() === PortAlignment.Top) {
@@ -195,10 +217,10 @@ export class SimpleTrainrunSectionRouter {
   }
 
   static routeTrainrunSection(
-    sourceNode: Node,
-    sourcePort: Port,
-    targetNode: Node,
-    targetPort: Port,
+    sourceNode: TrainrunSectionRoutingNode,
+    sourcePort: TrainrunSectionRoutingPort,
+    targetNode: TrainrunSectionRoutingNode,
+    targetPort: TrainrunSectionRoutingPort,
   ): Vec2D[] {
     const s = SimpleTrainrunSectionRouter.getPortPositionForTrainrunSectionRouting(
       sourceNode,
@@ -213,7 +235,11 @@ export class SimpleTrainrunSectionRouter {
     return [s, s1, t1, t];
   }
 
-  static routeTransition(node: Node, port1: Port, port2: Port): Vec2D[] {
+  static routeTransition(
+    node: TrainrunSectionRoutingNode,
+    port1: TrainrunSectionRoutingPort,
+    port2: TrainrunSectionRoutingPort,
+  ): Vec2D[] {
     const s = SimpleTrainrunSectionRouter.getPortPositionForTransitionAndConnectionRouting(
       node,
       port1,
@@ -278,7 +304,11 @@ export class SimpleTrainrunSectionRouter {
     return [s, s1, t1, t];
   }
 
-  static routeConnection(node: Node, port1: Port, port2: Port): Vec2D[] {
+  static routeConnection(
+    node: Node,
+    port1: TrainrunSectionRoutingPort,
+    port2: TrainrunSectionRoutingPort,
+  ): Vec2D[] {
     // https://developer.mozilla.org/de/docs/Web/SVG/Tutorial/Pfade
     const start = SimpleTrainrunSectionRouter.getPortPositionForTransitionAndConnectionRouting(
       node,

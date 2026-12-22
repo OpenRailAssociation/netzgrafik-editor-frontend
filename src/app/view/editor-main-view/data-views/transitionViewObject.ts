@@ -15,7 +15,9 @@ export class TransitionViewObject {
     const node = editorView.getNodeFromTransition(transition);
     const port1 = node.getPort(transition.getPortId1());
     const port2 = node.getPort(transition.getPortId2());
-    this.path = SimpleTrainrunSectionRouter.routeTransition(node, port1, port2);
+    const routingPort1 = editorView.corridorView.getRoutingPort(node, port1);
+    const routingPort2 = editorView.corridorView.getRoutingPort(node, port2);
+    this.path = SimpleTrainrunSectionRouter.routeTransition(node, routingPort1, routingPort2);
     this.key = this.generateKey();
   }
 

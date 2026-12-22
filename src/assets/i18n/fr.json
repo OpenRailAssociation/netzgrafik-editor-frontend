@@ -180,6 +180,66 @@
       }
     },
     "view": {
+      "editor-main-view": {
+        "corridor": {
+          "track-count-title": "Nombre maximal de voies sur le segment",
+          "track-count-corridor-title": "Nombre maximal de voies sur tous les segments de ce corridor",
+          "track-count-corridor": "Définir à {$count} le nombre de voies de tous les segments de ce corridor",
+          "track-count-segment": "Définir à {$count} le nombre de voies de ce segment",
+          "track-scope-corridor": "Voies : corridor entier",
+          "track-scope-segment": "Voies : ce segment",
+          "scope-option-segment": "Modifier ce segment",
+          "scope-option-corridor": "Modifier le corridor entier",
+          "scope-segment": "Segment",
+          "scope-corridor": "Corridor",
+          "invalid-endpoint": "L'extrémité {$node} du corridor n'est pas un nœud réel",
+          "same-endpoints": "Les extrémités du corridor doivent être distinctes : {$node}",
+          "duplicate-segment": "Segment de corridor en double {$segment}",
+          "duplicate-mapped-segment": "Les extrémités du corridor sont ambiguës après association des noms de nœuds : {$source} – {$target}",
+          "missing-section": "Impossible d'associer la section de train importée {$section}",
+          "section-off-segment": "La section de train importée {$section} n'appartient pas à son corridor",
+          "conflicting-geometry": "Impossible de fusionner des formes différentes pour la section de train {$section}",
+          "split": {
+            "failed": "Le corridor n'a pas pu être divisé à cet endroit. Choisissez une autre position ou un autre chemin."
+          },
+          "filtered-corridor-warning": "La modification de ce corridor peut aussi changer l'affichage des trains filtrés.",
+          "move-drawnode": "Déplacer le DrawNode, y compris les trains associés masqués par les filtres",
+          "convert-drawnode": "Convertir en nœud (S)",
+          "hidden-train-heading": "Trains filtrés concernés",
+          "hidden-train-detail": "Déplacement : {$move} · supprimer le DrawNode : {$remove}",
+          "move-train-impact": "Déplacer · trains : {$total} · filtrés : {$hidden}",
+          "remove-train-impact": "Supprimer le point · trains : {$total} · filtrés : {$hidden}",
+          "drawnode-accessible": "Point de forme. Sélectionner avec Entrée, déplacer avec les flèches. Seul le dessin change, pas l'itinéraire des trains.",
+          "drawnode-accessible-impact": "{$base} Trains concernés : {$total}, filtrés : {$hidden}.",
+          "remove-point-title": "Supprimer le point de forme ?",
+          "remove-point-confirm": "Trains concernés : {$total} (dont {$hidden} filtrés). Aucun train ni arrêt ne sera supprimé.",
+          "remove-point-action": "Supprimer le point",
+          "remove-point-cancel": "Annuler",
+          "nudge-left": "Déplacer le point de forme vers la gauche",
+          "nudge-right": "Déplacer le point de forme vers la droite",
+          "nudge-up": "Déplacer le point de forme vers le haut",
+          "nudge-down": "Déplacer le point de forme vers le bas",
+          "drawnode-train-pin": "Faire glisser le repère pour détacher ou réattacher le train {$train}.",
+          "merge": {
+            "title": "Fusionner le corridor",
+            "confirm": "Certaines sections de parcours commencent ou se terminent à ce nœud et ne peuvent pas être fusionnées. Supprimer ces sections et fusionner le corridor ?",
+            "track-count": "Les segments de corridor ayant un nombre de voies différent ne peuvent pas être fusionnés."
+          },
+          "edit": {
+            "occupied": "Ce corridor est utilisé par des trains. Modifiez d'abord les parcours avant de changer ses extrémités ou de le supprimer."
+          },
+          "delete": {
+            "title": "Supprimer le corridor",
+            "confirm": "Supprimer les segments de corridor sélectionnés et toutes leurs sections de parcours de train ?",
+            "changed": "Le corridor a été modifié. Veuillez réessayer de le supprimer."
+          },
+          "reattach": {
+            "same-node": "Les deux extrémités d'un segment de corridor doivent être des nœuds différents.",
+            "train-already-present": "Un train utilisant ce corridor passe déjà par le nœud cible.",
+            "target-exists": "Un corridor existe déjà sur la liaison cible. Sa géométrie et ses propriétés n'ont pas été modifiées."
+          }
+        }
+      },
       "card-grid": {
         "card": {
           "open": "Ouvrir"
@@ -401,6 +461,8 @@
         "display-nodes-without-visible-trainruns": "Afficher les nœuds sans trajets de train (visibles)",
         "display-nodes-with-only-stopping-trainruns": "Afficher les nœuds où les trains s'arrêtent",
         "display-nodes-full-name": "Afficher les noms complets des nœuds",
+        "display-drawnodes": "Afficher les DrawNodes",
+        "corridor-only": "Afficher uniquement les corridors et les nœuds",
         "notes": "Notes",
         "display-notes": "Afficher les notes",
         "reset-display-filter": "Réinitialiser l'affichage des filtres",
@@ -452,6 +514,8 @@
         "zoom-in": "Zoom avant",
         "topology-editor-disabled": "Éditeur de topologie désactivé",
         "topology-editor-enabled": "Éditeur de topologie activé",
+        "corridor-editor-disabled": "Modifier les corridors — désactivé",
+        "corridor-editor-enabled": "Modifier les corridors — activé",
         "multiple-selection-tool-disabled": "Outil de sélection multiple désactivé",
         "multiple-selection-tool-enabled": "Outil de sélection multiple activé",
         "note-editor-disabled": "Éditeur de notes désactivé",
@@ -540,6 +604,7 @@
           "export-netzgrafik-as-json": "Exporter le réticulaire au format JSON",
           "import-netzgrafik": "Importer le réticulaire",
           "import-netzgrafik-error": "Le réticulaire n'a pas pu être importé.",
+          "import-corridor-error": "Impossible d'importer la topologie des corridors : {$reason}",
           "export-png-error": "Erreur lors de l'export PNG",
           "import-netzgrafik-as-json": "Importer le réticulaire au format JSON",
           "import-netzgrafik-as-json-info-3rd-party": "Réticulaire au format JSON de tiers détecté : heuristique d'importation appliquée.",

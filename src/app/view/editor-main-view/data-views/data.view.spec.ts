@@ -11,6 +11,7 @@ import {NetzgrafikColoringService} from "../../../services/data/netzgrafikColori
 import {UndoService} from "../../../services/data/undo.service";
 import {CopyService} from "../../../services/data/copy.service";
 import {LogService} from "../../../logger/log.service";
+import {I18nService} from "../../../core/i18n/i18n.service";
 import {LogPublishersService} from "../../../logger/log.publishers.service";
 import {FilterService} from "../../../services/ui/filter.service";
 import {UiInteractionService} from "../../../services/ui/ui.interaction.service";
@@ -111,6 +112,7 @@ describe("Editor-DataView", () => {
       filterService,
       uiInteractionService,
       undoService,
+      logService,
     );
 
     const viewportCullService = new ViewportCullService(
@@ -154,6 +156,8 @@ describe("Editor-DataView", () => {
       undefined,
       positionTransformationService,
       autoLayoutService,
+      logService,
+      new I18nService(),
     );
 
     new EditorView(
@@ -217,7 +221,7 @@ describe("Editor-DataView", () => {
     const ts = trainrunSectionService.getTrainrunSectionFromId(3);
     const cvo1 = new TrainrunSectionViewObject(editorView, ts);
     expect(cvo1.key).toBe(
-      "#3@1234_false_false_0_39_49_39_49_1_21_39_0_0_141_39_0_180_0_S_20_7/24_4_1_0_S_20_7/24_20_0_round_trip_false_true_false_false_false_false_true_false_false_false_leftHand_false_true_true_true_false_false_true_true_true_false_0_false_oblique_92_96_2_true_true_true_1_false_true_true_0_false_true_true(130,80)(194,80)(254,80)(318,80)",
+      "#3@1234_false_false_0_39_49_39_49_1_21_39_0_0_141_39_0_180_0_S_20_7/24_4_1_0_S_20_7/24_20_0_round_trip_false_true_false_false_false_false_true_false_false_false_leftHand_false_false_true_true_true_false_false_true_true_true_false_0_false_oblique_92_96_2_true_true_true_1_false_true_true_0_false_true_true(130,80)(194,80)(254,80)(318,80)",
     );
   });
 

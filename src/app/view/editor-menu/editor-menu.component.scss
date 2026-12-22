@@ -233,6 +233,33 @@ $COLOR_TOPO_EDITOR_ACTIVE: #eb0000;
   color: $COLOR_TOPO_EDITOR_ACTIVE;
 }
 
+.ButtonCorridorEditor {
+  width: $EDITOR_MENU_BUTTON_SIZE;
+  height: $INSIDE_OBJECT_HEIGHT;
+  min-width: $EDITOR_MENU_BUTTON_SIZE;
+  max-width: $EDITOR_MENU_BUTTON_SIZE;
+  padding: 8px 0 0 0;
+  margin: 0;
+  outline: none;
+  border: none;
+  border-left: $BORDER_SIZE solid $COLOR_MUTED_SILVER;
+  cursor: pointer;
+}
+
+.ButtonCorridorEditor:hover {
+  border-bottom: 3px solid var(--sbb-primary-alternative-button-background-color-hover);
+}
+
+.ButtonCorridorEditor.CorridorEditing {
+  border-bottom: 3px solid $COLOR_TOPO_EDITOR_ACTIVE;
+  color: $COLOR_TOPO_EDITOR_ACTIVE;
+}
+
+.ButtonCorridorEditor.readonly:hover,
+.ButtonCorridorEditor.isStreckengrafikEditing:hover {
+  border-bottom: 0 solid var(--sbb-header-lean-background-color);
+}
+
 .ButtonNoteEditor {
   width: $EDITOR_MENU_BUTTON_SIZE;
   height: $INSIDE_OBJECT_HEIGHT;
