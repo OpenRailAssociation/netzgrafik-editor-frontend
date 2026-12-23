@@ -18,9 +18,7 @@ import {Node} from "../../models/node.model";
 import {TrainrunSection} from "../../models/trainrunsection.model";
 import {GeneralViewFunctions} from "../../view/util/generalViewFunctions";
 import {
-  BackwardNonStopTrainrunIterator,
   BackwardTrainrunIterator,
-  NonStopTrainrunIterator,
   TrainrunIterator,
 } from "../util/trainrun.iterator";
 import {LogService} from "../../logger/log.service";
@@ -920,7 +918,7 @@ export class TrainrunService {
   }
 
   public getNonStopIterator(node: Node, trainrunSection: TrainrunSection) {
-    return new NonStopTrainrunIterator(this.logService, node, trainrunSection);
+    return new TrainrunIterator(this.logService, node, trainrunSection).takeWhile((pair) => pair.node.isNonStop(pair.trainrunSection));
   }
 
   public getBackwardIterator(node: Node, trainrunSection: TrainrunSection) {
@@ -928,7 +926,7 @@ export class TrainrunService {
   }
 
   public getBackwardNonStopIterator(node: Node, trainrunSection: TrainrunSection) {
-    return new BackwardNonStopTrainrunIterator(this.logService, node, trainrunSection);
+    return new BackwardTrainrunIterator(this.logService, node, trainrunSection).takeWhile((pair) => pair.node.isNonStop(pair.trainrunSection));
   }
 
   /**
