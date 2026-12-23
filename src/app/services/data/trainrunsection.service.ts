@@ -1639,45 +1639,34 @@ export class TrainrunSectionService implements OnDestroy {
         section.getTargetNode(),
         section,
       );
-      while (
-        backwardIterator.hasNext() &&
-        (backwardIterator.current().node.getIsCollapsed() ||
-          (includeExpandedNonStopNodes &&
-            backwardIterator.current().node.isNonStop(backwardIterator.current().trainrunSection)))
-      ) {
+      while (backwardIterator.hasNext()) {
         backwardIterator.next();
       }
       const startNode = backwardIterator.current().node;
       const startSection = backwardIterator.current().trainrunSection;
 
       // Build group using TrainrunIterator to leverage existing graph traversal
-      const group: TrainrunSection[] = [];
-      const iterator = this.trainrunService.getIterator(startNode, startSection);
+      const sectionIterator = this.trainrunService.getIterator(startNode, startSection);
 
-      // Traverse the trainrun and collect sections with collapsed intermediate nodes
-      while (iterator.hasNext()) {
-        const pair = iterator.next();
-
-        if (visitedSections.has(pair.trainrunSection.getId())) {
-          throw new Error(
-            `Cycle detected in trainrun section group: section ${pair.trainrunSection.getId()} already visited for trainrun ${pair.trainrunSection.getTrainrunId()}`,
-          );
-        }
-
-        group.push(pair.trainrunSection);
-        visitedSections.add(pair.trainrunSection.getId());
-
-        // Stop if we reach a non-collapsed node (and optionally a non-stop node)
-        if (
+      // Stop if we reach a non-collapsed node (and optionally a non-stop node)
+      const groupIterator = TrainrunIterator.groupBy(
+        sectionIterator,
+        (pair) =>
           !pair.node.getIsCollapsed() &&
-          !(includeExpandedNonStopNodes && pair.node.isNonStop(pair.trainrunSection))
-        ) {
-          break;
-        }
-      }
+          !(includeExpandedNonStopNodes && pair.node.isNonStop(pair.trainrunSection)),
+      );
 
-      if (group.length > 0) {
-        groups.push(group);
+      for (const group of groupIterator) {
+        for (const {trainrunSection} of group) {
+          if (visitedSections.has(trainrunSection.getId())) {
+            throw new Error(
+              `Cycle detected in trainrun section group: section ${trainrunSection.getId()} already visited for trainrun ${trainrunSection.getTrainrunId()}`,
+            );
+          }
+          visitedSections.add(trainrunSection.getId());
+        }
+
+        groups.push(group.map(({trainrunSection}) => trainrunSection));
       }
     });
 
