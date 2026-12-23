@@ -12,13 +12,16 @@ import {NodeService} from "./node.service";
 import {TrainrunSectionValidator} from "../util/trainrunsection.validator";
 import {Trainrun} from "../../models/trainrun.model";
 import {MathUtils} from "../../utils/math";
-import {GeneralViewFunctions} from "../../view/util/generalViewFunctions";
 import {LeftAndRightTimeStructure} from "./trainrun-section-times.service";
 import {TrainrunsectionHelper} from "../util/trainrunsection.helper";
 import {Transition} from "../../models/transition.model";
 import {takeUntil} from "rxjs/operators";
 import {FilterService} from "../ui/filter.service";
-import {DirectedTrainrunSectionProxy, TrainrunIterator} from "../util/trainrun.iterator";
+import {
+  DirectedTrainrunSectionProxy,
+  TrainrunIterator,
+  UntilNodeTrainrunIterator,
+} from "../util/trainrun.iterator";
 import {
   Operation,
   TrainrunCreateOperation,
@@ -356,19 +359,6 @@ export class TrainrunSectionService implements OnDestroy {
     trainrunSection.setTravelTime(travelTime);
     trainrunSection.setBackwardTravelTime(backwardTravelTime);
     this.trainrunSectionTimesUpdated(trainrunSection);
-  }
-
-  private updateTrainrunSectionLeftAndRightTimes(
-    section: DirectedTrainrunSectionProxy,
-    timeStructure: LeftAndRightTimeStructure,
-  ) {
-    section.setTailDeparture(timeStructure.leftDepartureTime);
-    section.setTailArrival(timeStructure.leftArrivalTime);
-    section.setHeadDeparture(timeStructure.rightDepartureTime);
-    section.setHeadArrival(timeStructure.rightArrivalTime);
-    section.setTravelTime(timeStructure.travelTime);
-    section.setReverseTravelTime(timeStructure.bottomTravelTime);
-    this.trainrunSectionTimesUpdated(section.trainrunSection);
   }
 
   private trainrunSectionTimesUpdated(trainrunSection: TrainrunSection) {
@@ -857,35 +847,44 @@ export class TrainrunSectionService implements OnDestroy {
     }
   }
 
-  setTimeStructureToSingleTrainrunSection(
-    section: DirectedTrainrunSectionProxy,
-    timeStructure: LeftAndRightTimeStructure,
-  ) {
-    this.updateTrainrunSectionLeftAndRightTimes(section, timeStructure);
-    this.operation.emit(
-      new TrainrunUpdateOperation(section.trainrunSection.getTrainrun(), ["times"]),
-    );
-  }
-
   setTimeStructureToTrainrunSections(
     timeStructure: LeftAndRightTimeStructure,
     trainrunSection: TrainrunSection,
+    leftNode: Node,
+    rightNode: Node,
     precision = 0,
   ) {
-    const firstTrainrunSection =
-      this.trainrunService.getFirstNonStopTrainrunSection(trainrunSection);
-    const firstSourceNode = firstTrainrunSection.getSourceNode();
-    const lastTrainrunSection = this.trainrunService.getLastNonStopTrainrunSection(
-      firstSourceNode,
-      firstTrainrunSection,
+    // Grab the source/target sections
+    let firstTrainrunSection: TrainrunSection, lastTrainrunSection: TrainrunSection;
+    const sourceToTargetIterator = new TrainrunIterator(
+      null,
+      trainrunSection.getTargetNode(),
+      trainrunSection,
     );
+    for (const pair of sourceToTargetIterator) {
+      if (pair.node === leftNode || pair.node === rightNode) {
+        firstTrainrunSection = pair.trainrunSection;
+        break;
+      }
+    }
+    const targetToSourceIterator = new TrainrunIterator(
+      null,
+      trainrunSection.getSourceNode(),
+      trainrunSection,
+    );
+    for (const pair of targetToSourceIterator) {
+      if (pair.node === leftNode || pair.node === rightNode) {
+        lastTrainrunSection = pair.trainrunSection;
+        break;
+      }
+    }
+
+    const firstSourceNode = firstTrainrunSection.getSourceNode();
     const lastTargetNode = lastTrainrunSection.getTargetNode();
 
     // Get rid of left/right paradigm
-    const isTargetRightOrBottom =
-      GeneralViewFunctions.getRightOrBottomNode(firstSourceNode, lastTargetNode) === lastTargetNode;
     let sourceDepartureTime, travelTime, targetDepartureTime, backwardTravelTime;
-    if (isTargetRightOrBottom) {
+    if (lastTargetNode === rightNode) {
       sourceDepartureTime = timeStructure.leftDepartureTime;
       targetDepartureTime = timeStructure.rightDepartureTime;
       travelTime = timeStructure.travelTime;
@@ -898,40 +897,37 @@ export class TrainrunSectionService implements OnDestroy {
     }
 
     // Source to target
-    const totalCumulativeTravelTime = this.trainrunService.getCumulativeTravelTime(
-      firstTrainrunSection,
-      "sourceToTarget",
+    const totalCumulativeTravelTime = this.trainrunService.getIteratorCumulativeTravelTime(
+      new UntilNodeTrainrunIterator(firstSourceNode, firstTrainrunSection, lastTargetNode),
     );
     this.setTimeStructureInDirection({
       groupDepartureTime: sourceDepartureTime,
       groupTravelTime: travelTime,
-      iterator: this.trainrunService.getNextExpandedStopIterator(
+      iterator: new UntilNodeTrainrunIterator(
         firstSourceNode,
         firstTrainrunSection,
+        lastTargetNode,
       ),
       totalCumulativeTravelTime: totalCumulativeTravelTime,
       precision,
     });
 
     // Target to source
-    const totalCumulativeBackwardTravelTime = this.trainrunService.getCumulativeTravelTime(
-      lastTrainrunSection,
-      "targetToSource",
+    const totalCumulativeBackwardTravelTime = this.trainrunService.getIteratorCumulativeTravelTime(
+      new UntilNodeTrainrunIterator(lastTargetNode, lastTrainrunSection, firstSourceNode),
     );
     this.setTimeStructureInDirection({
       groupDepartureTime: targetDepartureTime,
       groupTravelTime: backwardTravelTime,
-      iterator: this.trainrunService.getNextExpandedStopIterator(
-        lastTargetNode,
-        lastTrainrunSection,
-      ),
+      iterator: new UntilNodeTrainrunIterator(lastTargetNode, lastTrainrunSection, firstSourceNode),
       totalCumulativeTravelTime: totalCumulativeBackwardTravelTime,
       precision,
     });
 
-    const iterator = this.trainrunService.getNextExpandedStopIterator(
+    const iterator = new UntilNodeTrainrunIterator(
       firstSourceNode,
       firstTrainrunSection,
+      lastTargetNode,
     );
     for (const pair of iterator) {
       this.trainrunSectionTimesUpdated(pair.trainrunSection);
@@ -1643,45 +1639,34 @@ export class TrainrunSectionService implements OnDestroy {
         section.getTargetNode(),
         section,
       );
-      while (
-        backwardIterator.hasNext() &&
-        (backwardIterator.current().node.getIsCollapsed() ||
-          (includeExpandedNonStopNodes &&
-            backwardIterator.current().node.isNonStop(backwardIterator.current().trainrunSection)))
-      ) {
+      while (backwardIterator.hasNext()) {
         backwardIterator.next();
       }
       const startNode = backwardIterator.current().node;
       const startSection = backwardIterator.current().trainrunSection;
 
       // Build group using TrainrunIterator to leverage existing graph traversal
-      const group: TrainrunSection[] = [];
-      const iterator = this.trainrunService.getIterator(startNode, startSection);
+      const sectionIterator = this.trainrunService.getIterator(startNode, startSection);
 
-      // Traverse the trainrun and collect sections with collapsed intermediate nodes
-      while (iterator.hasNext()) {
-        const pair = iterator.next();
-
-        if (visitedSections.has(pair.trainrunSection.getId())) {
-          throw new Error(
-            `Cycle detected in trainrun section group: section ${pair.trainrunSection.getId()} already visited for trainrun ${pair.trainrunSection.getTrainrunId()}`,
-          );
-        }
-
-        group.push(pair.trainrunSection);
-        visitedSections.add(pair.trainrunSection.getId());
-
-        // Stop if we reach a non-collapsed node (and optionally a non-stop node)
-        if (
+      // Stop if we reach a non-collapsed node (and optionally a non-stop node)
+      const groupIterator = TrainrunIterator.groupBy(
+        sectionIterator,
+        (pair) =>
           !pair.node.getIsCollapsed() &&
-          !(includeExpandedNonStopNodes && pair.node.isNonStop(pair.trainrunSection))
-        ) {
-          break;
-        }
-      }
+          !(includeExpandedNonStopNodes && pair.node.isNonStop(pair.trainrunSection)),
+      );
 
-      if (group.length > 0) {
-        groups.push(group);
+      for (const group of groupIterator) {
+        for (const {trainrunSection} of group) {
+          if (visitedSections.has(trainrunSection.getId())) {
+            throw new Error(
+              `Cycle detected in trainrun section group: section ${trainrunSection.getId()} already visited for trainrun ${trainrunSection.getTrainrunId()}`,
+            );
+          }
+          visitedSections.add(trainrunSection.getId());
+        }
+
+        groups.push(group.map(({trainrunSection}) => trainrunSection));
       }
     });
 

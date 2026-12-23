@@ -373,6 +373,30 @@ export class TrainrunIterator {
   public hasNext(): boolean {
     return this.pointerElement !== undefined;
   }
+
+  /**
+   * Collect trainrun sections from an iterator, and group them based on a
+   * predicate.
+   *
+   * If the `split` predicate returns true, the pair's node is interpreted as a
+   * boundary between two groups.
+   */
+  static *groupBy(
+    iterator: TrainrunIterator,
+    split: (pair: TrainrunSectionNodePair) => boolean,
+  ): Generator<TrainrunSectionNodePair[], undefined, undefined> {
+    let group = [];
+    for (const pair of iterator) {
+      group.push(pair);
+      if (split(pair)) {
+        yield group;
+        group = [];
+      }
+    }
+    if (group.length > 0) {
+      yield group;
+    }
+  }
 }
 
 export class BackwardTrainrunIterator extends TrainrunIterator {
@@ -525,6 +549,32 @@ export class BackwardExpandedStopIterator extends BackwardTrainrunIterator {
       return this.currentElement;
     }
     return super.next();
+  }
+}
+
+export class UntilNodeTrainrunIterator extends TrainrunIterator {
+  constructor(
+    startNode: Node,
+    startTrainrunSection: TrainrunSection,
+    private endNode: Node,
+  ) {
+    super(null, startNode, startTrainrunSection);
+  }
+
+  public next(): TrainrunSectionNodePair {
+    let currentElement = this.pointerElement!;
+    if (currentElement.node === this.endNode) {
+      this.currentElement = currentElement;
+      this.pointerElement = undefined;
+      return this.currentElement;
+    }
+
+    currentElement = super.next();
+    if (this.pointerElement === null) {
+      // We must reach endNode before reaching the end of the trainrun
+      throw new Error("End node not found");
+    }
+    return currentElement;
   }
 }
 

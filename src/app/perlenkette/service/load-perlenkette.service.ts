@@ -15,6 +15,7 @@ import {Node} from "../../models/node.model";
 import {TrainrunSectionService} from "../../services/data/trainrunsection.service";
 import {NodeService} from "../../services/data/node.service";
 import {FilterService} from "../../services/ui/filter.service";
+import {TrainrunsectionHelper} from "../../services/util/trainrunsection.helper";
 
 @Injectable({
   providedIn: "root",
@@ -142,22 +143,29 @@ export class LoadPerlenketteService implements OnDestroy {
           ),
         );
         let lastNode = startForwardNode;
-        const iterator: TrainrunIterator = this.trainrunService.getIterator(
+        const sectionIterator = this.trainrunService.getIterator(
           startForwardNode,
           startTrainrunSection,
         );
+        const groupIterator = TrainrunIterator.groupBy(
+          sectionIterator,
+          ({node}) => !node.getIsCollapsed(),
+        );
 
         let firstSection = true;
-        for (const currentTrainrunSectionNodePair of iterator) {
-          const trainrunSection = currentTrainrunSectionNodePair.trainrunSection;
-          const node = currentTrainrunSectionNodePair.node;
+        for (const group of groupIterator) {
+          const node = group.at(-1)!.node;
+          const numberOfStops = TrainrunsectionHelper.getStopSectionsFromGroup(
+            group.map((pair) => pair.trainrunSection),
+          ).length;
+
           // Section X
           perlenketteItem.push(
             new PerlenketteSection(
-              trainrunSection.getId(),
+              group.map((pair) => pair.trainrunSection.getId()),
               lastNode,
               node,
-              trainrunSection.getNumberOfStops(),
+              numberOfStops,
               false,
               firstSection,
               false,
@@ -173,7 +181,7 @@ export class LoadPerlenketteService implements OnDestroy {
               node.getFullName(),
               node.getConnectionTime(),
               this.getPerlenketteConnections(trainrun, node),
-              node.getTransition(trainrunSection.getId()),
+              node.getTransition(group.at(-1)!.trainrunSection.getId()),
               false,
               false,
             ),
@@ -182,7 +190,8 @@ export class LoadPerlenketteService implements OnDestroy {
 
           // filter all still visited trainrun sections
           allTrainrunSections = allTrainrunSections.filter(
-            (ts) => ts.getId() !== currentTrainrunSectionNodePair.trainrunSection.getId(),
+            (trainrunSection) =>
+              !group.find((pair) => pair.trainrunSection.getId() === trainrunSection.getId()),
           );
         }
 
