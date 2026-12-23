@@ -373,6 +373,30 @@ export class TrainrunIterator {
   public hasNext(): boolean {
     return this.pointerElement !== undefined;
   }
+
+  /**
+   * Collect trainrun sections from an iterator, and group them based on a
+   * predicate.
+   *
+   * If the `split` predicate returns true, the pair's node is interpreted as a
+   * boundary between two groups.
+   */
+  static *groupBy(
+    iterator: TrainrunIterator,
+    split: (pair: TrainrunSectionNodePair) => boolean,
+  ): Generator<TrainrunSectionNodePair[], undefined, undefined> {
+    let group = [];
+    for (const pair of iterator) {
+      group.push(pair);
+      if (split(pair)) {
+        yield group;
+        group = [];
+      }
+    }
+    if (group.length > 0) {
+      yield group;
+    }
+  }
 }
 
 export class BackwardTrainrunIterator extends TrainrunIterator {
