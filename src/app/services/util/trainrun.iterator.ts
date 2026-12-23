@@ -373,6 +373,15 @@ export class TrainrunIterator {
   public hasNext(): boolean {
     return this.pointerElement !== undefined;
   }
+
+  *takeWhile(predicate: (pair: TrainrunSectionNodePair) => boolean): Generator<TrainrunSectionNodePair, undefined, undefined> {
+    for (const pair of this) {
+      if (!predicate(pair)) {
+        break;
+      }
+      yield pair;
+    }
+  }
 }
 
 export class BackwardTrainrunIterator extends TrainrunIterator {
@@ -415,40 +424,6 @@ export class BackwardTrainrunIterator extends TrainrunIterator {
     this.visitedNodes.push(this.currentElement);
     this.currentElement = currentElement;
     return this.currentElement;
-  }
-}
-
-export class NonStopTrainrunIterator extends TrainrunIterator {
-  /**
-   * Throws an exception if called after the end of the iteration.
-   * Check for `this.hasNext()` before.
-   */
-  public next(): TrainrunSectionNodePair {
-    const currentElement = this.pointerElement!;
-    if (!currentElement.node.isNonStop(currentElement.trainrunSection)) {
-      // The trainrun has a stop and break the forward iteration
-      this.currentElement = currentElement;
-      this.pointerElement = undefined;
-      return this.currentElement;
-    }
-    return super.next();
-  }
-}
-
-export class BackwardNonStopTrainrunIterator extends BackwardTrainrunIterator {
-  /**
-   * Throws an exception if called after the end of the iteration.
-   * Check for `this.hasNext()` before.
-   */
-  public next(): TrainrunSectionNodePair {
-    const currentElement = this.pointerElement!;
-    if (!currentElement.node.isNonStop(currentElement.trainrunSection)) {
-      // The trainrun has a stop and break the backward iteration
-      this.currentElement = currentElement;
-      this.pointerElement = undefined;
-      return this.currentElement;
-    }
-    return super.next();
   }
 }
 
