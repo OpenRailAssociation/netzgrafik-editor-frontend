@@ -17,12 +17,7 @@ import {DataService} from "./data.service";
 import {Node} from "../../models/node.model";
 import {TrainrunSection} from "../../models/trainrunsection.model";
 import {GeneralViewFunctions} from "../../view/util/generalViewFunctions";
-import {
-  BackwardNonStopTrainrunIterator,
-  BackwardTrainrunIterator,
-  NonStopTrainrunIterator,
-  TrainrunIterator,
-} from "../util/trainrun.iterator";
+import {NonStopTrainrunIterator, TrainrunIterator} from "../util/trainrun.iterator";
 import {LogService} from "../../logger/log.service";
 import {LabelService} from "./label.service";
 import {FilterService} from "../ui/filter.service";
@@ -831,13 +826,12 @@ export class TrainrunService {
       return undefined;
     }
     // sections[0] does not ensure to be the first section in the trainrun
-    return this.getBackwardIterator(sections[0].getTargetNode(), sections[0]).last()
-      .trainrunSection;
+    return this.getIterator(sections[0].getTargetNode(), sections[0]).last().trainrunSection;
   }
 
   getFirstNonStopTrainrunSection(trainrunSection: TrainrunSection): TrainrunSection {
     // starts at the target node, goes backwards to find the first section that is not a non-stop section
-    return this.getBackwardNonStopIterator(trainrunSection.getTargetNode(), trainrunSection).last()
+    return this.getNonStopIterator(trainrunSection.getTargetNode(), trainrunSection).last()
       .trainrunSection;
   }
 
@@ -921,14 +915,6 @@ export class TrainrunService {
 
   public getNonStopIterator(node: Node, trainrunSection: TrainrunSection) {
     return new NonStopTrainrunIterator(this.logService, node, trainrunSection);
-  }
-
-  public getBackwardIterator(node: Node, trainrunSection: TrainrunSection) {
-    return new BackwardTrainrunIterator(this.logService, node, trainrunSection);
-  }
-
-  public getBackwardNonStopIterator(node: Node, trainrunSection: TrainrunSection) {
-    return new BackwardNonStopTrainrunIterator(this.logService, node, trainrunSection);
   }
 
   /**

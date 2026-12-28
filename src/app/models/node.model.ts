@@ -389,27 +389,6 @@ export class Node {
     return undefined;
   }
 
-  getPreviousTrainrunSection(trainrunSection: TrainrunSection): TrainrunSection {
-    const t = this.getPortOfTrainrunSection(trainrunSection.getId());
-    if (t === undefined) {
-      return undefined;
-    }
-    let transition = this.getTransitions().find((trans: Transition) => {
-      return trans.getPortId2() === t.getId();
-    });
-    if (transition !== undefined) {
-      return this.getPort(transition.getPortId1()).getTrainrunSection();
-    }
-    transition = this.getTransitions().find((trans: Transition) => {
-      return trans.getPortId1() === t.getId();
-    });
-    if (transition !== undefined) {
-      return this.getPort(transition.getPortId2()).getTrainrunSection();
-    }
-
-    return undefined;
-  }
-
   isEndNode(trainrunSection: TrainrunSection): boolean {
     const port = this.getPortOfTrainrunSection(trainrunSection.getId());
     if (port === undefined) {
