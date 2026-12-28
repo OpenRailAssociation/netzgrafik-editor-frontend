@@ -375,49 +375,6 @@ export class TrainrunIterator {
   }
 }
 
-export class BackwardTrainrunIterator extends TrainrunIterator {
-  /**
-   * Throws an exception if called after the end of the iteration.
-   * Check for `this.hasNext()` before.
-   */
-  public next(): TrainrunSectionNodePair {
-    const currentElement = this.pointerElement!;
-    const trainrunSection = currentElement.node.getPreviousTrainrunSection(
-      currentElement.trainrunSection,
-    );
-
-    if (trainrunSection === undefined) {
-      this.pointerElement = undefined;
-      this.currentElement = currentElement;
-      return this.currentElement;
-    }
-
-    const node = currentElement.node.getOppositeNode(trainrunSection)!;
-    this.pointerElement = new TrainrunSectionNodePair(node, trainrunSection);
-
-    if (
-      this.visitedNodes.find(
-        (element) =>
-          element.node.getId() === node.getId() &&
-          element.trainrunSection.getId() === trainrunSection.getId(),
-      ) !== undefined
-    ) {
-      // The trainrun has a loop -> early break the avoid unfinitiy iterating
-      this.currentElement = this.pointerElement;
-      this.pointerElement = undefined;
-      // log the issue
-      this.logService.error(
-        $localize`:@@app.services.util.trainrun-iteration.error.infinity-loop:Iterator has detected an infinite loop. The iteration terminated early!`,
-        new Error().stack,
-      );
-      return this.currentElement;
-    }
-    this.visitedNodes.push(this.currentElement);
-    this.currentElement = currentElement;
-    return this.currentElement;
-  }
-}
-
 export class NonStopTrainrunIterator extends TrainrunIterator {
   /**
    * Throws an exception if called after the end of the iteration.
@@ -427,23 +384,6 @@ export class NonStopTrainrunIterator extends TrainrunIterator {
     const currentElement = this.pointerElement!;
     if (!currentElement.node.isNonStop(currentElement.trainrunSection)) {
       // The trainrun has a stop and break the forward iteration
-      this.currentElement = currentElement;
-      this.pointerElement = undefined;
-      return this.currentElement;
-    }
-    return super.next();
-  }
-}
-
-export class BackwardNonStopTrainrunIterator extends BackwardTrainrunIterator {
-  /**
-   * Throws an exception if called after the end of the iteration.
-   * Check for `this.hasNext()` before.
-   */
-  public next(): TrainrunSectionNodePair {
-    const currentElement = this.pointerElement!;
-    if (!currentElement.node.isNonStop(currentElement.trainrunSection)) {
-      // The trainrun has a stop and break the backward iteration
       this.currentElement = currentElement;
       this.pointerElement = undefined;
       return this.currentElement;
