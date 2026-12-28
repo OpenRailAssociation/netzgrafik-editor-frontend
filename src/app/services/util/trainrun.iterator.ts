@@ -334,7 +334,7 @@ export class TrainrunIterator implements Iterator<TrainrunSectionNodePair> {
    * Throws an exception if called after the end of the iteration.
    * Check for `this.hasNext()` before.
    */
-  public advance(): TrainrunSectionNodePair {
+  protected advance(): TrainrunSectionNodePair {
     this.currentElement = this.pointerElement!;
     const trainrunSection = this.currentElement.node.getNextTrainrunSection(
       this.currentElement.trainrunSection,
@@ -370,7 +370,7 @@ export class TrainrunIterator implements Iterator<TrainrunSectionNodePair> {
     return this.currentElement;
   }
 
-  public hasNext(): boolean {
+  protected hasNext(): boolean {
     return this.pointerElement !== undefined;
   }
 
