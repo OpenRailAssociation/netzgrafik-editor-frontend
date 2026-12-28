@@ -289,7 +289,7 @@ export class DirectedTrainrunSectionProxy {
  *     (n₂, ts₂)
  *     (n₁, ts₁)
  */
-export class TrainrunIterator {
+export class TrainrunIterator implements Iterator<TrainrunSectionNodePair> {
   protected currentElement: TrainrunSectionNodePair;
   protected pointerElement: TrainrunSectionNodePair | undefined;
 
@@ -312,7 +312,7 @@ export class TrainrunIterator {
   }
 
   public [Symbol.iterator](): Iterator<TrainrunSectionNodePair> {
-    return new TrainrunIteratorIterator(this);
+    return this;
   }
 
   public static first(iterator: Iterable<TrainrunSectionNodePair>): TrainrunSectionNodePair {
@@ -372,6 +372,10 @@ export class TrainrunIterator {
 
   public hasNext(): boolean {
     return this.pointerElement !== undefined;
+  }
+
+  public next(): IteratorResult<TrainrunSectionNodePair> {
+    return this.hasNext() ? {value: this.advance()} : {done: true, value: undefined};
   }
 }
 
@@ -449,13 +453,5 @@ export class BackwardNonStopTrainrunIterator extends BackwardTrainrunIterator {
       return this.currentElement;
     }
     return super.advance();
-  }
-}
-
-class TrainrunIteratorIterator implements Iterator<TrainrunSectionNodePair> {
-  constructor(private iterator: TrainrunIterator) {}
-
-  public next(): IteratorResult<TrainrunSectionNodePair> {
-    return this.iterator.hasNext() ? {value: this.iterator.advance()} : {done: true, value: undefined};
   }
 }
