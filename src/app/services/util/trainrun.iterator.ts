@@ -289,7 +289,11 @@ export class DirectedTrainrunSectionProxy {
  *     (n₂, ts₂)
  *     (n₁, ts₁)
  */
-export class TrainrunIterator implements Iterator<TrainrunSectionNodePair> {
+export class TrainrunIterator implements IterableIterator<
+  TrainrunSectionNodePair,
+  undefined,
+  undefined
+> {
   protected currentElement: TrainrunSectionNodePair;
   protected pointerElement: TrainrunSectionNodePair | undefined;
 
@@ -311,7 +315,7 @@ export class TrainrunIterator implements Iterator<TrainrunSectionNodePair> {
     this.visitedNodes.push(this.currentElement);
   }
 
-  public [Symbol.iterator](): Iterator<TrainrunSectionNodePair> {
+  public [Symbol.iterator](): TrainrunIterator {
     return this;
   }
 
