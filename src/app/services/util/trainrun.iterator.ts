@@ -311,12 +311,15 @@ export class TrainrunIterator {
     this.visitedNodes.push(this.currentElement);
   }
 
-  public current(): TrainrunSectionNodePair {
-    return this.currentElement;
-  }
-
   public [Symbol.iterator](): Iterator<TrainrunSectionNodePair> {
     return new TrainrunIteratorIterator(this);
+  }
+
+  public static first(iterator: Iterable<TrainrunSectionNodePair>): TrainrunSectionNodePair {
+    for (const pair of iterator) {
+      return pair;
+    }
+    return undefined;
   }
 
   public static last(iterator: Iterable<TrainrunSectionNodePair>): TrainrunSectionNodePair {

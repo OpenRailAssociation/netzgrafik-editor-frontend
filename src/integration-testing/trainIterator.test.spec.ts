@@ -7,7 +7,11 @@ import {ResourceService} from "../app/services/data/resource.service";
 import {LogService} from "../app/logger/log.service";
 import {LogPublishersService} from "../app/logger/log.publishers.service";
 import {NetzgrafikUnitTesting} from "./netzgrafik.unit.testing";
-import {NonStopTrainrunIterator, TrainrunIterator} from "../app/services/util/trainrun.iterator";
+import {
+  NonStopTrainrunIterator,
+  TrainrunIterator,
+  TrainrunSectionNodePair,
+} from "../app/services/util/trainrun.iterator";
 import {NoteService} from "../app/services/data/note.service";
 import {LabelGroupService} from "../app/services/data/labelgroup.service";
 import {LabelService} from "../app/services/data/label.service";
@@ -86,10 +90,12 @@ describe("TrainrunSection Service Test", () => {
       node1,
       node1.getTrainrunSection(startingTrainrunSection.getTrainrun()),
     );
+    let last: TrainrunSectionNodePair;
     for (const iteratorObject of itr) {
       expect(iteratorObject.node.getId()).toBe(iteratorNodeIds.shift());
+      last = iteratorObject;
     }
-    expect(itr.current().node.getId()).toBe(node2.getId());
+    expect(last.node.getId()).toBe(node2.getId());
     expect(iteratorNodeIds.length).toBe(0);
   });
 
@@ -117,10 +123,12 @@ describe("TrainrunSection Service Test", () => {
       node2,
       node2.getTrainrunSection(startingTrainrunSection.getTrainrun()),
     );
+    let last: TrainrunSectionNodePair;
     for (const iteratorObject of itr) {
       expect(iteratorObject.node.getId()).toBe(iteratorNodeIds.shift());
+      last = iteratorObject;
     }
-    expect(itr.current().node.getId()).toBe(node1.getId());
+    expect(last.node.getId()).toBe(node1.getId());
     expect(iteratorNodeIds.length).toBe(0);
   });
 
@@ -148,10 +156,12 @@ describe("TrainrunSection Service Test", () => {
       node2,
       node2.getTrainrunSection(startingTrainrunSection.getTrainrun()),
     );
+    let last: TrainrunSectionNodePair;
     for (const iteratorObject of itr) {
       expect(iteratorObject.node.getId()).toBe(iteratorNodeIds.shift());
+      last = iteratorObject;
     }
-    expect(itr.current().node.getId()).toBe(2);
+    expect(last.node.getId()).toBe(2);
     expect(iteratorNodeIds.length).toBe(0);
   });
 });
