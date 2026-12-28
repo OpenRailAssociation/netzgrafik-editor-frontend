@@ -18,7 +18,11 @@ import {TrainrunsectionHelper} from "../util/trainrunsection.helper";
 import {Transition} from "../../models/transition.model";
 import {takeUntil} from "rxjs/operators";
 import {FilterService} from "../ui/filter.service";
-import {DirectedTrainrunSectionProxy, TrainrunIterator} from "../util/trainrun.iterator";
+import {
+  DirectedTrainrunSectionProxy,
+  TrainrunIterator,
+  TrainrunSectionNodePair,
+} from "../util/trainrun.iterator";
 import {
   Operation,
   TrainrunCreateOperation,
@@ -547,15 +551,17 @@ export class TrainrunSectionService implements OnDestroy {
     const trainrunSection = this.getTrainrunSectionFromId(trainrunSectionId);
 
     const iterator = this.trainrunService.getIterator(nodeFrom, trainrunSection);
-    let previousPair = iterator.next();
-
-    TrainrunSectionValidator.validateOneSection(previousPair.trainrunSection);
-
+    let previousPair: TrainrunSectionNodePair | undefined;
     for (const pair of iterator) {
+      TrainrunSectionValidator.validateOneSection(pair.trainrunSection);
+      if (!previousPair) {
+        previousPair = pair;
+        continue;
+      }
+
       const previousSection = previousPair.getDirectedTrainrunSectionProxy();
       const section = pair.getDirectedTrainrunSectionProxy();
       this.propagateTrainrunSectionTime(previousSection, section);
-      TrainrunSectionValidator.validateOneSection(pair.trainrunSection);
 
       if (
         pair.trainrunSection.getSourceDepartureLock() ||
