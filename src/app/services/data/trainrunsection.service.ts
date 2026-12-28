@@ -18,11 +18,7 @@ import {TrainrunsectionHelper} from "../util/trainrunsection.helper";
 import {Transition} from "../../models/transition.model";
 import {takeUntil} from "rxjs/operators";
 import {FilterService} from "../ui/filter.service";
-import {
-  DirectedTrainrunSectionProxy,
-  TrainrunIterator,
-  TrainrunSectionNodePair,
-} from "../util/trainrun.iterator";
+import {DirectedTrainrunSectionProxy, TrainrunSectionNodePair} from "../util/trainrun.iterator";
 import {
   Operation,
   TrainrunCreateOperation,
@@ -973,7 +969,7 @@ export class TrainrunSectionService implements OnDestroy {
   }: {
     chainDepartureTime: number;
     chainTravelTime: number;
-    iterator: TrainrunIterator;
+    iterator: Iterable<TrainrunSectionNodePair>;
     totalCumulativeTravelTime: number;
     precision: number;
   }) {

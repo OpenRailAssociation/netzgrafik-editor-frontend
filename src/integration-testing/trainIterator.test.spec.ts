@@ -7,11 +7,7 @@ import {ResourceService} from "../app/services/data/resource.service";
 import {LogService} from "../app/logger/log.service";
 import {LogPublishersService} from "../app/logger/log.publishers.service";
 import {NetzgrafikUnitTesting} from "./netzgrafik.unit.testing";
-import {
-  NonStopTrainrunIterator,
-  TrainrunIterator,
-  TrainrunSectionNodePair,
-} from "../app/services/util/trainrun.iterator";
+import {TrainrunIterator, TrainrunSectionNodePair} from "../app/services/util/trainrun.iterator";
 import {NoteService} from "../app/services/data/note.service";
 import {LabelGroupService} from "../app/services/data/labelgroup.service";
 import {LabelService} from "../app/services/data/label.service";
@@ -151,10 +147,12 @@ describe("TrainrunSection Service Test", () => {
 
     const iteratorNodeIds = [1, 2];
 
-    const itr = new NonStopTrainrunIterator(
-      logService,
-      node2,
-      node2.getTrainrunSection(startingTrainrunSection.getTrainrun()),
+    const itr = TrainrunIterator.takeWhileNonStop(
+      new TrainrunIterator(
+        logService,
+        node2,
+        node2.getTrainrunSection(startingTrainrunSection.getTrainrun()),
+      ),
     );
     let last: TrainrunSectionNodePair;
     for (const iteratorObject of itr) {
