@@ -334,7 +334,7 @@ export class TrainrunIterator {
    * Throws an exception if called after the end of the iteration.
    * Check for `this.hasNext()` before.
    */
-  public next(): TrainrunSectionNodePair {
+  public advance(): TrainrunSectionNodePair {
     this.currentElement = this.pointerElement!;
     const trainrunSection = this.currentElement.node.getNextTrainrunSection(
       this.currentElement.trainrunSection,
@@ -380,7 +380,7 @@ export class BackwardTrainrunIterator extends TrainrunIterator {
    * Throws an exception if called after the end of the iteration.
    * Check for `this.hasNext()` before.
    */
-  public next(): TrainrunSectionNodePair {
+  public advance(): TrainrunSectionNodePair {
     const currentElement = this.pointerElement!;
     const trainrunSection = currentElement.node.getPreviousTrainrunSection(
       currentElement.trainrunSection,
@@ -423,7 +423,7 @@ export class NonStopTrainrunIterator extends TrainrunIterator {
    * Throws an exception if called after the end of the iteration.
    * Check for `this.hasNext()` before.
    */
-  public next(): TrainrunSectionNodePair {
+  public advance(): TrainrunSectionNodePair {
     const currentElement = this.pointerElement!;
     if (!currentElement.node.isNonStop(currentElement.trainrunSection)) {
       // The trainrun has a stop and break the forward iteration
@@ -431,7 +431,7 @@ export class NonStopTrainrunIterator extends TrainrunIterator {
       this.pointerElement = undefined;
       return this.currentElement;
     }
-    return super.next();
+    return super.advance();
   }
 }
 
@@ -440,7 +440,7 @@ export class BackwardNonStopTrainrunIterator extends BackwardTrainrunIterator {
    * Throws an exception if called after the end of the iteration.
    * Check for `this.hasNext()` before.
    */
-  public next(): TrainrunSectionNodePair {
+  public advance(): TrainrunSectionNodePair {
     const currentElement = this.pointerElement!;
     if (!currentElement.node.isNonStop(currentElement.trainrunSection)) {
       // The trainrun has a stop and break the backward iteration
@@ -448,7 +448,7 @@ export class BackwardNonStopTrainrunIterator extends BackwardTrainrunIterator {
       this.pointerElement = undefined;
       return this.currentElement;
     }
-    return super.next();
+    return super.advance();
   }
 }
 
@@ -456,6 +456,6 @@ class TrainrunIteratorIterator implements Iterator<TrainrunSectionNodePair> {
   constructor(private iterator: TrainrunIterator) {}
 
   public next(): IteratorResult<TrainrunSectionNodePair> {
-    return this.iterator.hasNext() ? {value: this.iterator.next()} : {done: true, value: undefined};
+    return this.iterator.hasNext() ? {value: this.iterator.advance()} : {done: true, value: undefined};
   }
 }
