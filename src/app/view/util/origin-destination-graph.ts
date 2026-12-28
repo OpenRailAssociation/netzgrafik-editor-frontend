@@ -1,6 +1,6 @@
 import {Trainrun} from "src/app/models/trainrun.model";
 import {TrainrunService} from "src/app/services/data/trainrun.service";
-import {TrainrunIterator} from "src/app/services/util/trainrun.iterator";
+import {TrainrunSectionNodePair} from "src/app/services/util/trainrun.iterator";
 import {Node} from "src/app/models/node.model";
 
 // A vertex indicates a "state": e.g. arriving at a node at a certain time and from a given trainrun.
@@ -276,9 +276,10 @@ const buildSectionEdges = (
       return;
     }
     for (const tsIterator of iterators) {
+      const pairs = [...tsIterator];
       // Forward edges are calculated first, so we can use the successor map.
       const forwardEdges = buildSectionEdgesFromIterator(
-        tsIterator,
+        pairs,
         false,
         timeLimit,
         tsSuccessor,
@@ -288,8 +289,8 @@ const buildSectionEdges = (
       edges.push(...forwardEdges);
       if (!trainrun.isRoundTrip()) continue;
       // Don't forget the reverse direction for round trip trainruns.
-      const ts = tsIterator.last().trainrunSection;
-      const nextIterator = trainrunService.getIterator(tsIterator.last().node, ts);
+      const ts = pairs.at(-1)!.trainrunSection;
+      const nextIterator = trainrunService.getIterator(pairs.at(-1)!.node, ts);
       edges.push(
         ...buildSectionEdgesFromIterator(
           nextIterator,
@@ -305,7 +306,7 @@ const buildSectionEdges = (
 };
 
 const buildSectionEdgesFromIterator = (
-  tsIterator: TrainrunIterator,
+  tsIterator: Iterable<TrainrunSectionNodePair>,
   reverseIterator: boolean,
   timeLimit: number,
   tsSuccessor: Map<number, number>,
