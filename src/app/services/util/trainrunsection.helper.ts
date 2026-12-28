@@ -47,28 +47,31 @@ export class TrainrunsectionHelper {
       rightArrivalTime: 0,
       travelTime: 0,
       bottomTravelTime: 0,
+      stopTime: 0,
+      bottomStopTime: 0,
     };
   }
 
-  static getTravelTime(
+  static getLastSectionTravelTime(
     totalTravelTime: number,
     summedTravelTime: number,
-    travelTimeFactor: number,
-    trsTravelTime: number,
-    isRightNodeNonStopTransit: boolean,
     precision = TrainrunSectionService.TIME_PRECISION,
   ): number {
-    if (isRightNodeNonStopTransit) {
-      return TrainrunsectionHelper.enforceMinimumTravelTime(
-        MathUtils.round(trsTravelTime * travelTimeFactor, precision),
-        precision,
-      );
-    } else {
-      return TrainrunsectionHelper.enforceMinimumTravelTime(
-        MathUtils.round(totalTravelTime - summedTravelTime, precision),
-        precision,
-      );
-    }
+    return TrainrunsectionHelper.enforceMinimumTravelTime(
+      MathUtils.round(totalTravelTime - summedTravelTime, precision),
+      precision,
+    );
+  }
+
+  static getSectionDistributedTravelTime(
+    trsTravelTime: number,
+    travelTimeFactor: number,
+    precision = TrainrunSectionService.TIME_PRECISION,
+  ): number {
+    return TrainrunsectionHelper.enforceMinimumTravelTime(
+      MathUtils.round(trsTravelTime * travelTimeFactor, precision),
+      precision,
+    );
   }
 
   getLeftBetriebspunkt(trainrunSection: TrainrunSection): string[] {
@@ -247,6 +250,9 @@ export class TrainrunsectionHelper {
       );
     }
 
+    const totalForwardDuration = rightSection.getHeadArrival() - leftSection.getTailDeparture();
+    const totalBackwardDuration = leftSection.getTailArrival() - rightSection.getHeadDeparture();
+
     return {
       leftDepartureTime: leftSection.getTailDeparture(),
       leftArrivalTime: leftSection.getTailArrival(),
@@ -254,6 +260,8 @@ export class TrainrunsectionHelper {
       rightArrivalTime: rightSection.getHeadArrival(),
       travelTime: cumulativeTravelTime,
       bottomTravelTime: cumulativeBottomTravelTime,
+      stopTime: MathUtils.mod60(totalForwardDuration - cumulativeTravelTime),
+      bottomStopTime: MathUtils.mod60(totalBackwardDuration - cumulativeBottomTravelTime),
     };
   }
 
@@ -289,5 +297,57 @@ export class TrainrunsectionHelper {
     const targetNode = trainrunSection.getTargetNode();
 
     return GeneralViewFunctions.getRightOrBottomNode(sourceNode, targetNode) === targetNode;
+  }
+
+  static getTravelTimeForSectionGroup(trainrunSections: TrainrunSection[]): number {
+    if (trainrunSections.length === 1) {
+      return trainrunSections[0].getTravelTime();
+    }
+
+    return trainrunSections.reduce((sum, section, index) => {
+      let sectionTime = section.getTravelTime();
+
+      // Add stop time at intermediate nodes (all except the last section)
+      if (index < trainrunSections.length - 1) {
+        const nextSection = trainrunSections[index + 1];
+        const stopTime = Math.abs(
+          nextSection.getSourceDepartureConsecutiveTime() -
+            section.getTargetArrivalConsecutiveTime(),
+        );
+        sectionTime += stopTime;
+      }
+
+      return sum + sectionTime;
+    }, 0);
+  }
+
+  static getBackwardTravelTimeForSectionGroup(trainrunSections: TrainrunSection[]): number {
+    if (trainrunSections.length === 1) {
+      return trainrunSections[0].getBackwardTravelTime();
+    }
+
+    return trainrunSections.reduce((sum, section, index) => {
+      let sectionTime = section.getBackwardTravelTime();
+
+      // Add stop time at intermediate nodes (all except the last section)
+      if (index < trainrunSections.length - 1) {
+        const nextSection = trainrunSections[index + 1];
+        const stopTime = Math.abs(
+          section.getTargetDepartureConsecutiveTime() -
+            nextSection.getSourceArrivalConsecutiveTime(),
+        );
+        sectionTime += stopTime;
+      }
+
+      return sum + sectionTime;
+    }, 0);
+  }
+
+  static getStopSectionsFromGroup(trainrunSections: TrainrunSection[]): TrainrunSection[] {
+    // Count non-stop collapsed source nodes
+    // Note: in this context, all intermediate sections are collapsed
+    return trainrunSections
+      .slice(1) // skip first section
+      .filter((section) => !section.getSourceNode().isNonStop(section));
   }
 }
