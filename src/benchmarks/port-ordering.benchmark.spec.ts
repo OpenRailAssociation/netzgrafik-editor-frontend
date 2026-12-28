@@ -9,8 +9,6 @@ import {TrainrunService} from "../app/services/data/trainrun.service";
 import {TrainrunSectionService} from "../app/services/data/trainrunsection.service";
 import {BaseDataService} from "../app/services/data/basedata.service";
 import {NoteService} from "../app/services/data/note.service";
-import {LogService} from "../app/logger/log.service";
-import {LogPublishersService} from "../app/logger/log.publishers.service";
 import {LabelGroupService} from "../app/services/data/labelgroup.service";
 import {LabelService} from "../app/services/data/label.service";
 import {FilterService} from "../app/services/ui/filter.service";
@@ -126,11 +124,10 @@ const formatTable = <T>(
 type BenchmarkRow = {setup: string; alphaScore: number; optScore: number; optimized: Clutter};
 
 const createServices = (): {dataService: DataService; nodeService: NodeService} => {
-  const logService = new LogService(new LogPublishersService());
   const labelGroupService = new LabelGroupService();
   const labelService = new LabelService(labelGroupService);
   const filterService = new FilterService(labelService, labelGroupService);
-  const trainrunService = new TrainrunService(logService, labelService, filterService);
+  const trainrunService = new TrainrunService(labelService, filterService);
   const trainrunSectionService = new TrainrunSectionService(trainrunService, filterService);
   const nodeService = new NodeService(
     new ResourceService(),

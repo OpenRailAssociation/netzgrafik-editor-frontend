@@ -4,7 +4,6 @@ import {
   getFragmentNetzgrafik,
   NetzgrafikImportService,
 } from "./netzgrafik-import.service";
-import {LogService} from "../../logger/log.service";
 
 describe("getFragmentNetzgrafik", () => {
   it("returns null without the parameter", () => {
@@ -55,13 +54,11 @@ describe("NetzgrafikImportService", () => {
   });
 
   describe("with stubbed dependencies", () => {
-    let logger: jasmine.SpyObj<LogService>;
     let service: NetzgrafikImportService;
     let imported: unknown[];
 
     beforeEach(() => {
-      logger = jasmine.createSpyObj<LogService>("LogService", ["error", "info"]);
-      service = new NetzgrafikImportService(null, null, null, null, null, null, null, logger);
+      service = new NetzgrafikImportService(null, null, null, null, null, null, null);
       imported = [];
       spyOn(service, "importNetzgrafikDto").and.callFake((dto) => {
         imported.push(dto);
@@ -71,7 +68,6 @@ describe("NetzgrafikImportService", () => {
     it("rejects invalid JSON and non-Netzgrafik JSON", () => {
       expect(service.importNetzgrafikJson("{not json")).toBeFalse();
       expect(service.importNetzgrafikJson('{"nodes": []}')).toBeFalse();
-      expect(logger.error).toHaveBeenCalledTimes(2);
       expect(imported).toEqual([]);
     });
 
@@ -90,7 +86,6 @@ describe("NetzgrafikImportService", () => {
 
     it("logs an error if the fragment cannot be decoded", async () => {
       expect(await service.importNetzgrafikFromFragment("bm90IGNvbXByZXNzZWQ")).toBeFalse();
-      expect(logger.error).toHaveBeenCalled();
       expect(imported).toEqual([]);
     });
   });

@@ -1,7 +1,7 @@
+import {logAndShowToast} from "../../logger/notification-toast.service";
 import {TimeLockDto} from "../../data-structures/technical.data.structures";
 import {Node} from "../../models/node.model";
 import {TrainrunSection} from "../../models/trainrunsection.model";
-import {LogService} from "../../logger/log.service";
 
 /**
  * A pair of trainrun section and node, obtained while iterating on a trainrun.
@@ -299,7 +299,6 @@ export class TrainrunIterator {
    * Throws an exception if `startNode` isn't part of `startTrainrunSection`.
    */
   constructor(
-    protected logService: LogService,
     private startNode: Node,
     private startTrainrunSection: TrainrunSection,
   ) {
@@ -359,10 +358,8 @@ export class TrainrunIterator {
       this.currentElement = this.pointerElement;
       this.pointerElement = undefined;
       // log the issue
-      this.logService.error(
-        $localize`:@@app.services.util.trainrun-iteration.error.infinity-loop:Iterator has detected an infinite loop. The iteration terminated early!`,
-        new Error().stack,
-      );
+      const msg = $localize`:@@app.services.util.trainrun-iteration.error.infinity-loop:Iterator has detected an infinite loop. The iteration terminated early!`;
+      logAndShowToast(`${msg}, ${new Error().stack}`, "error");
       return this.currentElement;
     }
     this.visitedNodes.push(this.currentElement);
@@ -406,10 +403,8 @@ export class BackwardTrainrunIterator extends TrainrunIterator {
       this.currentElement = this.pointerElement;
       this.pointerElement = undefined;
       // log the issue
-      this.logService.error(
-        $localize`:@@app.services.util.trainrun-iteration.error.infinity-loop:Iterator has detected an infinite loop. The iteration terminated early!`,
-        new Error().stack,
-      );
+      const msg = $localize`:@@app.services.util.trainrun-iteration.error.infinity-loop:Iterator has detected an infinite loop. The iteration terminated early!`;
+      logAndShowToast(`${msg}, ${new Error().stack}`, "error");
       return this.currentElement;
     }
     this.visitedNodes.push(this.currentElement);

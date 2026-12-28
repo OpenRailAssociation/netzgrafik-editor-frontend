@@ -5,8 +5,6 @@ import {TrainrunService} from "../data/trainrun.service";
 import {TrainrunSectionService} from "../data/trainrunsection.service";
 import {BaseDataService} from "../data/basedata.service";
 import {NoteService} from "../data/note.service";
-import {LogService} from "../../logger/log.service";
-import {LogPublishersService} from "../../logger/log.publishers.service";
 import {LabelGroupService} from "../data/labelgroup.service";
 import {LabelService} from "./label.service";
 import {FilterService} from "../ui/filter.service";
@@ -25,8 +23,6 @@ describe("NetzgraphikColoringService", () => {
   let trainrunSectionService: TrainrunSectionService;
   let baseDataService: BaseDataService;
   let noteService: NoteService;
-  let logService: LogService = null;
-  let logPublishersService: LogPublishersService = null;
   let labelGroupService: LabelGroupService = null;
   let labelService: LabelService = null;
   let filterService: FilterService = null;
@@ -39,12 +35,10 @@ describe("NetzgraphikColoringService", () => {
   beforeEach(() => {
     baseDataService = new BaseDataService();
     resourceService = new ResourceService();
-    logPublishersService = new LogPublishersService();
-    logService = new LogService(logPublishersService);
     labelGroupService = new LabelGroupService();
     labelService = new LabelService(labelGroupService);
     filterService = new FilterService(labelService, labelGroupService);
-    trainrunService = new TrainrunService(logService, labelService, filterService);
+    trainrunService = new TrainrunService(labelService, filterService);
     trainrunSectionService = new TrainrunSectionService(trainrunService, filterService);
     nodeService = new NodeService(
       resourceService,

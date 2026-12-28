@@ -8,8 +8,6 @@ import {NoteService} from "../../../services/data/note.service";
 import {LabelGroupService} from "../../../services/data/labelgroup.service";
 import {LabelService} from "../../../services/data/label.service";
 import {NetzgrafikColoringService} from "../../../services/data/netzgrafikColoring.service";
-import {LogService} from "../../../logger/log.service";
-import {LogPublishersService} from "../../../logger/log.publishers.service";
 import {FilterService} from "../../../services/ui/filter.service";
 import {NetzgrafikUnitTesting} from "../../../../integration-testing/netzgrafik.unit.testing";
 import {ConnectionsView} from "./connections.view";
@@ -22,8 +20,6 @@ describe("Connections View", () => {
   let trainrunSectionService: TrainrunSectionService;
   let baseDataService: BaseDataService;
   let noteService: NoteService;
-  let logService: LogService = null;
-  let logPublishersService: LogPublishersService = null;
   let labelGroupService: LabelGroupService = null;
   let labelService: LabelService = null;
   let filterService: FilterService = null;
@@ -32,12 +28,10 @@ describe("Connections View", () => {
   beforeEach(() => {
     baseDataService = new BaseDataService();
     resourceService = new ResourceService();
-    logPublishersService = new LogPublishersService();
-    logService = new LogService(logPublishersService);
     labelGroupService = new LabelGroupService();
     labelService = new LabelService(labelGroupService);
     filterService = new FilterService(labelService, labelGroupService);
-    trainrunService = new TrainrunService(logService, labelService, filterService);
+    trainrunService = new TrainrunService(labelService, filterService);
     trainrunSectionService = new TrainrunSectionService(trainrunService, filterService);
     nodeService = new NodeService(
       resourceService,

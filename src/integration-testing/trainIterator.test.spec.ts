@@ -4,8 +4,6 @@ import {TrainrunSectionService} from "../app/services/data/trainrunsection.servi
 import {BaseDataService} from "../app/services/data/basedata.service";
 import {DataService} from "../app/services/data/data.service";
 import {ResourceService} from "../app/services/data/resource.service";
-import {LogService} from "../app/logger/log.service";
-import {LogPublishersService} from "../app/logger/log.publishers.service";
 import {NetzgrafikUnitTesting} from "./netzgrafik.unit.testing";
 import {NonStopTrainrunIterator, TrainrunIterator} from "../app/services/util/trainrun.iterator";
 import {NoteService} from "../app/services/data/note.service";
@@ -22,8 +20,6 @@ describe("TrainrunSection Service Test", () => {
   let trainrunSectionService: TrainrunSectionService = null;
   let baseDataService: BaseDataService = null;
   let noteService: NoteService = null;
-  let logService: LogService = null;
-  let logPublishersService: LogPublishersService = null;
   let labelGroupService: LabelGroupService = null;
   let labelService: LabelService = null;
   let filterService: FilterService = null;
@@ -32,12 +28,10 @@ describe("TrainrunSection Service Test", () => {
   beforeEach(() => {
     baseDataService = new BaseDataService();
     resourceService = new ResourceService();
-    logPublishersService = new LogPublishersService();
-    logService = new LogService(logPublishersService);
     labelGroupService = new LabelGroupService();
     labelService = new LabelService(labelGroupService);
     filterService = new FilterService(labelService, labelGroupService);
-    trainrunService = new TrainrunService(logService, labelService, filterService);
+    trainrunService = new TrainrunService(labelService, filterService);
     trainrunSectionService = new TrainrunSectionService(trainrunService, filterService);
     nodeService = new NodeService(
       resourceService,
@@ -82,7 +76,6 @@ describe("TrainrunSection Service Test", () => {
     const iteratorNodeIds = [2, 1, 0];
 
     const itr = new TrainrunIterator(
-      logService,
       node1,
       node1.getTrainrunSection(startingTrainrunSection.getTrainrun()),
     );
@@ -113,7 +106,6 @@ describe("TrainrunSection Service Test", () => {
     const iteratorNodeIds = [1, 2, 3];
 
     const itr = new TrainrunIterator(
-      logService,
       node2,
       node2.getTrainrunSection(startingTrainrunSection.getTrainrun()),
     );
@@ -144,7 +136,6 @@ describe("TrainrunSection Service Test", () => {
     const iteratorNodeIds = [1, 2];
 
     const itr = new NonStopTrainrunIterator(
-      logService,
       node2,
       node2.getTrainrunSection(startingTrainrunSection.getTrainrun()),
     );

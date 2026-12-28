@@ -8,8 +8,6 @@ import {TrainrunSectionService} from "../../services/data/trainrunsection.servic
 import {NoteService} from "../../services/data/note.service";
 import {Node} from "../../models/node.model";
 import {TrainrunSection} from "../../models/trainrunsection.model";
-import {LogService} from "../../logger/log.service";
-import {LogPublishersService} from "../../logger/log.publishers.service";
 import {LabelGroupService} from "../../services/data/labelgroup.service";
 import {LabelService} from "../../services/data/label.service";
 import {FilterService} from "../../services/ui/filter.service";
@@ -43,8 +41,6 @@ describe("StreckengrafikServicesTests", () => {
   let noteService: NoteService;
   let nodes: Node[] = null;
   let trainrunSections: TrainrunSection[] = null;
-  let logService: LogService = null;
-  let logPublishersService: LogPublishersService = null;
   let labelGroupService: LabelGroupService = null;
   let labelService: LabelService = null;
   let filterService: FilterService = null;
@@ -64,12 +60,10 @@ describe("StreckengrafikServicesTests", () => {
   beforeEach(() => {
     baseDataService = new BaseDataService();
     resourceService = new ResourceService();
-    logPublishersService = new LogPublishersService();
-    logService = new LogService(logPublishersService);
     labelGroupService = new LabelGroupService();
     labelService = new LabelService(labelGroupService);
     filterService = new FilterService(labelService, labelGroupService);
-    trainrunService = new TrainrunService(logService, labelService, filterService);
+    trainrunService = new TrainrunService(labelService, filterService);
     trainrunSectionService = new TrainrunSectionService(trainrunService, filterService);
     nodeService = new NodeService(
       resourceService,
