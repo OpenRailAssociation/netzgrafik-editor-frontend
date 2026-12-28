@@ -319,15 +319,12 @@ export class TrainrunIterator {
     return new TrainrunIteratorIterator(this);
   }
 
-  /**
-   * Consume this iterator and return its last element.
-   * This method may be called twice on the same iterator.
-   */
-  public last(): TrainrunSectionNodePair {
-    for (const _ of this) {
-      // Intentionally left blank
+  public static last(iterator: Iterable<TrainrunSectionNodePair>): TrainrunSectionNodePair {
+    let last: TrainrunSectionNodePair;
+    for (const pair of iterator) {
+      last = pair;
     }
-    return this.current();
+    return last;
   }
 
   /**

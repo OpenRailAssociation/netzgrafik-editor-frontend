@@ -24,6 +24,7 @@ import {NODE_TEXT_AREA_HEIGHT, RASTERING_BASIC_GRID_SIZE} from "../rastering/def
 import {NetzgrafikImportService} from "../../services/data/netzgrafik-import.service";
 import {MathUtils} from "src/app/utils/math";
 import {StaticDomTags} from "../editor-main-view/data-views/static.dom.tags";
+import {TrainrunIterator} from "src/app/services/util/trainrun.iterator";
 
 interface SvgExportOptions {
   scale?: number;
@@ -670,7 +671,9 @@ export class EditorToolsViewComponent {
         // end {iterator.current.node, iterator.current.trainrunSection}
         const startNode = this.trainrunService.getLeftOrTopNodeWithTrainrunId(trainrun.getId());
         const startTrainrunSection = startNode.getExtremityTrainrunSection(trainrun.getId());
-        const lastPair = this.trainrunService.getIterator(startNode, startTrainrunSection).last();
+        const lastPair = TrainrunIterator.last(
+          this.trainrunService.getIterator(startNode, startTrainrunSection),
+        );
 
         const startBetriebspunktName = startNode.getBetriebspunktName();
         const endBetriebspunktName = lastPair.node.getBetriebspunktName();
