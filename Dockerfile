@@ -1,4 +1,4 @@
-FROM node:26.14-alpine AS build
+FROM node:26.15-alpine AS build
 
 WORKDIR /build
 COPY *.json *.js ./
