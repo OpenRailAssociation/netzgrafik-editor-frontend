@@ -176,6 +176,14 @@ svg text.edge_text {
     margin-top: 6px;
   }
 
+  .StopTime {
+    grid-column: 8 / span 2;
+    grid-row: 7 / span 3;
+
+    display: flex;
+    align-items: center;
+  }
+
   .RightSymmetryToggle {
     grid-column: 8 / span 2;
     grid-row: 13 / span 3;

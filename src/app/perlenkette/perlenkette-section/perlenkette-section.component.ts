@@ -543,7 +543,9 @@ export class PerlenketteSectionComponent implements OnInit, AfterContentInit, On
 
   private getTopOrBottomTravelTime(side: "top" | "bottom") {
     const timeStructure = this.trainrunSectionTimesService.getTimeStructure();
-    const travelTime = side === "top" ? timeStructure.travelTime : timeStructure.bottomTravelTime;
+    const baseTravelTime =
+      side === "top" ? timeStructure.travelTime : timeStructure.bottomTravelTime;
+    const travelTime = baseTravelTime + timeStructure.stopTime;
 
     if (
       this.perlenketteSection.fromNode.isNonStop(this.getTrainrunSection("top")) ||
