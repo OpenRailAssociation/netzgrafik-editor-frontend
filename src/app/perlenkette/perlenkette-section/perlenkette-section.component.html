@@ -550,6 +550,15 @@
             </div>
 
             <div
+              class="StopTime"
+              *ngIf="
+                showTravelTime() && trainrunSectionTimesService.getTimeStructure().stopTime > 0
+              "
+            >
+              + {{ trainrunSectionTimesService.getTimeStructure().stopTime }}'
+            </div>
+
+            <div
               class="nodeBorderContainer nodeBorderContainerBottomLeft"
               *ngIf="showArrivalAndDepartureTime() && isLeftSideDisplayed()"
             >

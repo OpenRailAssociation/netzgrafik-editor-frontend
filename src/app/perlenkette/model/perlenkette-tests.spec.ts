@@ -11,7 +11,7 @@ describe("PerlenketteModelTests", () => {
   });
 
   it("Perlenkette-Model - Test - PerlenketteSection - 001", () => {
-    const section = new PerlenketteSection(0, undefined, undefined, 0, false, false, true);
+    const section = new PerlenketteSection([0], undefined, undefined, 0, false, false, true);
 
     expect(section.isFirstTrainrunPartSection()).toBe(false);
     expect(section.isLastTrainrunPartSection()).toBe(true);
