@@ -3,21 +3,7 @@ import {MathUtils} from "../../utils/math";
 import {TrainrunSection} from "../../models/trainrunsection.model";
 import {TrainrunSectionTextPositions} from "src/app/data-structures/technical.data.structures";
 import {SimpleTrainrunSectionRouter} from "./trainrunsection.routing";
-
-/**
- * Return type of the getAxes function:
- *
- * isLegHorizontal: boolean representing the aligment of the first leg of a trainrun section.
- * portAxis returns the X axis value of the point when the leg is horizontal, Y else.
- * otherAxis returns the other value.
- * toVec2D helps create a new Vec2D alongside portAxis.
- */
-type AxisHelpers = {
-  isLegHorizontal: boolean;
-  portAxis: (p: Vec2D) => number;
-  otherAxis: (p: Vec2D) => number;
-  toVec2D: (onPortAxis: number, onOtherAxis: number) => Vec2D;
-};
+import type {TrainrunSectionRoutingNode} from "./trainrunsection.routing";
 
 /**
  * Orthogonal routing of a trainrun section.
@@ -39,15 +25,31 @@ type AxisHelpers = {
  */
 export class OrthogonalTrainrunSectionRouter {
   static getCorners(ts: TrainrunSection): Vec2D[] {
-    const [s, s1, t1] = ts.getPath();
-    const {portAxis, otherAxis, toVec2D} = OrthogonalTrainrunSectionRouter.getAxes(ts);
+    return this.getCornersForRoute(ts.getPath(), ts.getSourceNode());
+  }
+
+  static getCornersForRoute(path: Vec2D[], sourceNode: TrainrunSectionRoutingNode): Vec2D[] {
+    const [s, s1, t1] = path;
+    const isLegHorizontal = s.getY() === s1.getY();
+    const portAxis = (point: Vec2D) => (isLegHorizontal ? point.getX() : point.getY());
+    const otherAxis = (point: Vec2D) => (isLegHorizontal ? point.getY() : point.getX());
+    const toVec2D = (onPortAxis: number, onOtherAxis: number) =>
+      isLegHorizontal ? new Vec2D(onPortAxis, onOtherAxis) : new Vec2D(onOtherAxis, onPortAxis);
 
     // The nodes alignment along the axis of the ports tells us if the path should
     // be a Z-Shape or a Staircase, see above.
     const isT1AheadOfS1 = (portAxis(s1) - portAxis(s)) * (portAxis(t1) - portAxis(s1)) > 0;
 
     if (isT1AheadOfS1) {
-      const mid = OrthogonalTrainrunSectionRouter.getZMiddleSegmentPosition(ts);
+      const mid = this.getZMiddleSegmentPosition(
+        s,
+        s1,
+        t1,
+        sourceNode,
+        isLegHorizontal,
+        portAxis,
+        otherAxis,
+      );
       return [toVec2D(mid, otherAxis(s1)), toVec2D(mid, otherAxis(t1))];
     }
     const mid = (otherAxis(s1) + otherAxis(t1)) / 2;
@@ -59,10 +61,15 @@ export class OrthogonalTrainrunSectionRouter {
    * Parallel sections between the same nodes leave from neighbouring ports, so
    * their s1 are spread around the node center and they don't seem stacked.
    */
-  private static getZMiddleSegmentPosition(ts: TrainrunSection): number {
-    const [s, s1, t1] = ts.getPath();
-    const {isLegHorizontal, portAxis, otherAxis} = OrthogonalTrainrunSectionRouter.getAxes(ts);
-    const node = ts.getSourceNode();
+  private static getZMiddleSegmentPosition(
+    s: Vec2D,
+    s1: Vec2D,
+    t1: Vec2D,
+    node: TrainrunSectionRoutingNode,
+    isLegHorizontal: boolean,
+    portAxis: (point: Vec2D) => number,
+    otherAxis: (point: Vec2D) => number,
+  ): number {
     const nodeCenter = isLegHorizontal
       ? node.getPositionY() + node.getNodeHeight() / 2
       : node.getPositionX() + node.getNodeWidth() / 2;
@@ -85,27 +92,17 @@ export class OrthogonalTrainrunSectionRouter {
   }
 
   /**
-   * The legs are horizontal for Left/Right ports, vertical for Top/Bottom ports.
-   */
-  private static getAxes(ts: TrainrunSection): AxisHelpers {
-    const [s, s1] = ts.getPath();
-    const isLegHorizontal = s.getY() === s1.getY();
-    return {
-      isLegHorizontal,
-      portAxis: (p: Vec2D) => (isLegHorizontal ? p.getX() : p.getY()),
-      otherAxis: (p: Vec2D) => (isLegHorizontal ? p.getY() : p.getX()),
-      toVec2D: (onPortAxis: number, onOtherAxis: number) =>
-        isLegHorizontal ? new Vec2D(onPortAxis, onOtherAxis) : new Vec2D(onOtherAxis, onPortAxis),
-    };
-  }
-
-  /**
    * The main segment carries the texts and the intermediate stops (always s1 -> t1
    * in oblique). In orthogonal, c1 -> c2 segment carries it.
    * There's a special case when both corners are the same point and
    * the section is a straight line (nodes are very close), then it's still s1 -> t1.
    */
   static getMainSegment(ts: TrainrunSection): [Vec2D, Vec2D] {
+    const routedMainSegment = ts.getRoutedMainSegment();
+    if (routedMainSegment) {
+      return routedMainSegment;
+    }
+
     const [, s1, t1] = ts.getPath();
     const [c1, c2] = OrthogonalTrainrunSectionRouter.getCorners(ts);
     return Vec2D.equal(c1, c2) ? [s1, t1] : [c1, c2];

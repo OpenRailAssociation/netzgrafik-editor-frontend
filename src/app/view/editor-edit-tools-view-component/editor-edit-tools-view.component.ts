@@ -1,5 +1,6 @@
 import {Component, ElementRef, OnDestroy, ViewChild, ChangeDetectionStrategy} from "@angular/core";
-import {DataService} from "../../services/data/data.service";
+import {CorridorTopologyError, DataService} from "../../services/data/data.service";
+import {LogService} from "../../logger/log.service";
 import {UiInteractionService} from "../../services/ui/ui.interaction.service";
 import {ConfirmationDialogParameter} from "../dialogs/confirmation-dialog/confirmation-dialog.component";
 import {NodeService} from "../../services/data/node.service";
@@ -68,6 +69,7 @@ export class EditorEditToolsViewComponent implements OnDestroy {
     private versionControlService: VersionControlService,
     private positionTransformationService: PositionTransformationService,
     private autoLayoutService: AutoLayoutService,
+    private logger: LogService,
   ) {
     this.nodeLabelGroups = this.labelGroupService.getLabelGroupsFromLabelRef(LabelRef.Node);
     this.trainrunLabelGroups = this.labelGroupService.getLabelGroupsFromLabelRef(LabelRef.Trainrun);
@@ -235,7 +237,14 @@ export class EditorEditToolsViewComponent implements OnDestroy {
         "metadata" in netzgrafikDto
       ) {
         this.setEditModeToNetzgrafikEditing();
-        callback(netzgrafikDto);
+        try {
+          callback(netzgrafikDto);
+        } catch (error) {
+          if (!(error instanceof CorridorTopologyError)) {
+            throw error;
+          }
+          this.logger.error(error.message);
+        }
       }
     };
     reader.readAsText(file);

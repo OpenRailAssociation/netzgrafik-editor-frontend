@@ -47,6 +47,8 @@ export class FilterSetting {
   public filterAllNonStopNodes: boolean;
   public displayNodesFullName: boolean;
   public filterNotes: boolean;
+  public filterDrawNodes: boolean;
+  public corridorOnly: boolean;
   public timeDisplayPrecision: number;
   public isTemporaryDisableFilteringOfItemsInView: boolean;
   public temporaryEmptyAndNonStopFilteringSwitchedOff: boolean;
@@ -76,6 +78,8 @@ export class FilterSetting {
       filterAllNonStopNodes,
       displayNodesFullName,
       filterNotes,
+      filterDrawNodes = false,
+      corridorOnly = false,
       timeDisplayPrecision,
       isTemporaryDisableFilteringOfItemsInView,
       temporaryEmptyAndNonStopFilteringSwitchedOff,
@@ -131,6 +135,8 @@ export class FilterSetting {
     this.filterAllNonStopNodes = filterAllNonStopNodes;
     this.displayNodesFullName = displayNodesFullName;
     this.filterNotes = filterNotes;
+    this.filterDrawNodes = filterDrawNodes;
+    this.corridorOnly = corridorOnly;
     this.timeDisplayPrecision = timeDisplayPrecision;
     this.isTemporaryDisableFilteringOfItemsInView = isTemporaryDisableFilteringOfItemsInView;
     this.temporaryEmptyAndNonStopFilteringSwitchedOff =
@@ -212,6 +218,8 @@ export class FilterSetting {
       this.filterAllNonStopNodes === false &&
       this.displayNodesFullName === false &&
       this.filterNotes === false &&
+      this.filterDrawNodes === false &&
+      this.corridorOnly === false &&
       this.timeDisplayPrecision === 1 &&
       this.isTemporaryDisableFilteringOfItemsInView === false &&
       this.temporaryEmptyAndNonStopFilteringSwitchedOff === false
@@ -251,6 +259,8 @@ export class FilterSetting {
       filterAllNonStopNodes: this.filterAllNonStopNodes,
       displayNodesFullName: this.displayNodesFullName,
       filterNotes: this.filterNotes,
+      filterDrawNodes: this.filterDrawNodes,
+      corridorOnly: this.corridorOnly,
       timeDisplayPrecision: this.timeDisplayPrecision,
       isTemporaryDisableFilteringOfItemsInView: this.isTemporaryDisableFilteringOfItemsInView,
       temporaryEmptyAndNonStopFilteringSwitchedOff:

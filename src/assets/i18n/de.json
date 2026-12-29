@@ -180,6 +180,66 @@
       }
     },
     "view": {
+      "editor-main-view": {
+        "corridor": {
+          "track-count-title": "Maximale Anzahl Gleise auf dem Segment",
+          "track-count-corridor-title": "Maximale Gleiszahl aller Segmente dieses Korridors",
+          "track-count-corridor": "Gleiszahl aller Segmente dieses Korridors auf {$count} setzen",
+          "track-count-segment": "Gleiszahl dieses Segments auf {$count} setzen",
+          "track-scope-corridor": "Gleise: ganzer Korridor",
+          "track-scope-segment": "Gleise: dieses Segment",
+          "scope-option-segment": "Dieses Segment bearbeiten",
+          "scope-option-corridor": "Den ganzen Korridor bearbeiten",
+          "scope-segment": "Segment",
+          "scope-corridor": "Korridor",
+          "invalid-endpoint": "Korridorendpunkt {$node} ist kein echter Knoten",
+          "same-endpoints": "Korridorendpunkte müssen verschieden sein: {$node}",
+          "duplicate-segment": "Doppeltes Korridorsegment {$segment}",
+          "duplicate-mapped-segment": "Korridorendpunkte sind nach Zuordnung der Knotennamen nicht eindeutig: {$source} – {$target}",
+          "missing-section": "Importierter Zugabschnitt {$section} kann nicht zugeordnet werden",
+          "section-off-segment": "Importierter Zugabschnitt {$section} gehört nicht zu diesem Korridor",
+          "conflicting-geometry": "Unterschiedliche Formen für Zugabschnitt {$section} können nicht zusammengeführt werden",
+          "split": {
+            "failed": "Der Korridor konnte an dieser Stelle nicht geteilt werden. Wählen Sie eine andere Position oder einen anderen Weg."
+          },
+          "filtered-corridor-warning": "Eine Bearbeitung dieses Korridors kann auch die Darstellung ausgefilterter Züge ändern.",
+          "move-drawnode": "DrawNode verschieben; auch zugeordnete, ausgefilterte Züge folgen",
+          "convert-drawnode": "In Knoten umwandeln (S)",
+          "hidden-train-heading": "Ausgefilterte Züge betroffen",
+          "hidden-train-detail": "Verschieben: {$move} · DrawNode löschen: {$remove}",
+          "move-train-impact": "Verschieben · Züge: {$total} · ausgefiltert: {$hidden}",
+          "remove-train-impact": "Punkt entfernen · Züge: {$total} · ausgefiltert: {$hidden}",
+          "drawnode-accessible": "Formpunkt. Mit Eingabe auswählen, mit den Pfeiltasten verschieben. Dies ändert die Darstellung, nicht den Fahrweg.",
+          "drawnode-accessible-impact": "{$base} Betroffene Züge: {$total}, ausgefiltert: {$hidden}.",
+          "remove-point-title": "Formpunkt entfernen?",
+          "remove-point-confirm": "Betroffene Züge: {$total} (davon {$hidden} ausgefiltert). Es werden keine Züge oder Halte gelöscht.",
+          "remove-point-action": "Punkt entfernen",
+          "remove-point-cancel": "Abbrechen",
+          "nudge-left": "Formpunkt nach links verschieben",
+          "nudge-right": "Formpunkt nach rechts verschieben",
+          "nudge-up": "Formpunkt nach oben verschieben",
+          "nudge-down": "Formpunkt nach unten verschieben",
+          "drawnode-train-pin": "Pin ziehen, um Zug {$train} zu lösen oder umzuhängen.",
+          "merge": {
+            "title": "Korridor zusammenführen",
+            "confirm": "Einige Zuglaufabschnitte beginnen oder enden an diesem Knoten und können nicht zusammengeführt werden. Diese Abschnitte löschen und den Korridor zusammenführen?",
+            "track-count": "Korridorsegmente mit unterschiedlicher Gleiszahl können nicht zusammengeführt werden."
+          },
+          "edit": {
+            "occupied": "Dieser Korridor wird von Zügen genutzt. Ändere zuerst die Zugläufe, bevor du seine Enden änderst oder ihn löschst."
+          },
+          "delete": {
+            "title": "Korridor löschen",
+            "confirm": "Sollen die ausgewählten Korridorsegmente und alle zugehörigen Zuglaufabschnitte gelöscht werden?",
+            "changed": "Der Korridor wurde geändert. Bitte versuche erneut, ihn zu löschen."
+          },
+          "reattach": {
+            "same-node": "Die beiden Enden eines Korridorsegments müssen unterschiedliche Knoten sein.",
+            "train-already-present": "Ein Zug auf diesem Korridor fährt bereits durch den Zielknoten.",
+            "target-exists": "Auf der Zielverbindung besteht bereits ein Korridor. Seine Geometrie und Eigenschaften wurden nicht verändert."
+          }
+        }
+      },
       "card-grid": {
         "card": {
           "open": "Öffnen"
@@ -401,6 +461,8 @@
         "display-nodes-without-visible-trainruns": "Knoten ohne (angezeigte) Zugfahrten anzeigen",
         "display-nodes-with-only-stopping-trainruns": "Knoten mit nur durchfahrenden Zugfahrten anzeigen",
         "display-nodes-full-name": "Die vollen Namen der Knoten anzeigen",
+        "display-drawnodes": "DrawNodes anzeigen",
+        "corridor-only": "Nur Korridore und Knoten anzeigen",
         "notes": "Kommentare",
         "display-notes": "Kommentare anzeigen",
         "reset-display-filter": "Anzeigefilter zurücksetzen",
@@ -452,6 +514,8 @@
         "zoom-in": "Hereinzoomen",
         "topology-editor-disabled": "Topologie-Editor deaktiviert",
         "topology-editor-enabled": "Topologie-Editor aktiviert",
+        "corridor-editor-disabled": "Korridor bearbeiten – deaktiviert",
+        "corridor-editor-enabled": "Korridor bearbeiten – aktiviert",
         "multiple-selection-tool-disabled": "Mehrfachauswahl-Tool ist deaktiviert",
         "multiple-selection-tool-enabled": "Mehrfachauswahl-Tool ist aktiviert",
         "note-editor-disabled": "Notiz-Editor deaktiviert",
@@ -540,6 +604,7 @@
           "export-netzgrafik-as-json": "Netzgrafik als JSON exportieren",
           "import-netzgrafik": "Netzgrafik importieren",
           "import-netzgrafik-error": "Netzgrafik konnte nicht importiert werden.",
+          "import-corridor-error": "Korridortopologie kann nicht importiert werden: {$reason}",
           "export-png-error": "Fehler beim PNG-Export",
           "import-netzgrafik-as-json": "Netzgrafik aus JSON importieren",
           "import-netzgrafik-as-json-info-3rd-party": "Drittanbieter-JSON-Daten erkannt: Import-Heuristik angewandt.",

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="180" viewBox="0 0 840 180" role="img" aria-labelledby="title description">
+  <title id="title">Gleiszahl für Segment oder Korridor</title>
+  <desc id="description">Links ist nur A–B markiert, rechts sind A–B und B–C markiert. Voraussetzung rechts: Beide Segmente gehören zu einem Korridor.</desc>
+  <defs>
+    <style>text{font:16px sans-serif;fill:#555}.heading{fill:#128b88}.node{fill:#fff;stroke:#888;stroke-width:1}.inactive{stroke:#aaa;stroke-width:2}.active{stroke:#4fc9c4;stroke-width:5}</style>
+  </defs>
+  <rect width="840" height="180" fill="#fff"/>
+  <g transform="translate(20 15)">
+    <text class="heading" x="0" y="18">Segment</text><text x="0" y="43">Nur A–B ändern</text>
+    <path class="active" d="M60 100H160"/><path class="inactive" d="M200 100H300"/>
+    <rect class="node" x="20" y="80" width="40" height="40" rx="3"/><text x="34" y="106">A</text>
+    <rect class="node" x="160" y="80" width="40" height="40" rx="3"/><text x="174" y="106">B</text>
+    <rect class="node" x="300" y="80" width="40" height="40" rx="3"/><text x="314" y="106">C</text>
+  </g>
+  <g transform="translate(430 15)">
+    <text class="heading" x="0" y="18">Korridor</text><text x="0" y="43">A–B und B–C ändern</text>
+    <path class="active" d="M60 100H300"/>
+    <rect class="node" x="20" y="80" width="40" height="40" rx="3"/><text x="34" y="106">A</text>
+    <rect class="node" x="160" y="80" width="40" height="40" rx="3"/><text x="174" y="106">B</text>
+    <rect class="node" x="300" y="80" width="40" height="40" rx="3"/><text x="314" y="106">C</text>
+  </g>
+</svg>

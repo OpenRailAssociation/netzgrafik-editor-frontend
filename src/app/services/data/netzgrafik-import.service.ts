@@ -4,7 +4,7 @@ import {LogService} from "../../logger/log.service";
 import {FilterService} from "../ui/filter.service";
 import {UiInteractionService} from "../ui/ui.interaction.service";
 import {TrainrunSectionValidator} from "../util/trainrunsection.validator";
-import {DataService} from "./data.service";
+import {CorridorTopologyError, DataService} from "./data.service";
 import {NodeService} from "./node.service";
 import {ResourceService} from "./resource.service";
 import {TrainrunService} from "./trainrun.service";
@@ -84,7 +84,16 @@ export class NetzgrafikImportService {
       this.logger.error(msg);
       return false;
     }
-    this.importNetzgrafikDto(netzgrafikDto);
+    try {
+      this.importNetzgrafikDto(netzgrafikDto);
+    } catch (error) {
+      if (!(error instanceof CorridorTopologyError)) {
+        throw error;
+      }
+      const msg = $localize`:@@app.view.editor-side-view.editor-tools-view-component.import-corridor-error:Cannot import corridor topology: ${error.message}:reason:`;
+      this.logger.error(msg);
+      return false;
+    }
     return true;
   }
 

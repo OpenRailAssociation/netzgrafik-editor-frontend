@@ -555,11 +555,15 @@ export class TrainrunService {
     enforceUpdate = true,
     postfix = " COPY",
   ): Trainrun {
+    const originalTopology = structuredClone(this.dataService.getTopologyData());
     const copiedtrainrun = this.duplicateTrainrun(trainrunId, postfix);
-    this.trainrunSectionService.copyAllTrainrunSectionsForTrainrun(
+    const sectionIds = this.trainrunSectionService.copyAllTrainrunSectionsForTrainrun(
       trainrunId,
       copiedtrainrun.getId(),
     );
+    if (enforceUpdate) {
+      this.dataService.copyCorridorSectionAssignments(originalTopology, sectionIds);
+    }
     this.setTrainrunAsSelected(copiedtrainrun.getId(), false);
     if (enforceUpdate) {
       this.nodeService.initPortOrdering();

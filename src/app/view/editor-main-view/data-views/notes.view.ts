@@ -6,7 +6,7 @@ import {NodeViewObject} from "./nodeViewObject";
 import {NoteViewObject} from "./noteViewObject";
 import {
   NOTE_ROUND_EDGE_SIZE,
-  NOTE_POSITION_BASIC_RASTER,
+  NODE_POSITION_BASIC_RASTER,
   NOTE_TEXT_AREA_HEIGHT,
   NOTE_TEXT_LEFT_SPACING,
   TEXT_SIZE,
@@ -16,6 +16,7 @@ import {D3Utils} from "./d3.utils";
 import {PreviewLineMode} from "./trainrunsection.previewline.view";
 import {EditorMode} from "../../editor-menu/editor-mode";
 import {LevelOfDetail} from "../../../services/ui/level.of.detail.service";
+import {NodeService} from "../../../services/data/node.service";
 
 // See -> https://www.npmjs.com/package/ngx-editor
 
@@ -495,6 +496,10 @@ export class NotesView {
   }
 
   onNoteDragStart(event: NoteDragEvent) {
+    this.editorView.setDragGridVisible(true);
+    if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
+      this.editorView.corridorView.startNodeDrag();
+    }
     const domObj = D3Utils.getMouseEventCurrentTarget(event.sourceEvent);
     this.dragDomObj = domObj;
     d3.select(domObj).classed(StaticDomTags.TAG_HOVER, true);
@@ -507,31 +512,72 @@ export class NotesView {
 
   onNoteDragged(event: NoteDragEvent, note: Note) {
     this.editorView.enableElementDragging();
-    this.doDrag(event, note.getId());
+    this.doDrag(event, note);
+    const position = NodeService.alginNodeToRaster(
+      new Vec2D(note.getPositionX(), note.getPositionY()),
+    );
+    this.editorView.showDragSnapOutline(
+      position.getX(),
+      position.getY(),
+      NotesView.extractTextBasedWidth(note),
+      NotesView.extractTextBasedHeight(note),
+    );
     this.editorView.disableElementDragging();
   }
 
   onNoteDragEnd(event: NoteDragEvent, note: Note) {
+    this.editorView.setDragGridVisible(false);
     this.editorView.startUndoRecording();
     const domObj = this.dragDomObj;
     this.dragDomObj = null;
     d3.select(domObj).classed(StaticDomTags.TAG_HOVER, false);
     d3.select(domObj).classed(StaticDomTags.TAG_DRAGGING, false);
-    this.doDrag(event, note.getId(), NOTE_POSITION_BASIC_RASTER, true);
+    this.doDrag(event, note, NODE_POSITION_BASIC_RASTER, true);
+    if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
+      this.editorView.corridorView.endNodeDrag();
+    }
   }
 
-  private doDrag(event: NoteDragEvent, noteId: number, round = 1, dragEnd = false) {
+  private doDrag(event: NoteDragEvent, note: Note, round = 1, dragEnd = false) {
     const currentMousePosition = this.editorView.svgMouseController.getCurrentMousePosition(
       event.sourceEvent,
     );
-    const newPosition: Vec2D = Vec2D.sub(currentMousePosition, this.dragPreviousMousePosition);
+    let newPosition: Vec2D = Vec2D.sub(currentMousePosition, this.dragPreviousMousePosition);
     newPosition.setData(newPosition.getX(), newPosition.getY());
 
     if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
-      this.editorView.moveSelectedNodes(newPosition.getX(), newPosition.getY(), round, dragEnd);
-      this.editorView.moveSelectedNotes(newPosition.getX(), newPosition.getY(), round);
+      const rigid = this.editorView.corridorView.hasSelectedDrawNodes();
+      if (rigid) {
+        if (dragEnd) {
+          const position = Vec2D.add(
+            new Vec2D(note.getPositionX(), note.getPositionY()),
+            newPosition,
+          );
+          if (this.editorView.corridorView.hasMovedSelectedDrawNodes(newPosition)) {
+            newPosition = Vec2D.add(
+              newPosition,
+              Vec2D.sub(NodeService.alginNodeToRaster(position), position),
+            );
+          }
+        }
+        round = 1;
+      }
+      this.editorView.moveSelectedNodes(
+        newPosition.getX(),
+        newPosition.getY(),
+        round,
+        dragEnd,
+        rigid || !dragEnd,
+      );
+      this.editorView.moveSelectedNotes(
+        newPosition.getX(),
+        newPosition.getY(),
+        round,
+        rigid || !dragEnd,
+      );
+      this.editorView.corridorView.updateMovedNodes(rigid ? newPosition : undefined);
     } else {
-      this.editorView.moveNote(noteId, newPosition, round, dragEnd);
+      this.editorView.moveNote(note.getId(), newPosition, round, dragEnd);
     }
 
     // update the drag mouse position (previous for next dragging step)

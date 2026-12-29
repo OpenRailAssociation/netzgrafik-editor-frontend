@@ -1,0 +1,253 @@
+@use "../../rastering/definitions" as *;
+
+::ng-deep path.corridor-band,
+::ng-deep path.corridor-node-band {
+  fill-opacity: var(--COLOR_CORRIDOR_BAND_OPACITY, 0.58);
+}
+
+::ng-deep path.corridor-band.selected,
+::ng-deep path.corridor-node-band.selected {
+  fill: $COLOR_Edit;
+  fill-opacity: 0.22;
+}
+
+::ng-deep g.corridor-drawnode.point-selected rect.corridor-drawnode-area,
+::ng-deep g.corridor-drawnode.multi-selected rect.corridor-drawnode-area {
+  fill: $COLOR_Edit;
+}
+
+::ng-deep path.corridor-band.selected,
+::ng-deep path.corridor-node-band.selected {
+  opacity: 1;
+}
+
+::ng-deep path.corridor-band.hover,
+::ng-deep path.corridor-node-band.hover {
+  opacity: 1;
+}
+
+::ng-deep path.corridor-band.hover:not(.selected):not(.dragging),
+::ng-deep path.corridor-node-band.hover:not(.selected) {
+  fill-opacity: calc(var(--COLOR_CORRIDOR_BAND_OPACITY, 0.58) + 0.25);
+}
+
+::ng-deep path.corridor-band.track-scope:not(.selected):not(.dragging) {
+  fill-opacity: calc(var(--COLOR_CORRIDOR_BAND_OPACITY, 0.58) + 0.35);
+}
+
+::ng-deep path.corridor-band.track-scope.selected:not(.dragging) {
+  fill: $COLOR_Edit;
+  fill-opacity: 0.28;
+}
+
+::ng-deep path.corridor-band.track-scope-excluded.selected:not(.dragging) {
+  fill-opacity: 0.08;
+}
+
+::ng-deep g.corridor-drawnode.hover rect.corridor-drawnode-area,
+::ng-deep g.corridor-drawnode.point-selected rect.corridor-drawnode-area {
+  stroke: $COLOR_Edit;
+  stroke-width: 2px;
+  stroke-opacity: 1;
+}
+
+::ng-deep rect.corridor-drawnode-hover-outline {
+  display: none;
+  fill: none;
+  stroke: $COLOR_Edit;
+  stroke-width: 2px;
+  pointer-events: none;
+}
+
+::ng-deep g.corridor-drawnode-pins.hover rect.corridor-drawnode-hover-outline,
+::ng-deep g.corridor-drawnode.hover rect.corridor-drawnode-hover-outline {
+  display: block;
+}
+
+::ng-deep g.corridor-drawnode rect.corridor-drawnode-area {
+  fill-opacity: 0.5;
+  cursor: move;
+}
+
+::ng-deep g.corridor-drawnode.preview rect.corridor-drawnode-area {
+  stroke: $COLOR_Edit;
+  stroke-width: 1.5px;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+
+::ng-deep g.corridor-drawnode:not(.hover) .corridor-drawnode-section-pin {
+  display: none;
+}
+
+::ng-deep g.corridor-drawnode-pins:not(.hover) .corridor-drawnode-section-pin {
+  display: none;
+}
+
+::ng-deep g.corridor-drawnode-pins:not(.hover):not(:focus-within) .corridor-drawnode-controls,
+::ng-deep g.corridor-drawnode:not(.hover):not(:focus-within) .corridor-drawnode-controls {
+  display: none;
+}
+
+::ng-deep g.corridor-drawnode-controls rect {
+  fill: transparent;
+  pointer-events: all;
+}
+
+::ng-deep g.corridor-drawnode-controls path {
+  fill: $COLOR_Edit;
+  pointer-events: none;
+}
+
+::ng-deep g.corridor-drawnode-move {
+  cursor: move;
+}
+
+::ng-deep g.corridor-drawnode-convert {
+  cursor: pointer;
+}
+
+::ng-deep text.corridor-drawnode-convert-label,
+::ng-deep text.corridor-drawnode-filter-warning,
+::ng-deep text.corridor-track-scope-label {
+  fill: $NODE_TEXT_FOCUS;
+  stroke: $NODE_COLOR_BACKGROUND;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-family: $LIGHT_FONT_FAMILY;
+  font-size: 13px;
+  pointer-events: none;
+}
+
+::ng-deep text.corridor-drawnode-convert-label,
+::ng-deep text.corridor-track-scope-label {
+  display: none;
+}
+
+::ng-deep g.corridor-drawnode-convert:hover text.corridor-drawnode-convert-label,
+::ng-deep g.corridor-drawnode-convert:focus text.corridor-drawnode-convert-label,
+::ng-deep g.corridor-track-control:hover text.corridor-track-scope-label,
+::ng-deep g.corridor-track-control:focus-within text.corridor-track-scope-label {
+  display: block;
+}
+
+::ng-deep circle.corridor-drawnode-section-pin {
+  cursor: move;
+  stroke-width: 1.5px;
+}
+
+::ng-deep g.corridor-drawnode:focus rect.corridor-drawnode-area {
+  stroke: $NODE_TEXT_FOCUS;
+  stroke-width: 2px;
+  stroke-dasharray: 4 2;
+  stroke-opacity: 1;
+}
+
+::ng-deep g.corridor-drawnode-nudge {
+  cursor: pointer;
+}
+
+::ng-deep g.corridor-drawnode-nudge rect {
+  fill: $NODE_COLOR_BACKGROUND;
+  stroke: var(--COLOR_DRAWNODE_OUTLINE);
+  stroke-width: 1px;
+}
+
+::ng-deep g.corridor-drawnode-nudge text {
+  fill: $NODE_TEXT_FOCUS;
+  font-family: $LIGHT_FONT_FAMILY;
+  font-size: 19px;
+  pointer-events: none;
+}
+
+::ng-deep g.corridor-drawnode-nudge:hover rect,
+::ng-deep g.corridor-drawnode-nudge:focus rect {
+  stroke: $COLOR_Edit;
+  stroke-width: 2px;
+}
+
+::ng-deep g.TrainrunSectionsEdgeGroup.corridor-drawnode-hover path.edge_line {
+  pointer-events: none;
+}
+
+::ng-deep g.corridor-editor-interaction.corridor-drawnode-hover path.corridor-hit-area {
+  pointer-events: none;
+}
+
+::ng-deep path.corridor-band.dragging {
+  fill: $COLOR_GRAYEDOUT;
+  opacity: 1;
+}
+
+::ng-deep g.corridor-drawnode.dragging path {
+  stroke: $COLOR_GRAYEDOUT;
+  opacity: 1;
+}
+
+::ng-deep g.corridor-drawnode.dragging rect.corridor-drawnode-area {
+  fill: $COLOR_GRAYEDOUT;
+  fill-opacity: 0.35;
+  stroke: none;
+}
+
+::ng-deep .corridor-drawnode-dimmed {
+  opacity: 0.25 !important;
+}
+
+::ng-deep polygon.corridor-transition-pin.hover {
+  fill: $COLOR_Edit;
+  stroke: $COLOR_Edit;
+  stroke-width: 2.5px;
+}
+
+::ng-deep rect.corridor-endpoint-hit-area {
+  cursor: grab;
+}
+
+::ng-deep rect.corridor-track-background {
+  fill: $NODE_COLOR_BACKGROUND;
+}
+
+::ng-deep g.corridor-track-control:not(.visible):not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+::ng-deep g.corridor-track-control:not(.visible):not(:focus-within) text.corridor-track-button {
+  pointer-events: none;
+}
+
+::ng-deep g.corridor-track-control.drag-suppressed {
+  opacity: 0;
+  pointer-events: none;
+}
+
+::ng-deep g.corridor-track-control.drag-suppressed text.corridor-track-button {
+  pointer-events: none;
+}
+
+::ng-deep text.corridor-track-button {
+  fill: $NODE_TEXT_FOCUS;
+  font-family: $LIGHT_FONT_FAMILY;
+  font-size: 16.25px;
+  cursor: pointer;
+  pointer-events: all;
+  opacity: 0.6;
+}
+
+::ng-deep text.corridor-track-button.selected {
+  font-weight: bold;
+  opacity: 1;
+}
+
+::ng-deep text.corridor-track-button[aria-disabled="true"] {
+  cursor: default;
+}
+
+::ng-deep text.corridor-track-button:not([aria-disabled="true"]):hover,
+::ng-deep text.corridor-track-button:not([aria-disabled="true"]):focus {
+  font-weight: bold;
+  text-decoration: underline;
+  opacity: 1;
+}

@@ -17,7 +17,42 @@ export class ThemeBase {
     this.backgroundColor = backgroundColor;
     this.backgroundStreckengraphikColor = backgroundStreckengraphikColor;
     this.isDark = isDark;
-    ThemeBase.setColors(ThemeBase.getGlobalColors(backgroundColor, backgroundStreckengraphikColor));
+    const corridorColors =
+      themeReference === ThemeRegistration.ThemeFachPrint
+        ? {
+            drawNode: "#d9d9d9",
+            drawNodeOutline: "#606060",
+            track1: "#c5c5c5",
+            track2: "#a3a3a3",
+            track4: "#7d7d7d",
+            trackBandOpacity: "0.58",
+          }
+        : isDark
+          ? {
+              drawNode: "#536d7d",
+              drawNodeOutline: "#9bb2c0",
+              track1: "#666666",
+              track2: "#707070",
+              track4: "#7d7d7d",
+              trackBandOpacity: "0.29",
+            }
+          : {
+              drawNode: "#afc7d6",
+              drawNodeOutline: "#647f91",
+              track1: "#a9c3d7",
+              track2: "#bdd3e3",
+              track4: "#d0e0ec",
+              trackBandOpacity: "0.29",
+            };
+    ThemeBase.setColors([
+      ...ThemeBase.getGlobalColors(backgroundColor, backgroundStreckengraphikColor),
+      `COLOR_DRAWNODE: ${corridorColors.drawNode}`,
+      `COLOR_DRAWNODE_OUTLINE: ${corridorColors.drawNodeOutline}`,
+      `COLOR_CORRIDOR_1: ${corridorColors.track1}`,
+      `COLOR_CORRIDOR_2: ${corridorColors.track2}`,
+      `COLOR_CORRIDOR_4: ${corridorColors.track4}`,
+      `COLOR_CORRIDOR_BAND_OPACITY: ${corridorColors.trackBandOpacity}`,
+    ]);
   }
 
   static getGlobalColors(

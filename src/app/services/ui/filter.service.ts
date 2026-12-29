@@ -260,6 +260,24 @@ export class FilterService implements OnDestroy {
     return this.activeFilterSetting.filterNotes;
   }
 
+  setFilterDrawNodes(hidden: boolean) {
+    this.activeFilterSetting.filterDrawNodes = hidden;
+    this.filterChanged();
+  }
+
+  isFilterDrawNodesEnabled(): boolean {
+    return this.activeFilterSetting.filterDrawNodes;
+  }
+
+  setCorridorOnly(enabled: boolean) {
+    this.activeFilterSetting.corridorOnly = enabled;
+    this.filterChanged();
+  }
+
+  isCorridorOnlyEnabled(): boolean {
+    return this.activeFilterSetting.corridorOnly;
+  }
+
   isFilteringAllEmptyNodes(): boolean {
     return this.activeFilterSetting.filterAllEmptyNodes;
   }
@@ -853,6 +871,8 @@ export class FilterService implements OnDestroy {
   isDisplayFilteringActive(): boolean {
     return (
       !this.isFilterNotesEnabled() &&
+      !this.isFilterDrawNodesEnabled() &&
+      !this.isCorridorOnlyEnabled() &&
       this.isFilterDirectionArrowsEnabled() &&
       this.isFilterAsymmetryArrowsEnabled() &&
       this.isFilterArrivalDepartureTimeEnabled() &&

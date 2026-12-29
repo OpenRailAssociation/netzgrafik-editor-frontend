@@ -7,7 +7,7 @@ import {
 } from "../../api/generated";
 import {filter, map, takeUntil, timeout} from "rxjs/operators";
 import {BehaviorSubject, Observable, Subject, Subscription, timer} from "rxjs";
-import {DataService} from "./data.service";
+import {CorridorTopologyError, DataService} from "./data.service";
 import {NetzgrafikDto} from "../../data-structures/business.data.structures";
 import {AutoSaveService} from "./auto-save.service";
 import {LogService} from "../../logger/log.service";
@@ -76,11 +76,14 @@ export class VersionControlService implements OnDestroy {
       .getVariant(variantId)
       .pipe(takeUntil(this.destroyed))
       .subscribe((variant) => {
-        this.updateVarianteChangedInfo(variant);
-        this.variantSubject.next(variant);
         if (loadModel) {
-          this.loadModel(variant.latestVersion);
+          this.loadModel(variant.latestVersion, () => {
+            this.updateVarianteChangedInfo(variant);
+            this.variantSubject.next(variant);
+          });
         } else {
+          this.updateVarianteChangedInfo(variant);
+          this.variantSubject.next(variant);
           this.autoSaveService.reset();
           this.undoService.reset(variantId);
         }
@@ -221,15 +224,22 @@ export class VersionControlService implements OnDestroy {
       });
   }
 
-  loadModel(version: VersionDto): void {
+  loadModel(version: VersionDto, onLoaded?: () => void): void {
     this.versionsBackendService
-      .getVersionModel(this.variant.latestVersion.id)
+      .getVersionModel(version.id)
       .pipe(
         takeUntil(this.destroyed),
         map((model) => model as NetzgrafikDto),
       )
       .subscribe((netzgrafik) => {
-        this.dataService.loadNetzgrafikDto(netzgrafik);
+        try {
+          this.dataService.loadNetzgrafikDto(netzgrafik);
+        } catch (error) {
+          if (!(error instanceof CorridorTopologyError)) throw error;
+          this.logService.error(error.message);
+          return;
+        }
+        onLoaded?.();
         this.autoSaveService.reset();
         this.undoService.reset(version.variantId);
       });

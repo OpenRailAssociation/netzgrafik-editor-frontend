@@ -38,7 +38,9 @@ import {TransitionViewObject} from "./transitionViewObject";
 import {OrthogonalTrainrunSectionRouter} from "src/app/services/util/trainrunsection.orthogonal";
 
 export class TrainrunSectionsView {
+  trainrunSectionRootGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
   trainrunSectionGroup: d3.Selection<SVGGElement, undefined, Element, undefined>;
+  private sectionDragStartPosition: Vec2D | null = null;
 
   constructor(private editorView: EditorView) {}
 
@@ -55,9 +57,11 @@ export class TrainrunSectionsView {
     const y = textPosition?.y ?? trainrunSection.getTextPositionY(trainrunSectionText);
 
     const path = trainrunSection.getPath();
-    const [s1, t1] = orthogonal
-      ? OrthogonalTrainrunSectionRouter.getMainSegment(trainrunSection)
-      : [path[1], path[2]];
+    const [s1, t1] =
+      trainrunSection.getRoutedMainSegment() ??
+      (orthogonal
+        ? OrthogonalTrainrunSectionRouter.getMainSegment(trainrunSection)
+        : [path[1], path[2]]);
     const diff: Vec2D = Vec2D.sub(t1, s1);
 
     let a: number = (Math.atan2(diff.getY(), diff.getX()) / Math.PI) * 180.0;
@@ -986,9 +990,21 @@ export class TrainrunSectionsView {
 
   setGroup(trainrunSectionGroup: d3.Selection<SVGGElement, undefined, Element, undefined>) {
     trainrunSectionGroup.attr("class", "TrainrunSectionsView");
+    this.trainrunSectionRootGroup = trainrunSectionGroup;
     this.trainrunSectionGroup = trainrunSectionGroup
       .append(StaticDomTags.GROUP_SVG)
       .attr("class", "TrainrunSectionsEdgeGroup");
+  }
+
+  setCorridorMode(enabled: boolean) {
+    this.trainrunSectionGroup
+      .classed("corridor-readonly", enabled)
+      .attr("pointer-events", enabled ? "none" : null);
+    if (!enabled) {
+      this.trainrunSectionGroup
+        .selectAll(StaticDomTags.EDGE_ROOT_CONTAINER_DOM_REF)
+        .classed("corridor-drawnode-dimmed", false);
+    }
   }
 
   createTrainrunSectionTextBackgrounds(
@@ -1073,38 +1089,41 @@ export class TrainrunSectionsView {
     arrowType: "DIRECTION" | "SYMMETRY",
   ) {
     const positions = trainrunSection.getPath();
-    const isTargetRightOrBottom = TrainrunsectionHelper.isTargetRightOrBottom(trainrunSection);
-
-    // Use the first segment of the section to determine the direction
-    const xDiff = positions[1].getX() - positions[0].getX();
-    const yDiff = positions[1].getY() - positions[0].getY();
-
-    // Compute angle
-    let angle: number;
-    if (xDiff === 0) {
-      angle = yDiff > 0 && isTargetRightOrBottom ? 90 : -90;
-    } else {
-      angle = xDiff > 0 && isTargetRightOrBottom ? 0 : 180;
+    const beginning = arrowLocation === "BEGINNING";
+    if (arrowType === "SYMMETRY") {
+      const isTargetRightOrBottom = TrainrunsectionHelper.isTargetRightOrBottom(trainrunSection);
+      const xDiff = positions[1].getX() - positions[0].getX();
+      const yDiff = positions[1].getY() - positions[0].getY();
+      const angle =
+        xDiff === 0
+          ? yDiff > 0 && isTargetRightOrBottom
+            ? 90
+            : -90
+          : xDiff > 0 && isTargetRightOrBottom
+            ? 0
+            : 180;
+      const offset = (isTargetRightOrBottom === beginning ? -1 : 1) * 32;
+      const anchor = positions[beginning ? 1 : 2];
+      const x = anchor.getX() + (xDiff === 0 ? 0 : offset);
+      const y = anchor.getY() + (xDiff === 0 ? offset : 0);
+      return `translate(${x},${y}) rotate(${angle})`;
     }
 
-    // Set arrow offset values : positions[1] and positions[2] are
-    // the 2 intermediate points where the sections change direction
-    let arrowOffset: [number, number];
-    if (isTargetRightOrBottom) {
-      arrowOffset = arrowType === "DIRECTION" ? [-44, 20] : [-32, 32];
-    } else {
-      arrowOffset = arrowType === "DIRECTION" ? [44, -20] : [32, -32];
-    }
-    let x, y: number;
-    if (arrowLocation === "BEGINNING") {
-      x = positions[1].getX() + (xDiff === 0 ? 0 : arrowOffset[0]);
-      y = positions[1].getY() + (xDiff === 0 ? arrowOffset[0] : 0);
-    } else {
-      x = positions[2].getX() + (xDiff === 0 ? 0 : arrowOffset[1]);
-      y = positions[2].getY() + (xDiff === 0 ? arrowOffset[1] : 0);
-    }
+    const endpoint = beginning ? positions[0] : positions[positions.length - 1];
+    const route = trainrunSection.getRoutedPath() ?? positions;
+    const candidates = beginning ? route.slice(1) : route.slice(0, -1).reverse();
+    const adjacent = candidates.find((point) => !Vec2D.equal(point, endpoint)) ?? endpoint;
+    const direction = Vec2D.normalize(
+      beginning ? Vec2D.sub(adjacent, endpoint) : Vec2D.sub(endpoint, adjacent),
+    );
+    const angle = (Math.atan2(direction.getY(), direction.getX()) * 180) / Math.PI;
+    const offset = beginning ? -44 : 20;
+    const anchor = positions[beginning ? 1 : 2];
+    const position = Vec2D.equal(anchor, endpoint)
+      ? Vec2D.add(endpoint, Vec2D.scale(direction, beginning ? 20 : -44))
+      : Vec2D.add(anchor, Vec2D.scale(direction, offset));
 
-    return `translate(${x},${y}) rotate(${angle})`;
+    return `translate(${position.getX()},${position.getY()}) rotate(${angle})`;
   }
 
   /**
@@ -1124,7 +1143,7 @@ export class TrainrunSectionsView {
     enableEvents = true,
   ) {
     (["BEGINNING", "ENDING"] as const).forEach((arrowLocation) => {
-      groupLinesEnter
+      const arrows = groupLinesEnter
         .filter((d: TrainrunSectionViewObject) => !d.trainrunSection.getTrainrun().isRoundTrip())
         .append(StaticDomTags.EDGE_LINE_ARROW_SVG)
         .attr("d", "M-4,-5L2,0L-4,5Z")
@@ -1165,16 +1184,19 @@ export class TrainrunSectionsView {
         .classed(StaticDomTags.TAG_MUTED, (d: TrainrunSectionViewObject) =>
           TrainrunSectionsView.isMuted(d.trainrunSection, selectedTrainrun, connectedTrainIds),
         )
-        .classed(StaticDomTags.TAG_EVENT_DISABLED, !enableEvents)
-        .on("mouseup", (event: MouseEvent, d: TrainrunSectionViewObject) => {
-          this.onTrainrunDirectionArrowMouseUp(event, d.trainrunSection);
-        })
-        .on("mouseover", (event: MouseEvent, d: TrainrunSectionViewObject) => {
-          this.onTrainrunSectionMouseoverPath(event, d.trainrunSection);
-        })
-        .on("mouseout", (_, d: TrainrunSectionViewObject) => {
-          this.onTrainrunSectionMouseoutPath(d.trainrunSection);
-        });
+        .classed(StaticDomTags.TAG_EVENT_DISABLED, !enableEvents);
+      if (enableEvents) {
+        arrows
+          .on("mouseup", (event: MouseEvent, d: TrainrunSectionViewObject) => {
+            this.onTrainrunDirectionArrowMouseUp(event, d.trainrunSection);
+          })
+          .on("mouseover", (event: MouseEvent, d: TrainrunSectionViewObject) => {
+            this.onTrainrunSectionMouseoverPath(event, d.trainrunSection);
+          })
+          .on("mouseout", (_, d: TrainrunSectionViewObject) => {
+            this.onTrainrunSectionMouseoutPath(d.trainrunSection);
+          });
+      }
     });
   }
 
@@ -1300,8 +1322,128 @@ export class TrainrunSectionsView {
           if (enableEvents) {
             this.onTrainrunSectionMouseoutPath(d.trainrunSection);
           }
-        });
+        })
+        .call(
+          d3
+            .drag<SVGPathElement, TrainrunSectionViewObject>()
+            .container(() => this.trainrunSectionGroup.node())
+            .clickDistance(3)
+            .filter(
+              (event: MouseEvent) =>
+                enableEvents &&
+                this.editorView.editorMode === EditorMode.NetzgrafikEditing &&
+                !event.button &&
+                !event.ctrlKey &&
+                !event.shiftKey &&
+                !event.altKey &&
+                !event.metaKey &&
+                this.editorView.trainrunSectionPreviewLineView.getVariantIsWritable(),
+            )
+            .on("start", (event, item) => {
+              event.sourceEvent.stopPropagation();
+              const position = new Vec2D(event.x, event.y);
+              this.sectionDragStartPosition =
+                this.editorView.corridorView.getDragScreenPosition(position);
+              this.editorView.corridorView.beginSectionDrawNodeDrag(
+                item.trainrunSection,
+                position,
+                undefined,
+                this.sectionDragStartPosition,
+              );
+            })
+            .on("drag", (event) => {
+              const position = new Vec2D(event.x, event.y);
+              this.editorView.corridorView.updateSectionDrawNodeDrag(
+                position,
+                this.editorView.corridorView.getDragScreenPosition(position),
+              );
+            })
+            .on("end", (event, item) => {
+              const start = this.sectionDragStartPosition;
+              this.sectionDragStartPosition = null;
+              const position = new Vec2D(event.x, event.y);
+              const screenPosition = this.editorView.corridorView.getDragScreenPosition(position);
+              this.editorView.corridorView.endSectionDrawNodeDrag(position, screenPosition);
+              if (
+                start &&
+                Math.hypot(
+                  screenPosition.getX() - start.getX(),
+                  screenPosition.getY() - start.getY(),
+                ) < 3 &&
+                event.sourceEvent instanceof MouseEvent
+              ) {
+                this.onTrainrunSectionMouseUp(event.sourceEvent, item.trainrunSection);
+              }
+            }),
+        );
     }
+  }
+
+  getSectionDragPath(section: TrainrunSection): Vec2D[] {
+    return this.transformPath(section);
+  }
+
+  previewSectionDrag(section: TrainrunSection, start: Vec2D, position: Vec2D, path: Vec2D[]): void {
+    let nearestIndex = -1;
+    let nearestRatio = 0;
+    let nearestDistance = Infinity;
+    for (let index = 0; index < path.length - 1; index++) {
+      const a = path[index];
+      const b = path[index + 1];
+      const dx = b.getX() - a.getX();
+      const dy = b.getY() - a.getY();
+      const lengthSquared = dx * dx + dy * dy;
+      if (lengthSquared === 0) continue;
+      const ratio = Math.max(
+        0,
+        Math.min(
+          1,
+          ((start.getX() - a.getX()) * dx + (start.getY() - a.getY()) * dy) / lengthSquared,
+        ),
+      );
+      const distance = Math.hypot(
+        start.getX() - a.getX() - ratio * dx,
+        start.getY() - a.getY() - ratio * dy,
+      );
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearestIndex = index;
+        nearestRatio = ratio;
+      }
+    }
+    if (nearestIndex < 0) return;
+
+    const a = path[nearestIndex];
+    const b = path[nearestIndex + 1];
+    const ratios = [...Array.from({length: 7}, (_, index) => (index + 1) / 8), nearestRatio]
+      .filter((ratio) => ratio > 0 && ratio < 1)
+      .sort((first, second) => first - second);
+    const displacement = Vec2D.sub(position, start);
+    const preview = [
+      ...path.slice(0, nearestIndex + 1),
+      ...ratios.map((ratio) => {
+        const progress =
+          ratio <= nearestRatio ? ratio / nearestRatio : (1 - ratio) / (1 - nearestRatio);
+        const weight = progress * progress * (3 - 2 * progress);
+        return new Vec2D(
+          a.getX() + (b.getX() - a.getX()) * ratio + displacement.getX() * weight,
+          a.getY() + (b.getY() - a.getY()) * ratio + displacement.getY() * weight,
+        );
+      }),
+      ...path.slice(nearestIndex + 1),
+    ];
+    this.setSectionDragPreview(section, preview);
+  }
+
+  clearSectionDragPreview(section: TrainrunSection): void {
+    this.setSectionDragPreview(section, this.transformPath(section));
+  }
+
+  private setSectionDragPreview(section: TrainrunSection, path: Vec2D[]): void {
+    this.trainrunSectionGroup
+      .selectAll<SVGPathElement, TrainrunSectionViewObject>(StaticDomTags.EDGE_LINE_DOM_REF)
+      .filter((item) => item.trainrunSection === section)
+      .attr("d", D3Utils.getPathAsSVGString(path));
   }
 
   createTrainrunsectionSemicircleAtNode(
@@ -1375,10 +1517,11 @@ export class TrainrunSectionsView {
     selectedTrainrun: Trainrun,
     connectedTrainIds: number[],
   ) {
-    if (this.editorView.isTemporaryDisableFilteringOfItemsInViewEnabled()) {
-      return;
-    }
-    if (this.editorView.isFilterArrivalDepartureTimeEnabled()) {
+    if (
+      this.editorView.editorMode !== EditorMode.CorridorEditing &&
+      (this.editorView.isTemporaryDisableFilteringOfItemsInViewEnabled() ||
+        this.editorView.isFilterArrivalDepartureTimeEnabled())
+    ) {
       return;
     }
     this.createTrainrunsectionSemicircleAtNode(
@@ -1736,9 +1879,11 @@ export class TrainrunSectionsView {
     const numberOfStops = trainrunSection.getNumberOfStops();
     const path = trainrunSection.getPath();
 
-    const [s1, t1] = orthogonal
-      ? OrthogonalTrainrunSectionRouter.getMainSegment(trainrunSection)
-      : [path[1], path[2]];
+    const [s1, t1] =
+      trainrunSection.getRoutedMainSegment() ??
+      (orthogonal
+        ? OrthogonalTrainrunSectionRouter.getMainSegment(trainrunSection)
+        : [path[1], path[2]]);
 
     let startPosition = s1;
     let lineOrientationVector = Vec2D.sub(t1, startPosition);
@@ -1830,18 +1975,23 @@ export class TrainrunSectionsView {
   }
 
   displayTrainrunSection(trainrunSections: TrainrunSection[]) {
+    // Node sizes depend on the displayed node names
+    trainrunSections.forEach((trainrunSection) => trainrunSection.routeEdgeAndPlaceText());
+    this.editorView.corridorView.prepareRouting(trainrunSections);
+    this.renderRoutedTrainrunSections(trainrunSections);
+  }
+
+  renderRoutedTrainrunSections(trainrunSections: TrainrunSection[]) {
     const selectedTrainrun: Trainrun = this.editorView.getSelectedTrainrun();
     let connectedTrainIds: number[] = [];
     if (selectedTrainrun !== null) {
       connectedTrainIds = this.editorView.getConnectedTrainrunIds(selectedTrainrun);
     }
-    // Node sizes depend on the displayed node names
-    trainrunSections.forEach((trainrunSection) => trainrunSection.routeEdgeAndPlaceText());
-
     const filteredTrainrunSections = trainrunSections.filter(
       (trainrunSection: TrainrunSection) =>
-        this.editorView.doCullCheckPositionsInViewport(trainrunSection.getPath()) &&
-        this.filterTrainrunSectionToDisplay(trainrunSection),
+        this.editorView.doCullCheckPositionsInViewport(
+          trainrunSection.getRoutedPath() ?? trainrunSection.getPath(),
+        ) && this.filterTrainrunSectionToDisplay(trainrunSection),
     );
 
     const group = this.trainrunSectionGroup
@@ -2228,7 +2378,10 @@ export class TrainrunSectionsView {
     if (port === undefined) {
       return transformedPath;
     }
-    if (port.getPositionAlignment() === PortAlignment.Bottom) {
+    if (
+      this.editorView.corridorView.getRoutingPort(node, port).getPositionAlignment() ===
+      PortAlignment.Bottom
+    ) {
       const v = element.copy();
       v.setY(v.getY() - node.getNodeTextAreaHeight() - NODE_EDGE_WIDTH);
       transformedPath.push(v);
@@ -2339,16 +2492,23 @@ export class TrainrunSectionsView {
       notFilteringTargetNode;
 
     let retPath: Vec2D[] = [];
-    if (notFilteringSourceNode) {
-      retPath.push(path[0].copy());
-      retPath.push(path[1].copy());
-    }
-    if (useOrthogonal) {
-      retPath.push(...OrthogonalTrainrunSectionRouter.getCorners(ts));
-    }
-    if (notFilteringTargetNode) {
-      retPath.push(path[2].copy());
-      retPath.push(path[3].copy());
+    const routedPath = ts.getRoutedPath();
+    if (routedPath) {
+      const startIndex = notFilteringSourceNode ? 0 : 1;
+      const endIndex = notFilteringTargetNode ? routedPath.length : routedPath.length - 1;
+      retPath = routedPath.slice(startIndex, endIndex).map((point) => point.copy());
+    } else {
+      if (notFilteringSourceNode) {
+        retPath.push(path[0].copy());
+        retPath.push(path[1].copy());
+      }
+      if (useOrthogonal) {
+        retPath.push(...OrthogonalTrainrunSectionRouter.getCorners(ts));
+      }
+      if (notFilteringTargetNode) {
+        retPath.push(path[2].copy());
+        retPath.push(path[3].copy());
+      }
     }
 
     if (!this.editorView.isTemporaryDisableFilteringOfItemsInViewEnabled()) {

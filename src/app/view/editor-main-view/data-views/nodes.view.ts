@@ -21,6 +21,7 @@ import {
 import {Vec2D} from "../../../utils/vec2D";
 import {D3Utils} from "./d3.utils";
 import {NodeViewObject} from "./nodeViewObject";
+import {NodeService} from "../../../services/data/node.service";
 import {ConnectionsView} from "./connections.view";
 import {EditorMode} from "../../editor-menu/editor-mode";
 import {LevelOfDetail} from "../../../services/ui/level.of.detail.service";
@@ -60,6 +61,8 @@ export class NodesView {
 
   onNodeDragStart(event: NodeDragEvent, _node: Node) {
     D3Utils.enableFastRenderingUpdate();
+    this.editorView.setDragGridVisible(true);
+    this.editorView.corridorView.startNodeDrag();
 
     const domObj = D3Utils.getMouseEventCurrentTarget(event.sourceEvent);
     this.dragDomObj = domObj;
@@ -81,11 +84,21 @@ export class NodesView {
   onNodeDragged(event: NodeDragEvent, node: Node) {
     this.editorView.enableElementDragging();
     this.doDrag(event, node.getId());
+    const position = NodeService.alginNodeToRaster(
+      new Vec2D(node.getPositionX(), node.getPositionY()),
+    );
+    this.editorView.showDragSnapOutline(
+      position.getX(),
+      position.getY(),
+      node.getNodeWidth(),
+      node.getNodeHeight(),
+    );
     this.editorView.disableElementDragging();
   }
 
   onNodeDragEnd(event: NodeDragEvent, node: Node) {
     D3Utils.disableFastRenderingUpdate();
+    this.editorView.setDragGridVisible(false);
 
     this.editorView.startUndoRecording();
 
@@ -97,6 +110,7 @@ export class NodesView {
     d3.select(domObj).classed(StaticDomTags.TAG_DRAGGING, false);
 
     this.doDrag(event, node.getId(), NODE_POSITION_BASIC_RASTER, true);
+    this.editorView.corridorView.endNodeDrag();
 
     // add the delta mouse position to node's current location/position
     if (this.editorView.editorMode !== EditorMode.MultiNodeMoving) {
@@ -430,15 +444,7 @@ export class NodesView {
       )
       .classed(StaticDomTags.TAG_SELECTED, (n: NodeViewObject) => n.node.selected())
       .attr(StaticDomTags.NODE_ID, (n: NodeViewObject) => n.node.getId())
-      .attr(
-        "d",
-        "m11.855 2.398-.356-.36-.356.36-3.841 3.897.712.702L11 " +
-          "3.97V11H3.957l2.647-2.647-.707-.708-3.5 3.5-.354.354.354.354 3.5 " +
-          "3.5.707-.708-2.646-2.645H11v7.03l-2.995-3.027-.71.703 3.852 3.894.356.36.355-.36 " +
-          "3.842-3.898-.712-.701L12 19.032v-7.031h7.041l-2.645 2.645.708.708 " +
-          "3.5-3.5.353-.354-.353-.354-3.5-3.5-.707.708L19.043 11H12V3.967l2.997 " +
-          "3.029.711-.704-3.853-3.894Z",
-      )
+      .attr("d", StaticDomTags.NODE_MOVE_ICON_PATH)
       .attr(
         "transform",
         (n: NodeViewObject) =>
@@ -490,15 +496,7 @@ export class NodesView {
       .attr("class", `${StaticDomTags.NODE_EDIT_AREA_CLASS} ${StaticDomTags.REMOVE_ON_EXPORT}`)
       .classed(StaticDomTags.TAG_SELECTED, (n: NodeViewObject) => n.node.selected())
       .attr(StaticDomTags.NODE_ID, (n: NodeViewObject) => n.node.getId())
-      .attr(
-        "d",
-        "m25.853 6.71-.354-.352-.353.353-3.435 3.435-.353.354.353.353 " +
-          "3.435 3.435.355.355.353-.355 3.435-3.449.353-.354-.354-.353-3.435-3.421Zm-" +
-          "3.081 3.79 2.729-2.729 2.727 2.717-2.729 2.739-2.727-2.727Zm-2.918 2.212-." +
-          "354-.354-.354.354-11.25 11.25-.146.146V28.25h4.142l.147-.146 11.25-11.252." +
-          "353-.353-.354-.354-3.434-3.433ZM8.75 24.522l10.75-10.75 2.728 2.727-10.75 " +
-          "10.751H8.75v-2.728Z",
-      )
+      .attr("d", StaticDomTags.NODE_EDIT_ICON_PATH)
       .attr(
         "transform",
         (n: NodeViewObject) =>
@@ -701,6 +699,9 @@ export class NodesView {
 
   onNodeDetailsClicked(event: MouseEvent, node: Node) {
     event.stopPropagation();
+    if (this.editorView.editorMode === EditorMode.CorridorEditing) {
+      return;
+    }
     this.editorView.showNodeInformation(node);
   }
 
@@ -783,6 +784,17 @@ export class NodesView {
       this.editorView.trainrunSectionPreviewLineView.startPreviewLine(event, node.getId());
       return;
     }
+    if (this.editorView.editorMode === EditorMode.CorridorEditing) {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest(`.${StaticDomTags.NODE_HOVER_DRAG_AREA_BACKGROUND_CLASS}`)
+      ) {
+        return;
+      }
+      this.editorView.corridorView.startPreviewLine(event, node);
+      return;
+    }
     if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
       const multiSelected = this.editorView.isNodeSelected(node.getId());
       if (multiSelected) {
@@ -799,11 +811,20 @@ export class NodesView {
 
   onNodeMouseup(event: MouseEvent, endNode: Node) {
     event.stopPropagation();
+    if (
+      this.editorView.editorMode === EditorMode.CorridorEditing &&
+      this.editorView.corridorView.finishPreviewLine(endNode)
+    ) {
+      return;
+    }
     this.handleMouseUpEvent(event, endNode);
   }
 
   onNodeDblClick(node: Node) {
-    if (this.editorView.editorMode === EditorMode.MultiNodeMoving) {
+    if (
+      this.editorView.editorMode === EditorMode.MultiNodeMoving ||
+      this.editorView.editorMode === EditorMode.CorridorEditing
+    ) {
       return;
     }
     this.editorView.showNodeInformation(node);
@@ -1027,11 +1048,42 @@ export class NodesView {
     const currentMousePosition = this.editorView.svgMouseController.getCurrentMousePosition(
       event.sourceEvent,
     );
-    const newPosition: Vec2D = Vec2D.sub(currentMousePosition, this.dragPreviousMousePosition);
+    let newPosition: Vec2D = Vec2D.sub(currentMousePosition, this.dragPreviousMousePosition);
     newPosition.setData(newPosition.getX(), newPosition.getY());
 
-    this.editorView.moveSelectedNodes(newPosition.getX(), newPosition.getY(), round, dragEnd);
-    this.editorView.moveSelectedNotes(newPosition.getX(), newPosition.getY(), round);
+    const rigid =
+      this.editorView.editorMode === EditorMode.MultiNodeMoving &&
+      this.editorView.corridorView.hasSelectedDrawNodes();
+    if (rigid) {
+      if (dragEnd) {
+        const node = this.editorView.getNodeFromId(nodeId);
+        const position = Vec2D.add(
+          new Vec2D(node.getPositionX(), node.getPositionY()),
+          newPosition,
+        );
+        if (this.editorView.corridorView.hasMovedSelectedDrawNodes(newPosition)) {
+          newPosition = Vec2D.add(
+            newPosition,
+            Vec2D.sub(NodeService.alginNodeToRaster(position), position),
+          );
+        }
+      }
+      round = 1;
+    }
+    this.editorView.moveSelectedNodes(
+      newPosition.getX(),
+      newPosition.getY(),
+      round,
+      dragEnd,
+      rigid || !dragEnd,
+    );
+    this.editorView.moveSelectedNotes(
+      newPosition.getX(),
+      newPosition.getY(),
+      round,
+      rigid || !dragEnd,
+    );
+    this.editorView.corridorView.updateMovedNodes(rigid ? newPosition : undefined);
 
     // update the drag mouse position (previous for next dragging step)
     this.dragPreviousMousePosition = currentMousePosition;

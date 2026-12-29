@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="490" viewBox="0 0 840 490" role="img" aria-labelledby="title">
+  <title id="title">DrawNodes: erstellen, verschieben, lösen, zurücklegen, umwandeln und löschen</title>
+  <view id="D1" viewBox="0 0 420 165"/><view id="D2" viewBox="420 0 420 165"/><view id="D3" viewBox="0 165 420 160"/><view id="D4" viewBox="420 165 420 160"/><view id="D5" viewBox="0 325 420 165"/><view id="D6" viewBox="420 325 420 165"/>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#4fc9c4"/></marker>
+    <style>text{font:16px sans-serif;fill:#777}.heading{fill:#36bdb8}.node{fill:#fff;stroke:#4fc9c4;stroke-width:1.5}.line{fill:none;stroke:#999;stroke-width:1.5}.guide{fill:none;stroke:#4fc9c4;stroke-width:1.5;marker-end:url(#arrow)}.pin{fill:#fff;stroke:#4fc9c4;stroke-width:1.5}.key{fill:#fff;stroke:#aaa}</style>
+  </defs>
+  <rect width="840" height="490" fill="#fff"/>
+  <g transform="translate(20 15)">
+    <text class="heading" x="0" y="18">D1 · Erstellen</text><text x="0" y="43">Linie ziehen: mehr als 32 px</text>
+    <path class="line" d="M5 100h300"/><path class="guide" d="M150 92V55"/><rect class="node" x="128" y="56" width="45" height="25" rx="6"/><text x="200" y="78">&gt; 32 px</text>
+  </g>
+  <g transform="translate(430 15)">
+    <text class="heading" x="0" y="18">D2 · Vorschau zurücknehmen</text><text x="0" y="43">Gedrückt zurück innerhalb 32 px</text>
+    <path class="line" d="M5 100h300"/><path class="guide" d="M150 55v32"/><text x="188" y="78">≤ 32 px</text>
+  </g>
+  <g transform="translate(20 175)">
+    <text class="heading" x="0" y="18">D3 · Verschieben</text><text x="0" y="43">Fläche oder Symbol links ziehen</text>
+    <path class="line" d="M5 100h300"/><text x="89" y="120" font-size="24">✥</text><rect class="node" x="120" y="78" width="60" height="42" rx="7"/><path class="guide" d="M190 99h75"/>
+  </g>
+  <g transform="translate(430 175)">
+    <text class="heading" x="0" y="18">D4 · Zug lösen / zurücklegen</text><text x="0" y="43">Pin ziehen, ausserhalb / innen loslassen</text>
+    <path class="line" d="M5 100h300"/><rect class="node" x="120" y="78" width="60" height="42" rx="7"/><circle class="pin" cx="150" cy="99" r="7"/><path class="guide" d="M162 89l75-35"/>
+  </g>
+  <g transform="translate(20 335)">
+    <text class="heading" x="0" y="18">D5 · In Knoten umwandeln</text><text x="0" y="43">Knotensymbol rechts oder S bei Hover</text>
+    <path class="line" d="M5 100h300"/><rect class="node" x="120" y="78" width="60" height="42" rx="7"/><path d="M190 92h22v22h-22z M194 103h14 M201 96v14" fill="none" stroke="#4fc9c4" stroke-width="1.5"/><rect class="key" x="245" y="78" width="42" height="42" rx="6"/><text x="259" y="105">S</text>
+  </g>
+  <g transform="translate(430 335)">
+    <text class="heading" x="0" y="18">D6 · Löschen</text><text x="0" y="43">DrawNode anfahren + Delete</text>
+    <path class="line" d="M5 100h210"/><rect class="node" x="100" y="78" width="60" height="42" rx="7"/><rect class="key" x="235" y="78" width="92" height="42" rx="6"/><text x="256" y="105">Delete</text>
+  </g>
+</svg>

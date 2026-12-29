@@ -25,6 +25,8 @@ import {VersionControlService} from "../../services/data/version-control.service
 export class EditorFilterViewComponent implements OnInit, OnDestroy {
   filterAllEmptyNodes: boolean;
   filterNotes: boolean;
+  displayDrawNodes: boolean;
+  corridorOnly: boolean;
   filterAllNonStopNodes: boolean;
   displayNodesFullName: boolean;
   filterDirectionArrows: boolean;
@@ -80,6 +82,8 @@ export class EditorFilterViewComponent implements OnInit, OnDestroy {
     this.filterTrainrunName = this.filterService.isFilterTrainrunNameEnabled();
     this.filterConnections = this.filterService.isFilterConnectionsEnabled();
     this.filterNotes = !this.filterService.isFilterNotesEnabled();
+    this.displayDrawNodes = !this.filterService.isFilterDrawNodesEnabled();
+    this.corridorOnly = this.filterService.isCorridorOnlyEnabled();
     this.filterAllNonStopNodes = !this.filterService.isFilteringAllNonStopNodes();
     this.displayNodesFullName = this.filterService.isDisplayingNodesFullName();
     this.filterAllEmptyNodes = !this.filterService.isFilteringAllEmptyNodes();
@@ -199,6 +203,14 @@ export class EditorFilterViewComponent implements OnInit, OnDestroy {
     } else {
       this.filterService.disableFilterNotes();
     }
+  }
+
+  displayDrawNodesChanged() {
+    this.filterService.setFilterDrawNodes(!this.displayDrawNodes);
+  }
+
+  corridorOnlyChanged() {
+    this.filterService.setCorridorOnly(this.corridorOnly);
   }
 
   filterAllNonStopNodesChanged() {
@@ -508,6 +520,8 @@ export class EditorFilterViewComponent implements OnInit, OnDestroy {
     this.filterService.disableFilterAllEmptyNodes();
     this.filterService.disableFilterAllNonStopNodes();
     this.filterService.disableDisplayNodesFullName();
+    this.filterService.setFilterDrawNodes(false);
+    this.filterService.setCorridorOnly(false);
     this.filterAllEmptyNodes = !this.filterService.isFilteringAllEmptyNodes();
     this.filterAllNonStopNodes = !this.filterService.isFilteringAllNonStopNodes();
     this.displayNodesFullName = this.filterService.isDisplayingNodesFullName();

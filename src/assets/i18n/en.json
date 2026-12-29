@@ -180,6 +180,66 @@
       }
     },
     "view": {
+      "editor-main-view": {
+        "corridor": {
+          "track-count-title": "Max tracks on the segment",
+          "track-count-corridor-title": "Max tracks on all segments of this corridor",
+          "track-count-corridor": "Set the track count of all segments of this corridor to {$count}",
+          "track-count-segment": "Set the track count of this segment to {$count}",
+          "track-scope-corridor": "Tracks: entire corridor",
+          "track-scope-segment": "Tracks: this segment",
+          "scope-option-segment": "Edit this segment",
+          "scope-option-corridor": "Edit the entire corridor",
+          "scope-segment": "Segment",
+          "scope-corridor": "Corridor",
+          "invalid-endpoint": "Corridor endpoint {$node} is not a real node",
+          "same-endpoints": "Corridor endpoints must differ: {$node}",
+          "duplicate-segment": "Duplicate corridor segment {$segment}",
+          "duplicate-mapped-segment": "Corridor endpoints are ambiguous after matching node names: {$source} – {$target}",
+          "missing-section": "Cannot map imported trainrun section {$section}",
+          "section-off-segment": "Imported trainrun section {$section} is not on its corridor",
+          "conflicting-geometry": "Cannot merge conflicting geometry for trainrun section {$section}",
+          "split": {
+            "failed": "The corridor could not be split at this position. Choose a different position or path."
+          },
+          "filtered-corridor-warning": "Editing this corridor can also change the display of filtered trains.",
+          "move-drawnode": "Move DrawNode, including assigned trains hidden by filters",
+          "convert-drawnode": "Convert to node (S)",
+          "hidden-train-heading": "Filtered trains affected",
+          "hidden-train-detail": "Move: {$move} · delete DrawNode: {$remove}",
+          "move-train-impact": "Move · trains: {$total} · filtered: {$hidden}",
+          "remove-train-impact": "Remove point · trains: {$total} · filtered: {$hidden}",
+          "drawnode-accessible": "Form point. Select with Enter; move with arrow keys. This changes the drawing, not the train route.",
+          "drawnode-accessible-impact": "{$base} Trains affected: {$total}, filtered: {$hidden}.",
+          "remove-point-title": "Remove form point?",
+          "remove-point-confirm": "Trains affected: {$total} ({$hidden} filtered). No trains or stops are deleted.",
+          "remove-point-action": "Remove point",
+          "remove-point-cancel": "Cancel",
+          "nudge-left": "Move form point left",
+          "nudge-right": "Move form point right",
+          "nudge-up": "Move form point up",
+          "nudge-down": "Move form point down",
+          "drawnode-train-pin": "Drag the pin to detach or reattach {$train}.",
+          "merge": {
+            "title": "Merge corridor",
+            "confirm": "Some trainrun sections start or end at this node and cannot be merged. Delete those sections and merge the corridor?",
+            "track-count": "Corridor segments with different track counts cannot be merged."
+          },
+          "edit": {
+            "occupied": "This corridor is used by trains. Edit the trainruns before changing its endpoints or deleting it."
+          },
+          "delete": {
+            "title": "Delete corridor",
+            "confirm": "Delete the selected corridor segments and all their trainrun sections?",
+            "changed": "The corridor changed. Please try deleting it again."
+          },
+          "reattach": {
+            "same-node": "Both ends of a corridor segment must be different nodes.",
+            "train-already-present": "A train using this corridor already passes through the target node.",
+            "target-exists": "A corridor already exists on the target connection. Its geometry and properties have not been changed."
+          }
+        }
+      },
       "card-grid": {
         "card": {
           "open": "Open"
@@ -401,6 +461,8 @@
         "display-nodes-without-visible-trainruns": "Display nodes without (visible) trainruns",
         "display-nodes-with-only-stopping-trainruns": "Display nodes with only stopping trainruns",
         "display-nodes-full-name": "Display node full names",
+        "display-drawnodes": "Show DrawNodes",
+        "corridor-only": "Show only corridors and nodes",
         "notes": "Notes",
         "display-notes": "Display notes",
         "reset-display-filter": "Reset display filter",
@@ -452,6 +514,8 @@
         "zoom-in": "Zoom in",
         "topology-editor-disabled": "Topology editor disabled",
         "topology-editor-enabled": "Topology editor enabled",
+        "corridor-editor-disabled": "Edit corridors — off",
+        "corridor-editor-enabled": "Edit corridors — on",
         "multiple-selection-tool-disabled": "Multiple selection tool is disabled",
         "multiple-selection-tool-enabled": "Multiple selection tool is enabled",
         "note-editor-disabled": "Note editor disabled",
@@ -540,6 +604,7 @@
           "export-netzgrafik-as-json": "Export netzgrafik as JSON",
           "import-netzgrafik": "Import netzgrafik",
           "import-netzgrafik-error": "Netzgrafik could not be imported.",
+          "import-corridor-error": "Cannot import corridor topology: {$reason}",
           "export-png-error": "PNG export error",
           "import-netzgrafik-as-json": "Import netzgrafik as JSON",
           "import-netzgrafik-as-json-info-3rd-party": "Third-party JSON data detected: Import heuristic applied.",

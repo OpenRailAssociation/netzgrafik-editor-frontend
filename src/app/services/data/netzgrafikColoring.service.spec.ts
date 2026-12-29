@@ -98,6 +98,7 @@ describe("NetzgraphikColoringService", () => {
       filterService,
       uiInteractionService,
       undoService,
+      logService,
     );
     copyService.resetLocalStorage();
   });

@@ -1,7 +1,7 @@
 import {Injectable} from "@angular/core";
 import {BehaviorSubject} from "rxjs";
 import {Resource} from "../../models/resource.model";
-import {ResourceDto} from "../../data-structures/business.data.structures";
+import {ResourceDto, TrackCount} from "../../data-structures/business.data.structures";
 
 @Injectable({
   providedIn: "root",
@@ -61,6 +61,12 @@ export class ResourceService {
     if (enforceUpdate) {
       this.resourceUpdated();
     }
+    return resource;
+  }
+
+  createTrackResource(trackCount: TrackCount = 2): Resource {
+    const resource = this.createAndGetResource(false);
+    resource.setTrackCount(trackCount);
     return resource;
   }
 

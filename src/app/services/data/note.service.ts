@@ -363,13 +363,21 @@ export class NoteService {
     return this.notesStore.notes.map((note) => note.getDto());
   }
 
-  moveSelectedNotes(deltaPositionX: number, deltaPositionY: number, round: number) {
+  moveSelectedNotes(
+    deltaPositionX: number,
+    deltaPositionY: number,
+    round: number,
+    preserveRelativePositions = false,
+  ) {
     const notesToUpdate = this.getSelectedNotes();
     notesToUpdate.forEach((note) => {
-      const newPosition = NoteService.alginNoteToRaster(
-        new Vec2D(note.getPositionX() + deltaPositionX, note.getPositionY() + deltaPositionY),
-        round,
+      const position = new Vec2D(
+        note.getPositionX() + deltaPositionX,
+        note.getPositionY() + deltaPositionY,
       );
+      const newPosition = preserveRelativePositions
+        ? position
+        : NoteService.alginNoteToRaster(position, round);
       this.changeNotePositionWithoutUpdate(note.getId(), newPosition.getX(), newPosition.getY());
       this.operation.emit(new NoteOperation(OperationType.update, note));
     });

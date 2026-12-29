@@ -1,6 +1,7 @@
 import {Injectable} from "@angular/core";
 import {registerLocaleData} from "@angular/common";
 import {loadTranslations} from "@angular/localize";
+import {Subject} from "rxjs";
 
 type NestedTranslations = {[key: string]: string | NestedTranslations};
 
@@ -10,6 +11,8 @@ type NestedTranslations = {[key: string]: string | NestedTranslations};
 export class I18nService {
   readonly allowedLanguages = ["en", "fr", "de"];
   private currentLanguage: string = this.getLanguageFromStorage() || this.detectNavigatorLanguage();
+  private readonly translationsChangedSubject = new Subject<string>();
+  readonly translationsChanged = this.translationsChangedSubject.asObservable();
   translations: Record<string, string> = {};
 
   get language(): string {
@@ -22,10 +25,12 @@ export class I18nService {
       this.currentLanguage = language;
     }
 
-    const languageModule = await import(`./locale.${this.language}.js`);
+    const languageToLoad = this.language;
+    const languageModule = await import(`./locale.${languageToLoad}.js`);
+    if (languageToLoad !== this.language) return;
     registerLocaleData(languageModule.default);
 
-    await this.loadTranslations();
+    await this.loadTranslations(languageToLoad);
   }
 
   private setLanguageToStorage(language: string) {
@@ -44,11 +49,13 @@ export class I18nService {
       : this.allowedLanguages[0];
   }
 
-  async loadTranslations() {
-    const languageTranslationsModule = await import(`../../../assets/i18n/${this.language}.json`);
+  async loadTranslations(language = this.language) {
+    const languageTranslationsModule = await import(`../../../assets/i18n/${language}.json`);
+    if (language !== this.language) return;
 
     this.translations = this.flattenTranslations(languageTranslationsModule.default);
     loadTranslations(this.translations);
+    this.translationsChangedSubject.next(language);
   }
 
   // Helper function to flatten nested translations

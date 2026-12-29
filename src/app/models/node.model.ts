@@ -42,9 +42,11 @@ export class Node {
   private isSelected: boolean;
   private labelIds: number[];
 
-  // Display constraints for the node's text area (not persisted)
+  // Display constraints are not persisted.
   private minTextWidth = 0;
   private textAreaHeight = NODE_TEXT_AREA_HEIGHT;
+  private routingHorizontalPortCount = 0;
+  private routingVerticalPortCount = 0;
 
   constructor(
     {
@@ -290,6 +292,11 @@ export class Node {
     return this.textAreaHeight;
   }
 
+  setRoutingPortCounts(horizontal: number, vertical: number) {
+    this.routingHorizontalPortCount = horizontal;
+    this.routingVerticalPortCount = vertical;
+  }
+
   getNodeWidth(): number {
     let maxIndex = 0;
     this.ports.forEach((port) => {
@@ -302,7 +309,12 @@ export class Node {
         }
       }
     });
-    return Math.max(NODE_MIN_WIDTH, maxIndex * NODE_PIN_SPAN, this.minTextWidth);
+    return Math.max(
+      NODE_MIN_WIDTH,
+      maxIndex * NODE_PIN_SPAN,
+      this.routingHorizontalPortCount * NODE_PIN_SPAN,
+      this.minTextWidth,
+    );
   }
 
   getNodeHeight(): number {
@@ -320,6 +332,7 @@ export class Node {
     return Math.max(
       NODE_MIN_HEIGHT + this.textAreaHeight - NODE_TEXT_AREA_HEIGHT,
       maxIndex * NODE_PIN_SPAN + this.textAreaHeight,
+      this.routingVerticalPortCount * NODE_PIN_SPAN + this.textAreaHeight,
     );
   }
 
