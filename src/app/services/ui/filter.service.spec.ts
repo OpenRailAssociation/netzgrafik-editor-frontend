@@ -85,6 +85,51 @@ describe("FilterService", () => {
     );
   });
 
+  it("skips section lookups when both or neither symmetry classes are visible", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const trains = trainrunService.getTrainruns();
+    const lookup = spyOn(dataService, "getTrainrunSectionsByTrainrunId").and.callThrough();
+    trains.forEach((train) => expect(filterService.filterTrainrun(train)).toBeTrue());
+    expect(lookup).not.toHaveBeenCalled();
+
+    filterService.disableFilterSymmetry(true);
+    filterService.disableFilterSymmetry(false);
+    lookup.calls.reset();
+    trains.forEach((train) => expect(filterService.filterTrainrun(train)).toBeFalse());
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it("skips symmetry lookups for trainruns rejected by another filter", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const train = trainrunService.getTrainruns()[0];
+    filterService.disableFilterTrainrunCategory(train.getTrainrunCategory());
+    filterService.disableFilterSymmetry(false);
+    const lookup = spyOn(dataService, "getTrainrunSectionsByTrainrunId").and.callThrough();
+    expect(filterService.filterTrainrun(train)).toBeFalse();
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it("uses live section symmetry when exactly one class is visible", () => {
+    dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
+    const train = trainrunSections[0].getTrainrun();
+    const sections = dataService.getTrainrunSectionsByTrainrunId(train.getId());
+    sections.forEach((section) => section.resetSymmetry());
+    filterService.disableFilterSymmetry(false);
+    expect(filterService.filterTrainrun(train)).toBeTrue();
+    sections[sections.length - 1].setSourceSymmetry(false);
+    expect(filterService.filterTrainrun(train)).toBeFalse();
+    filterService.enableFilterSymmetry(false);
+    filterService.disableFilterSymmetry(true);
+    expect(filterService.filterTrainrun(train)).toBeTrue();
+    sections[sections.length - 1].resetSymmetry();
+    expect(filterService.filterTrainrun(train)).toBeFalse();
+    sections[0].setTargetSymmetry(false);
+    expect(filterService.filterTrainrun(train)).toBeTrue();
+    filterService.toggleTemporaryDisableFilteringOfItemsInView();
+    sections[0].resetSymmetry();
+    expect(filterService.filterTrainrun(train)).toBeTrue();
+  });
+
   it("Filter Trainrun Category", () => {
     dataService.loadNetzgrafikDto(NetzgrafikUnitTesting.getUnitTestNetzgrafik());
     expect(trainrunSections.length).toBe(8);
