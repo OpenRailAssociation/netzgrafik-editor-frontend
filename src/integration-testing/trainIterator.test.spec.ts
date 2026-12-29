@@ -89,7 +89,6 @@ describe("TrainrunSection Service Test", () => {
     for (const iteratorObject of itr) {
       expect(iteratorObject.node.getId()).toBe(iteratorNodeIds.shift());
     }
-    expect(itr.current().node.getId()).toBe(node2.getId());
     expect(iteratorNodeIds.length).toBe(0);
   });
 
@@ -120,7 +119,6 @@ describe("TrainrunSection Service Test", () => {
     for (const iteratorObject of itr) {
       expect(iteratorObject.node.getId()).toBe(iteratorNodeIds.shift());
     }
-    expect(itr.current().node.getId()).toBe(node1.getId());
     expect(iteratorNodeIds.length).toBe(0);
   });
 
@@ -151,7 +149,6 @@ describe("TrainrunSection Service Test", () => {
     for (const iteratorObject of itr) {
       expect(iteratorObject.node.getId()).toBe(iteratorNodeIds.shift());
     }
-    expect(itr.current().node.getId()).toBe(2);
     expect(iteratorNodeIds.length).toBe(0);
   });
 });

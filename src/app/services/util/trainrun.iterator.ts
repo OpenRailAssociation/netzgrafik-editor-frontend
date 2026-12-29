@@ -311,10 +311,6 @@ export class TrainrunIterator {
     this.visitedNodes.push(this.currentElement);
   }
 
-  public current(): TrainrunSectionNodePair {
-    return this.currentElement;
-  }
-
   public [Symbol.iterator](): Iterator<TrainrunSectionNodePair> {
     return new TrainrunIteratorIterator(this);
   }
@@ -327,7 +323,7 @@ export class TrainrunIterator {
     for (const _ of this) {
       // Intentionally left blank
     }
-    return this.current();
+    return this.currentElement;
   }
 
   /**
