@@ -105,7 +105,7 @@ export class OrthogonalTrainrunSectionRouter {
    * There's a special case when both corners are the same point and
    * the section is a straight line (nodes are very close), then it's still s1 -> t1.
    */
-  static getMainSegment(ts: TrainrunSection): [Vec2D, Vec2D] {
+  static getMainSegmentPoints(ts: TrainrunSection): [Vec2D, Vec2D] {
     const [, s1, t1] = ts.getPath();
     const [c1, c2] = OrthogonalTrainrunSectionRouter.getCorners(ts);
     return Vec2D.equal(c1, c2) ? [s1, t1] : [c1, c2];
@@ -117,7 +117,7 @@ export class OrthogonalTrainrunSectionRouter {
    * line, so we give it fake legs going along the main segment.
    */
   static getTextPositions(ts: TrainrunSection): TrainrunSectionTextPositions {
-    const [a, b] = OrthogonalTrainrunSectionRouter.getMainSegment(ts);
+    const [a, b] = OrthogonalTrainrunSectionRouter.getMainSegmentPoints(ts);
     const direction = Vec2D.normalize(Vec2D.sub(b, a));
     const lineWayPoints = [Vec2D.sub(a, direction), a, b, Vec2D.add(b, direction)];
     // Since the port alignment of the leg does not tell the verticality of the
