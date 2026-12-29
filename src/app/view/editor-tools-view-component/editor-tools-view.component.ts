@@ -1,5 +1,6 @@
 import {parse} from "papaparse";
 import {Component, ElementRef, ViewChild, ChangeDetectionStrategy} from "@angular/core";
+import {SbbNotificationToast} from "@sbb-esta/angular/notification-toast";
 import {DataService} from "../../services/data/data.service";
 import {TrainrunService} from "../../services/data/trainrun.service";
 import {NodeService} from "../../services/data/node.service";
@@ -24,6 +25,11 @@ import {NODE_TEXT_AREA_HEIGHT, RASTERING_BASIC_GRID_SIZE} from "../rastering/def
 import {NetzgrafikImportService} from "../../services/data/netzgrafik-import.service";
 import {MathUtils} from "src/app/utils/math";
 import {StaticDomTags} from "../editor-main-view/data-views/static.dom.tags";
+import {environment} from "../../../environments/environment";
+import {
+  encodeNetzgrafikFragment,
+  formatFragmentNetzgrafik,
+} from "../../services/data/netzgrafik-import.service";
 
 interface SvgExportOptions {
   scale?: number;
@@ -55,6 +61,7 @@ export class EditorToolsViewComponent {
 
   public isDeletable$ = this.versionControlService.variant$.pipe(map((v) => v?.isDeletable));
   public isWritable$ = this.versionControlService.variant$.pipe(map((v) => v?.isWritable));
+  readonly disableBackend = environment.disableBackend;
 
   constructor(
     private dataService: DataService,
@@ -70,6 +77,7 @@ export class EditorToolsViewComponent {
     private levelOfDetailService: LevelOfDetailService,
     private originDestinationService: OriginDestinationService,
     private netzgrafikImportService: NetzgrafikImportService,
+    private notification: SbbNotificationToast,
   ) {}
 
   onLoadButton() {
@@ -100,6 +108,28 @@ export class EditorToolsViewComponent {
       blob,
       $localize`:@@app.view.editor-side-view.editor-tools-view-component.netzgrafikFile:netzgrafik` +
         ".json",
+    );
+  }
+
+  async onCopyLink() {
+    const data = this.dataService.getNetzgrafikDto();
+    const raw = await encodeNetzgrafikFragment(JSON.stringify(data));
+    const url = new URL(window.location.href);
+    url.hash = formatFragmentNetzgrafik(raw);
+    try {
+      await navigator.clipboard.writeText(url.toString());
+    } catch (error) {
+      const msg = $localize`:@@app.view.editor-side-view.editor-tools-view-component.copy-netzgrafik-link-error:Failed to copy netzgrafik link`;
+      this.logger.error(msg, error);
+      return;
+    }
+    this.notification.open(
+      $localize`:@@app.view.editor-side-view.editor-tools-view-component.copy-netzgrafik-link-success:Netzgrafik link copied to clipboard`,
+      {
+        type: "success",
+        verticalPosition: "top",
+        duration: 2000,
+      },
     );
   }
 

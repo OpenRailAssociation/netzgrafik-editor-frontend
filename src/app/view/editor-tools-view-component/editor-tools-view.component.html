@@ -77,6 +77,20 @@
       }}
     </ng-container>
 
+    <ng-container *ngIf="disableBackend">
+      <br />
+      <button
+        class="TrainrunDialog EditorToolButton"
+        (click)="onCopyLink()"
+        [title]="
+          'app.view.editor-side-view.editor-tools-view-component.copy-netzgrafik-link' | translate
+        "
+      >
+        <sbb-icon svgIcon="copy-small" aria-hidden="false"></sbb-icon>
+      </button>
+      {{ "app.view.editor-side-view.editor-tools-view-component.copy-netzgrafik-link" | translate }}
+    </ng-container>
+
     <br />
     <button
       (click)="onExportZuglauf()"

@@ -24,6 +24,15 @@ export function getFragmentNetzgrafik(hash: string): string | null {
   return value ? value : null;
 }
 
+/**
+ * Format a fragment with an encoded Netzgrafik. Opposite of
+ * getFragmentNetzgrafik().
+ */
+export function formatFragmentNetzgrafik(raw: string): string {
+  const params = new URLSearchParams({[FRAGMENT_PARAMETER]: raw});
+  return "#" + params.toString();
+}
+
 /** Decodes the `<data>` of `#netzgrafik=<data>` into the Netzgrafik JSON text. */
 export async function decodeNetzgrafikFragment(value: string): Promise<string> {
   const stream = new Blob([Uint8Array.fromBase64(value, {alphabet: "base64url"})])
