@@ -145,7 +145,7 @@ export class OriginDestinationComponent implements OnInit, AfterViewInit, OnDest
     }
 
     // Load raw OD data and ensure diagonal entries exist (only once on init)
-    this.matrixData = this.originDestinationService.originDestinationData();
+    this.matrixData = this.originDestinationService.originDestinationData(this.displayBy);
 
     // Add some data so we can mouseover the diagonal cells.
     const origins = this.matrixData.map((d) => d.originId);
@@ -487,10 +487,10 @@ export class OriginDestinationComponent implements OnInit, AfterViewInit, OnDest
     this.renderView(this.controller.getViewboxProperties());
   }
 
-  // Update display field and re-render the view.
+  // Optimize by the selected display field, then re-render the view.
   onChangeDisplayBy(field: FieldName) {
-    // TODO: why is that needed?
     this.displayBy = field;
+    this.loadMatrixData();
     d3.select("#main-origin-destination-container").remove();
     this.renderView(this.controller.getViewboxProperties());
   }
