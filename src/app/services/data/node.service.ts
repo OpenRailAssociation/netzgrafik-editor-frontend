@@ -1083,18 +1083,57 @@ export class NodeService implements OnDestroy {
     if (trainrun === undefined) {
       return;
     }
-    // source node
-    if (this.isConditionToAddTransitionFullfilled(sourceNode, trainrunSection)) {
-      this.addTransition(sourceNode, trainrun);
-    }
-
-    // target node
-    if (this.isConditionToAddTransitionFullfilled(targetNode, trainrunSection)) {
-      this.addTransition(targetNode, trainrun);
-    }
+    this.repairMissingTransitionsAtNodes(sourceNode, targetNode, trainrun, trainrunSection);
     if (enforceUpdate) {
       this.transitionsUpdated();
     }
+  }
+
+  /**
+   * Repairs missing transitions at both endpoints without emitting update notifications.
+   * With a section, applies the section-local eligibility rule. Otherwise, checks both
+   * endpoints before repairing either, preserving the trainrun-wide repair order.
+   */
+  repairMissingTransitionsAtNodes(
+    sourceNode: Node,
+    targetNode: Node,
+    trainrun: Trainrun,
+    section?: TrainrunSection,
+  ) {
+    if (section) {
+      if (this.isConditionToAddTransitionFullfilled(sourceNode, section)) {
+        this.addTransition(sourceNode, trainrun);
+      }
+      if (this.isConditionToAddTransitionFullfilled(targetNode, section)) {
+        this.addTransition(targetNode, trainrun);
+      }
+      return;
+    }
+    const trainrunId = trainrun.getId();
+    const sourceNeedsRepair = this.hasTwoFreePorts(sourceNode, trainrunId);
+    const targetNeedsRepair = this.hasTwoFreePorts(targetNode, trainrunId);
+    if (sourceNeedsRepair) {
+      this.addTransition(sourceNode, trainrun);
+      this.addTransition(targetNode, trainrun);
+    }
+    if (targetNeedsRepair) {
+      this.addTransition(sourceNode, trainrun);
+      this.addTransition(targetNode, trainrun);
+    }
+  }
+
+  private hasTwoFreePorts(node: Node, trainrunId: number): boolean {
+    let count = 0;
+    for (const port of node.getPorts()) {
+      if (
+        port.getTrainrunSection().getTrainrunId() === trainrunId &&
+        node.getTransitionFromPortId(port.getId()) === undefined &&
+        ++count === 2
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   nodesUpdated() {
