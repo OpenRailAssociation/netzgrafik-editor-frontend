@@ -5,6 +5,7 @@ import {TrainrunService} from "../data/trainrun.service";
 import {TrainrunSectionService} from "../data/trainrunsection.service";
 import {BaseDataService} from "../data/basedata.service";
 import {NoteService} from "../data/note.service";
+import {TrainrunIterator} from "../util/trainrun.iterator";
 import {Node} from "../../models/node.model";
 import {TrainrunSection} from "../../models/trainrunsection.model";
 import {LogService} from "../../logger/log.service";
@@ -340,29 +341,29 @@ describe("TrainrunService", () => {
     const iterators = trainrunService.getRootIterators();
 
     // trainrun 0: 0 -> 1 -> 2
-    expect(iterators.get(0).map((it) => it.current().trainrunSection.getSourceNodeId())).toEqual([
-      0,
-    ]);
+    expect(
+      iterators.get(0).map((it) => TrainrunIterator.first(it).trainrunSection.getSourceNodeId()),
+    ).toEqual([0]);
 
     // trainrun 1: 1 -> 2
-    expect(iterators.get(1).map((it) => it.current().trainrunSection.getSourceNodeId())).toEqual([
-      1,
-    ]);
+    expect(
+      iterators.get(1).map((it) => TrainrunIterator.first(it).trainrunSection.getSourceNodeId()),
+    ).toEqual([1]);
 
     // trainrun 2: 0 -> 1 -> 2 -> 3
-    expect(iterators.get(2).map((it) => it.current().trainrunSection.getSourceNodeId())).toEqual([
-      0,
-    ]);
+    expect(
+      iterators.get(2).map((it) => TrainrunIterator.first(it).trainrunSection.getSourceNodeId()),
+    ).toEqual([0]);
 
     // trainrun 3: 4 -> 2
-    expect(iterators.get(3).map((it) => it.current().trainrunSection.getSourceNodeId())).toEqual([
-      4,
-    ]);
+    expect(
+      iterators.get(3).map((it) => TrainrunIterator.first(it).trainrunSection.getSourceNodeId()),
+    ).toEqual([4]);
 
     // trainrun 4: 4 -> 2
-    expect(iterators.get(4).map((it) => it.current().trainrunSection.getSourceNodeId())).toEqual([
-      4,
-    ]);
+    expect(
+      iterators.get(4).map((it) => TrainrunIterator.first(it).trainrunSection.getSourceNodeId()),
+    ).toEqual([4]);
   });
 
   it("getRootIterators returns a root for every disconnected part", () => {
@@ -370,8 +371,8 @@ describe("TrainrunService", () => {
     trainrunSectionService.deleteTrainrunSection(4);
 
     const roots = trainrunService.getRootIterators().get(2);
-    expect(roots.map((it) => it.current().trainrunSection.getId()).sort((a, b) => a - b)).toEqual([
-      3, 5,
-    ]);
+    expect(
+      roots.map((it) => TrainrunIterator.first(it).trainrunSection.getId()).sort((a, b) => a - b),
+    ).toEqual([3, 5]);
   });
 });

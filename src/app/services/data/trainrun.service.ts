@@ -17,12 +17,7 @@ import {DataService} from "./data.service";
 import {Node} from "../../models/node.model";
 import {TrainrunSection} from "../../models/trainrunsection.model";
 import {GeneralViewFunctions} from "../../view/util/generalViewFunctions";
-import {
-  BackwardNonStopTrainrunIterator,
-  BackwardTrainrunIterator,
-  NonStopTrainrunIterator,
-  TrainrunIterator,
-} from "../util/trainrun.iterator";
+import {BackwardTrainrunIterator, TrainrunIterator} from "../util/trainrun.iterator";
 import {LogService} from "../../logger/log.service";
 import {LabelService} from "./label.service";
 import {FilterService} from "../ui/filter.service";
@@ -785,7 +780,7 @@ export class TrainrunService {
   }
 
   getEndNode(node: Node, trainrunSection: TrainrunSection): Node {
-    return this.getIterator(node, trainrunSection).last().node;
+    return TrainrunIterator.last(this.getIterator(node, trainrunSection)).node;
   }
 
   getNodePathToEnd(node: Node, trainrunSection: TrainrunSection): Node[] {
@@ -798,7 +793,7 @@ export class TrainrunService {
   }
 
   getLastNonStopNode(node: Node, trainrunSection: TrainrunSection): Node {
-    return this.getNonStopIterator(node, trainrunSection).last().node;
+    return TrainrunIterator.last(this.getNonStopIterator(node, trainrunSection)).node;
   }
 
   getBothLastNonStopNodes(trainrunSection: TrainrunSection) {
@@ -811,7 +806,7 @@ export class TrainrunService {
   }
 
   getLastNonStopTrainrunSection(node: Node, trainrunSection: TrainrunSection): TrainrunSection {
-    return this.getNonStopIterator(node, trainrunSection).last().trainrunSection;
+    return TrainrunIterator.last(this.getNonStopIterator(node, trainrunSection)).trainrunSection;
   }
 
   getBothLastNonStopTrainrunSections(trainrunSection: TrainrunSection) {
@@ -831,14 +826,15 @@ export class TrainrunService {
       return undefined;
     }
     // sections[0] does not ensure to be the first section in the trainrun
-    return this.getBackwardIterator(sections[0].getTargetNode(), sections[0]).last()
+    return TrainrunIterator.last(this.getBackwardIterator(sections[0].getTargetNode(), sections[0]))
       .trainrunSection;
   }
 
   getFirstNonStopTrainrunSection(trainrunSection: TrainrunSection): TrainrunSection {
     // starts at the target node, goes backwards to find the first section that is not a non-stop section
-    return this.getBackwardNonStopIterator(trainrunSection.getTargetNode(), trainrunSection).last()
-      .trainrunSection;
+    return TrainrunIterator.last(
+      this.getBackwardNonStopIterator(trainrunSection.getTargetNode(), trainrunSection),
+    ).trainrunSection;
   }
 
   getLastTrainrunSection(trainrun: Trainrun): TrainrunSection | undefined {
@@ -849,17 +845,17 @@ export class TrainrunService {
       return undefined;
     }
     // sections[0] does not ensure to be the first section in the trainrun
-    return this.getIterator(sections[0].getSourceNode(), sections[0]).last().trainrunSection;
+    return TrainrunIterator.last(this.getIterator(sections[0].getSourceNode(), sections[0]))
+      .trainrunSection;
   }
 
   getCumulativeTravelTime(
     trainrunSection: TrainrunSection,
     direction: "sourceToTarget" | "targetToSource",
   ): number {
-    const lastPair = this.getNonStopIterator(
-      trainrunSection.getSourceNode(),
-      trainrunSection,
-    ).last();
+    const lastPair = TrainrunIterator.last(
+      this.getNonStopIterator(trainrunSection.getSourceNode(), trainrunSection),
+    );
 
     const iterator = this.getNonStopIterator(lastPair.node, lastPair.trainrunSection);
     let summedTravelTime = 0;
@@ -877,10 +873,9 @@ export class TrainrunService {
     trainrunSection: TrainrunSection,
     direction: "sourceToTarget" | "targetToSource",
   ) {
-    const lastPair = this.getNonStopIterator(
-      trainrunSection.getSourceNode(),
-      trainrunSection,
-    ).last();
+    const lastPair = TrainrunIterator.last(
+      this.getNonStopIterator(trainrunSection.getSourceNode(), trainrunSection),
+    );
     const n = lastPair.node;
     const ts = lastPair.trainrunSection;
 
@@ -920,7 +915,9 @@ export class TrainrunService {
   }
 
   public getNonStopIterator(node: Node, trainrunSection: TrainrunSection) {
-    return new NonStopTrainrunIterator(this.logService, node, trainrunSection);
+    return TrainrunIterator.takeWhileNonStop(
+      new TrainrunIterator(this.logService, node, trainrunSection),
+    );
   }
 
   public getBackwardIterator(node: Node, trainrunSection: TrainrunSection) {
@@ -928,7 +925,9 @@ export class TrainrunService {
   }
 
   public getBackwardNonStopIterator(node: Node, trainrunSection: TrainrunSection) {
-    return new BackwardNonStopTrainrunIterator(this.logService, node, trainrunSection);
+    return TrainrunIterator.takeWhileNonStop(
+      new BackwardTrainrunIterator(this.logService, node, trainrunSection),
+    );
   }
 
   /**

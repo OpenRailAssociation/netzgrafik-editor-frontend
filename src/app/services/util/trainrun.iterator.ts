@@ -289,7 +289,11 @@ export class DirectedTrainrunSectionProxy {
  *     (n₂, ts₂)
  *     (n₁, ts₁)
  */
-export class TrainrunIterator {
+export class TrainrunIterator implements IterableIterator<
+  TrainrunSectionNodePair,
+  undefined,
+  undefined
+> {
   protected currentElement: TrainrunSectionNodePair;
   protected pointerElement: TrainrunSectionNodePair | undefined;
 
@@ -311,30 +315,41 @@ export class TrainrunIterator {
     this.visitedNodes.push(this.currentElement);
   }
 
-  public current(): TrainrunSectionNodePair {
-    return this.currentElement;
+  public [Symbol.iterator](): TrainrunIterator {
+    return this;
   }
 
-  public [Symbol.iterator](): Iterator<TrainrunSectionNodePair> {
-    return new TrainrunIteratorIterator(this);
-  }
-
-  /**
-   * Consume this iterator and return its last element.
-   * This method may be called twice on the same iterator.
-   */
-  public last(): TrainrunSectionNodePair {
-    for (const _ of this) {
-      // Intentionally left blank
+  public static first(iterator: Iterable<TrainrunSectionNodePair>): TrainrunSectionNodePair {
+    for (const pair of iterator) {
+      return pair;
     }
-    return this.current();
+    return undefined;
+  }
+
+  public static last(iterator: Iterable<TrainrunSectionNodePair>): TrainrunSectionNodePair {
+    let last: TrainrunSectionNodePair;
+    for (const pair of iterator) {
+      last = pair;
+    }
+    return last;
+  }
+
+  public static *takeWhileNonStop(
+    iterator: Iterable<TrainrunSectionNodePair>,
+  ): Generator<TrainrunSectionNodePair, undefined, undefined> {
+    for (const pair of iterator) {
+      yield pair;
+      if (!pair.node.isNonStop(pair.trainrunSection)) {
+        break;
+      }
+    }
   }
 
   /**
    * Throws an exception if called after the end of the iteration.
    * Check for `this.hasNext()` before.
    */
-  public next(): TrainrunSectionNodePair {
+  protected advance(): TrainrunSectionNodePair {
     this.currentElement = this.pointerElement!;
     const trainrunSection = this.currentElement.node.getNextTrainrunSection(
       this.currentElement.trainrunSection,
@@ -370,8 +385,12 @@ export class TrainrunIterator {
     return this.currentElement;
   }
 
-  public hasNext(): boolean {
+  protected hasNext(): boolean {
     return this.pointerElement !== undefined;
+  }
+
+  public next(): IteratorResult<TrainrunSectionNodePair> {
+    return this.hasNext() ? {value: this.advance()} : {done: true, value: undefined};
   }
 }
 
@@ -380,7 +399,7 @@ export class BackwardTrainrunIterator extends TrainrunIterator {
    * Throws an exception if called after the end of the iteration.
    * Check for `this.hasNext()` before.
    */
-  public next(): TrainrunSectionNodePair {
+  public advance(): TrainrunSectionNodePair {
     const currentElement = this.pointerElement!;
     const trainrunSection = currentElement.node.getPreviousTrainrunSection(
       currentElement.trainrunSection,
@@ -415,47 +434,5 @@ export class BackwardTrainrunIterator extends TrainrunIterator {
     this.visitedNodes.push(this.currentElement);
     this.currentElement = currentElement;
     return this.currentElement;
-  }
-}
-
-export class NonStopTrainrunIterator extends TrainrunIterator {
-  /**
-   * Throws an exception if called after the end of the iteration.
-   * Check for `this.hasNext()` before.
-   */
-  public next(): TrainrunSectionNodePair {
-    const currentElement = this.pointerElement!;
-    if (!currentElement.node.isNonStop(currentElement.trainrunSection)) {
-      // The trainrun has a stop and break the forward iteration
-      this.currentElement = currentElement;
-      this.pointerElement = undefined;
-      return this.currentElement;
-    }
-    return super.next();
-  }
-}
-
-export class BackwardNonStopTrainrunIterator extends BackwardTrainrunIterator {
-  /**
-   * Throws an exception if called after the end of the iteration.
-   * Check for `this.hasNext()` before.
-   */
-  public next(): TrainrunSectionNodePair {
-    const currentElement = this.pointerElement!;
-    if (!currentElement.node.isNonStop(currentElement.trainrunSection)) {
-      // The trainrun has a stop and break the backward iteration
-      this.currentElement = currentElement;
-      this.pointerElement = undefined;
-      return this.currentElement;
-    }
-    return super.next();
-  }
-}
-
-class TrainrunIteratorIterator implements Iterator<TrainrunSectionNodePair> {
-  constructor(private iterator: TrainrunIterator) {}
-
-  public next(): IteratorResult<TrainrunSectionNodePair> {
-    return this.iterator.hasNext() ? {value: this.iterator.next()} : {done: true, value: undefined};
   }
 }
